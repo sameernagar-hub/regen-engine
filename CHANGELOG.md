@@ -4,6 +4,25 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-11-29 · pre-gate, fast select loop, Greenhouse option matching, CV uploads
+Why: the 11-28 engine review found 49% of picked jobs dropped by the JD gate AFTER taking an Ashby slot, ~4-5 min of
+board scan before every select, and every Greenhouse fill parking on a select whose saved answer didn't match.
+- **Pre-gate at discovery** (`engine/gatecache.py`, `pipeline.py`, `tailoring/batch.py`): the JD fetch + fit gate runs
+  when a job is found and the verdict is cached; select() spends Ashby slots only on pre-passed jobs. Same gate, same
+  verdicts, just earlier. Live: first pass gated 40 (26 pass / 14 skip).
+- **Select loop decoupled from the scan** (`pipeline.py`, `discovery/scan.py`): select/dispatch from the queue every
+  ~1 min, hot boards every 3 min, full scan every ~12 min.
+- **cord_reply** (`cord.py`) no longer saves "no truthful answer" style replies as reusable answers (one had been
+  saved under the bare pattern "cv").
+- **CV uploads** (`runner.py`): a file field labelled "CV" / "Curriculum Vitae" gets the tailored resume (Ashby + GH).
+- **Greenhouse selects** (`runner.py`): leading Yes/No of a sentence answer picks the Yes/No option; "Decline to answer"
+  maps to "I don't wish to answer" / "Prefer not to say"; the chosen value is verified (`stuck`) and re-picked once;
+  employer not in the list -> "Other" + the employer name (not a paragraph) in "If 'Other'"; a single job-email
+  consent checkbox with a non-boolean answer is ticked, other lone checkboxes left alone.
+- Not done (next): graduation-window options ("I've already graduated") for a past year; option lists stored on
+  NEEDS YOU rows for non-Yes/No questions (CPI Charlotte drive-radius).
+- Verify: `python -m pytest -q` (472 passed; tests/test_changes_1128.py, tests/test_select_matching.py).
+
 ## [Unreleased] - 2026-11-28 · form-filler gaps (places autocomplete, option wording)
 - **Greenhouse Location boxes:** a remote places search returns nothing for "<City>, <ST>, United States" (Optiver,
   Dropbox, Atto parked on "Current Location"). `set_gh` now types the city, waits up to ~4 s for suggestions and picks

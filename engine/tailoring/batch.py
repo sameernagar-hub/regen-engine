@@ -82,6 +82,110 @@ def _hourly_checks():
     return None
 
 
+def jd_blockers(j, jd, questions):
+    """The hard-blocker half of the fit gate: (blockers, trusted). Build and the discovery pre-gate (pregate) both call
+    this, so a verdict computed early is the verdict build would reach."""
+    blockers = fit(jd)  # reads the whole description: sponsorship, clearance, years, grad window, stack, defense
+    # some employers state the citizenship requirement only in a required form question (10-11: "this role
+    # requires US citizenship" on a Greenhouse form, JD silent): read those labels with the same rule
+    # 10-18: the title can say it too ("Full Stack Developer [U.S. Citizenship Required, Public Trust ...]")
+    req = " ".join(qq["label"] for qq in questions if qq.get("required")) + " " + j["title"]
+    for b in ("citizenship", "clearance"):
+        if b not in blockers and b in fit(req, max_years=99):
+            blockers.append(b)
+    # every stage re-checks: the title/company filter again (sources can change titles) and the trust gate
+    from engine.discovery.filters import keep, load_domain
+    from engine.discovery.trust import verdict
+    why = keep(load_domain(), j["title"], j.get("location") or "", j["company"])
+    if why:
+        blockers.append(why)
+    trusted, distrust = verdict(j["url"], jd, j["company"])
+    blockers += distrust
+    return blockers, trusted
+
+
+def tailor_unsure(cfg, j, jd):
+    """Route + tailor, then the NEXT_STEPS §3 skip_unsure check (no blocker, but too little overlap to call it a fit).
+    Returns (lane, spec, coverage, why_unsure or None). Shared by build and the pre-gate."""
+    ln = route(cfg, j["title"], jd)
+    spec = tailor(cfg["lanes"][ln], jd, title=j["title"], lanes=cfg["lanes"], url=j["url"])
+    cov = spec.pop("_coverage")
+    from engine import targeting
+    return ln, spec, cov, targeting.unsure(jd, cov["jd_terms_you_have"])
+
+
+GATE_WHY_MAX, GATE_WHY_LEN = 6, 140  # compact-storage: the verdict stored on a queue entry stays tiny
+
+
+def gate_verdict(cfg, j, jd, questions):
+    """The whole gate for one fetched JD, without building anything: ('pass'|'skip', [reasons], trusted).
+    Same functions, same order as build(): blockers first, then (only when none) the unsure-fit check."""
+    blockers, trusted = jd_blockers(j, jd, questions)
+    if blockers:
+        return "skip", list(blockers), trusted
+    why = tailor_unsure(cfg, j, jd)[3]
+    return ("skip", [why], trusted) if why else ("pass", [], trusted)
+
+
+def skip_detail(why):
+    return "JD: " + ", ".join(why)
+
+
+def pregate(ids=None, limit=None):
+    """11-28: gate queue jobs at discovery time instead of at build time. For up to `limit` queue entries with no verdict
+    (best first when `ids` is given), fetch the JD (API / board fetch, never the apply form), run gate_verdict and store
+    {gate, gate_why, gate_at} on the queue.json entry; a skip is recorded as the same SKIPPED event build writes.
+    Build still re-runs the gate. Returns (passed, skipped). Bounded: REGEN_PREGATE_PER_PASS (default 40)."""
+    limit = int(os.environ.get("REGEN_PREGATE_PER_PASS", "40")) if limit is None else limit
+    if limit <= 0:
+        return 0, 0
+    cfg = load_lanes()
+    with in_workspace():
+        q = load_queue()
+        todo = [i for i in (ids if ids is not None else q) if i in q and not q[i].get("gate")][:limit]
+        if not todo:
+            return 0, 0
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=min(8, len(todo))) as pool:
+            fetched = list(pool.map(lambda i: _safe_fetch(q[i]), todo))
+        verdicts = {}
+        for i, (raw, jd, questions) in zip(todo, fetched):
+            j = q[i]
+            label = f"{j['company']} - {j['title']}"
+            if not jd:
+                if raw != FETCH_ERROR:  # gone from the board: same record build writes; a fetch error stays ungated
+                    record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: posting is gone", dry=False)
+                    verdicts[i] = ("skip", ["posting is gone"])
+                continue
+            try:
+                g, why, trusted = gate_verdict(cfg, j, jd, questions)
+            except Exception as e:  # a gate crash leaves the job ungated: build decides
+                print(f"  ! pregate {label}: {str(e)[:80]}")
+                continue
+            if g == "skip":
+                record("application", job=label, url=j["url"], status="SKIPPED", detail=skip_detail(why), dry=False)
+            verdicts[i] = (g, why)
+        _store(verdicts)
+    p = sum(1 for g, _ in verdicts.values() if g == "pass")
+    print(f"pregate: {len(verdicts)} gated ({p} pass, {len(verdicts) - p} skip)", flush=True)
+    return p, len(verdicts) - p
+
+
+def _store(verdicts, path="queue.json"):
+    """Merge verdicts into queue.json by id (re-read first: a scan may have rewritten it) and replace it atomically."""
+    if not verdicts:
+        return
+    cur = json.load(open(path, encoding="utf-8"))
+    now = time.strftime("%Y-%m-%dT%H:%M:%S")
+    for j in cur:
+        v = verdicts.get(str(j.get("id")))
+        if v:
+            j["gate"], j["gate_why"], j["gate_at"] = v[0], [str(w)[:GATE_WHY_LEN] for w in v[1][:GATE_WHY_MAX]], now
+    tmp = path + ".tmp"
+    json.dump(cur, open(tmp, "w", encoding="utf-8"), indent=1)
+    os.replace(tmp, path)
+
+
 def build(name, ids, force=False):
     cfg = load_lanes()
     halt = _hourly_checks()
@@ -115,22 +219,7 @@ def build(name, ids, force=False):
             co = re.sub(r"[^A-Za-z0-9]", "", j["company"])[:20]
             short = str(i)[:12]
             json.dump(raw, open(f"jd/{j['ats']}_{co}_{short}.json", "w"), indent=1)
-            blockers = fit(jd)  # reads the whole description: sponsorship, clearance, years, grad window, stack, defense
-            # some employers state the citizenship requirement only in a required form question (10-11: "this role
-            # requires US citizenship" on a Greenhouse form, JD silent): read those labels with the same rule
-            # 10-18: the title can say it too ("Full Stack Developer [U.S. Citizenship Required, Public Trust ...]")
-            req = " ".join(qq["label"] for qq in questions if qq.get("required")) + " " + j["title"]
-            for b in ("citizenship", "clearance"):
-                if b not in blockers and b in fit(req, max_years=99):
-                    blockers.append(b)
-            # every stage re-checks: the title/company filter again (sources can change titles) and the trust gate
-            from engine.discovery.filters import keep, load_domain
-            from engine.discovery.trust import verdict
-            why = keep(load_domain(), j["title"], j.get("location") or "", j["company"])
-            if why:
-                blockers.append(why)
-            trusted, distrust = verdict(j["url"], jd, j["company"])
-            blockers += distrust
+            blockers, trusted = jd_blockers(j, jd, questions)
             label = f"{j['company']} - {j['title']}"
             if blockers:
                 print(f"  x {label}: {blockers}")
@@ -138,11 +227,7 @@ def build(name, ids, force=False):
                     skipped.append(label)
                     record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: " + ", ".join(blockers), dry=False)
                     continue
-            ln = route(cfg, j["title"], jd)
-            spec = tailor(cfg["lanes"][ln], jd, title=j["title"], lanes=cfg["lanes"], url=j["url"])
-            cov = spec.pop("_coverage")
-            from engine import targeting  # NEXT_STEPS §3 skip_unsure: no blocker, but too little overlap to call it a fit
-            why_unsure = targeting.unsure(jd, cov["jd_terms_you_have"])
+            ln, spec, cov, why_unsure = tailor_unsure(cfg, j, jd)
             if why_unsure and not force:
                 print(f"  x {label}: {why_unsure}"); skipped.append(label)
                 record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: " + why_unsure, dry=False)

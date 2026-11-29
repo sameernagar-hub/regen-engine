@@ -213,7 +213,7 @@ RULES = [
     # 11-23: "I understand that as permitted by law, <co> will conduct a background check" got "No" (presets: Yes)
     (r"^\W*i understand\b.{0,120}(background|consumer report|criminal history|reference) (check|report|screen|investigation)|as permitted by law.{0,80}(conduct|obtain|perform).{0,60}(background|consumer report)", P.get("willing_background_check")),
     # 11-23: "If above question is 'Other' please add the source below" got a drafted resume line; the engine picks a real source
-    (r"if (the )?(above|previous) (question|answer|response) (is|was) \W*other\W*|^\W*if other,? (please )?(specify|add|describe|explain)\b", "N/A"),
+    (r"if (the )?(above|previous) (question|answer|response) (is|was) \W*other\W*|^\W*if \W*other\W*,?\s*(please )?(specify|add|describe|explain|list)\b", "N/A"),
     (r"(based|live|located|reside) (in|near) (or around )?the (san francisco )?bay area|in or around the (san francisco )?bay area",
      "Yes" if re.search(BAY_AREA, P.get("city", ""), re.I) else None),
     (r"current,? \(?(or (most recent|previous|last|past))?\)?,? ?(job )?title|most recent (job )?title", P["current_title"]),
@@ -676,6 +676,8 @@ def pick_option(options, ans):
     """options: list of (text, handle). Return best handle for answer."""
     if ans == "__SKILLS__":
         return None  # multi-select only: handled by skill_options
+    if ans and not ans.startswith("__") and len(ans) < 60 and DECLINE.search(ans) and not any(_norm_opt(t) == _norm_opt(ans) for t, _ in options):
+        ans = "__DECLINE__"  # 11-29: a saved "Decline to answer" against "I don't wish to answer" / "Prefer not to say"
     if ans == "__DECLINE__":
         for t, h in options:
             if DECLINE.search(t) and not re.search(r"\bnot (a |an )?(decline|prefer)", t, re.I): return h
@@ -732,6 +734,10 @@ def pick_option(options, ans):
         if t.startswith(a): return h
     for t, h in options:
         if a in t: return h
+    lead = re.match(r"(yes|no)\b", a) if len(a) > 3 else None
+    if lead:  # 11-29: "Yes. I write SQL daily..." against a Yes/No select: the option the answer starts with
+        for t, h in options:
+            if t == lead.group(1) or re.match(lead.group(1) + r"\b", t): return h
     for t, h in options:  # short option inside a longer answer ("San Francisco" for "San Francisco Bay Area")
         o = t
         if len(o) >= 4 and re.search(r"(?<![a-z0-9])" + re.escape(o) + r"(?![a-z0-9])", a): return h
@@ -888,6 +894,14 @@ def ashby_fields(page, job, log, first=True):
         req = "*" in label or f.evaluate(ASHBY_REQUIRED)
         label = label.rstrip("*").strip()
         if re.search(r"^resume", label, re.I): continue
+        if is_cv_label(label) and f.query_selector("input[type=file]"):
+            if first:  # 11-28: a CV upload is the tailored resume
+                try:
+                    f.query_selector("input[type=file]").set_input_files(job["resume"]); log(f"   . {label[:60]} -> resume")
+                    job.setdefault("_answers", []).append([label[:200], os.path.basename(job["resume"])])
+                    yield 2.5
+                except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
+            continue
         if first or label[:200] not in seen:
             ans = answer(label, job)
             desc = f.query_selector(".ashby-application-form-question-description")
@@ -1524,6 +1538,15 @@ def fill_employment(page, log):
         yield
 
 
+CV_LABEL = re.compile(r"\s*(cv(\s*/\s*resume)?|curriculum vitae)\s*\*?\s*$", re.I)
+
+
+def is_cv_label(label):
+    """11-28: a file field labelled "CV" / "Curriculum Vitae" asks for the resume (a CV is the resume): the tailored PDF.
+    "Resume..." labels are handled by the resume paths; cover letters and transcripts never match."""
+    return bool(CV_LABEL.match(label or ""))
+
+
 def upload_doc(label):
     """The user's own document for a file-upload question, from profile/docs/ (private volume), or None.
     Transcripts only: undergraduate -> B.Tech transcript; graduate / unspecified -> the M.S. record (most recent)."""
@@ -1601,6 +1624,12 @@ def fill_gh(page, job, log):
             first = (f.evaluate("e => e.innerText") or "").strip().split("\n")[0]
             req = req or "*" in first
             label = first.rstrip("*").strip() or label
+        if fin and is_cv_label(label):  # 11-28: "CV" is the resume
+            try:
+                fin.set_input_files(job["resume"]); log(f"   . {label[:60]} -> resume")
+                job.setdefault("_answers", []).append([label[:200], os.path.basename(job["resume"])])
+                yield 2.5; continue
+            except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
         if fin and not re.search(r"^resume", label, re.I):
             doc = upload_doc(label)
             if doc:
@@ -1637,6 +1666,21 @@ GH_FIELD_KEY = """e => { const c = e.querySelector('input, textarea, select'); i
   return 'c:' + c.dataset.regenKey; }"""
 
 
+IF_OTHER = re.compile(r"^\W*if \W*other\W*,?\s*(please )?(specify|add|describe|explain|list)|if .{0,20}other.{0,20}(please )?(specify|list)", re.I)
+EMPLOYER_Q = re.compile(r"(current|most recent|previous|last)\b.{0,25}(employer|company)", re.I)
+EMAIL_CONSENT = re.compile(r"(email|e-mail|contact|notify|inform|keep) (me|us)?.{0,40}(job|role|opening|position|opportunit)|future (job|role|opening|position|opportunit)|job (alert|opening)s?", re.I)
+
+
+def stuck(f):
+    """True when the react-select shows a chosen value (or has no value container to read: then trust the click)."""
+    try:
+        return bool(f.evaluate("""e => { const v = e.querySelector('[class*=single-value], [class*=singleValue], [class*=multi-value], [class*=multiValue]');
+          if (v) return (v.innerText || '').trim().length > 0;
+          const i = e.querySelector('input[role=combobox]'); return !(i && e.querySelector('[class*=select__control]')); }"""))
+    except Exception:
+        return True
+
+
 def menu_options(page):
     """Options of the open dropdown. Greenhouse pages also carry the phone widget's hidden country list
     (intl-tel-input, class iti__country, also role=option): without this filter a Yes/No question saw
@@ -1652,6 +1696,9 @@ def set_gh(page, f, ans, label="", loc=""):
     sel = f.query_selector("input[role=combobox], .select__input input, [class*=select__control]")
     choices = f.query_selector_all("input[type=checkbox], input[type=radio]")
     txt = f.query_selector("input[type=text]:not([role=combobox]), input[type=email], input[type=tel], input[type=url], input[type=number], textarea")
+    set_gh.other_text = getattr(set_gh, "other_text", None)
+    if len(ans) > MAX_OPTION and (sel or choices) and re.match(r"(yes|no)[.,;:!]", ans, re.I):
+        ans = re.match(r"(yes|no)", ans, re.I).group(1).capitalize()  # a sentence that starts Yes/No answers a Yes/No select
     if len(ans) > MAX_OPTION and (sel or choices):
         if not AUTOFILL:
             return False  # see set_field: drafts are for free-text boxes only
@@ -1727,13 +1774,25 @@ def set_gh(page, f, ans, label="", loc=""):
                 h = real[0]  # the only option left contains what we searched for
             if h: break
             page.keyboard.press("Escape")
+        if not h and EMPLOYER_Q.search(label) and not ans.startswith("__"):
+            # 11-29: the employer is not on the list: truthfully pick "Other" and hand the name to the "If Other" box
+            inp.click(timeout=4000); time.sleep(0.5)
+            h = pick_option([(o.inner_text(), o) for o in options()], "Other")
+            if h: set_gh.other_text = ans
         if not h:
             page.keyboard.press("Escape"); return False
-        try: h.click(force=True, timeout=3000)
-        except Exception:
-            for _ in range(real.index(h)): page.keyboard.press("ArrowDown")
-            page.keyboard.press("Enter")
-        time.sleep(0.3); return True
+        for attempt in (0, 1):
+            try: h.click(force=True, timeout=3000)
+            except Exception:
+                for _ in range(real.index(h) if h in real else 0): page.keyboard.press("ArrowDown")
+                page.keyboard.press("Enter")
+            time.sleep(0.4)
+            if stuck(f): return True
+            inp.click(timeout=4000); time.sleep(0.5)  # the value did not stick: reopen and choose again once
+            again = options()
+            h = next((o for o in again if _norm_opt(o.inner_text()) == _norm_opt(h.inner_text())), None) if again else None
+            if not h: break
+        return False
     if choices:
         opts = [(c.evaluate("e => (e.closest('label') || document.querySelector(`label[for='${e.id}']`) || e.parentElement).innerText"), c) for c in choices]
         if ans == "__SKILLS__":
@@ -1742,8 +1801,14 @@ def set_gh(page, f, ans, label="", loc=""):
             return bool(hs)
         h = pick_option(opts, ans) or office_option(opts, label, loc)  # office lists are often checkboxes
         if h: h.check(force=True); return True
+        if len(choices) == 1 and not ans.startswith("__"):
+            # 11-29: one checkbox with a non-boolean saved answer (an email address): tick consent to job emails, else leave it
+            if EMAIL_CONSENT.search(label or opts[0][0] or ""): choices[0].check(force=True)
+            return True
         return False
     if txt:
+        if IF_OTHER.search(label) and set_gh.other_text:
+            ans, set_gh.other_text = set_gh.other_text, None  # the short value (employer name), never a paragraph
         ans = attest_text(label, ans) or ans
         if ans.startswith("__") or not text_ok(label, ans): return False
         if txt.input_value(): return True

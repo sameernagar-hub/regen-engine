@@ -51,7 +51,9 @@ def merge_queue(new, path=None, log=True):
         new = [j for j in new if j.get("ats") not in REACH]
     by = {str(j["id"]): j for j in old if j.get("ats")}  # legacy greenhouse-only records lack "ats"
     fresh = [j for j in new if str(j["id"]) not in by]
+    from engine.gatecache import carry
     for j in new:
+        carry(by.get(str(j["id"])), j)  # 11-28: a rescan keeps the pre-gate verdict
         by[str(j["id"])] = j
     if log and fresh:
         from engine.feedback.events import record

@@ -1,3 +1,23 @@
+# Handoff: 11-29 STOP POINT (user asked: clean stop, restart tomorrow; 5-hour ~55%, weekly ~36%). Engine STOPPED:
+#   gear N, inbox+claimed 0, cap 0, Role Keywords off, whole deploy stack stopped (0 containers).
+# Run 11-28 ~23:20 - 11-29 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 681 (7 dated 11-28; +0 new).
+#   Every Greenhouse fill parked on a select whose saved answer didn't match its options; Ashby in a bot-check cooldown.
+# SHIPPED (this commit): pre-gate at discovery (gatecache.py; live 40 gated, 26 pass / 14 skip), select loop every
+#   ~1 min decoupled from scans (hot 3 min / full ~12 min), cord_reply won't save "no truthful answer", CV uploads take
+#   the tailored resume, Greenhouse select matching (leading Yes/No, decline synonyms, verify-stuck + re-pick, employer
+#   -> Other + name, job-email consent checkbox). 472 tests. Images were built from the uncommitted tree before the
+#   select fix: REBUILD before trusting containers.
+# CREW (user 11-28): new regen-treasurer (budget: tokens/limits/mem/CPU/disk, skill regen-budget) and regen-shadow
+#   (Shadow's aide: owns the whole parked backlog, all ages). All crew report to Captain (= supervisor). /regen-start now
+#   wakes both MCPs, checks all 10 agents + skills, starts the host memory feed (host.json; VM can't see Windows RAM).
+# ANSWERS: Clerk 33 + Shadow aide 7 saved (~49 jobs unblocked); bare "cv" answer removed from answers.json.
+# NEEDS THE USER: one drive-radius select (options not Yes/No); 10 cover-letter uploads (5 companies); tool-years questions with no Fact Bank proof (Terraform/Puppet/Ansible/Go/Ruby, PCI, on-call);
+#   quizzes/attention checks; 3 essays; 1 product-experience question; 1 human check.
+# NEXT START: Docker Desktop -> /regen-start; rebuild + recreate on this commit (start.sh env + write probe); re-queue
+#   the 6 GH jobs parked 11-28 23:41-23:51 + the Ashby CV-upload job; measure dispatch per
+#   pass with the pre-gate. TODO: graduation-window options for past years; store option lists on NEEDS YOU rows.
+#   Host RAM ~1.1-1.3 GB free holds the governor at 1-2 appliers: close Windows apps before starting.
+
 # Handoff: 11-28 ~00:45 STOP POINT (user asked: mechanic fix, then stop; 5-hour usage ~35%, weekly 15%). Engine STOPPED:
 #   gear N, inbox+claimed 0, cap 0, Role Keywords off. LEFT RUNNING: api, web, desk, postgres (desk queue at :3000/desk).
 # Run 11-27 23:26 - 11-28 00:45 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 672 -> 681 (+9);

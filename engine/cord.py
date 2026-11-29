@@ -18,7 +18,7 @@ asks without a reply. O(asks) per read; asks older than KEEP_S drop out of the o
     python -m engine cord reply <id> <answer>
     python -m engine cord watch [seconds]   stream new open asks (one line each)
 """
-import json, os, sys, time, uuid
+import json, os, re, sys, time, uuid
 
 from engine.config import WORKSPACE
 
@@ -89,6 +89,17 @@ def ask(frm, text, kind="question", key=None, context=None, now=None, asks_path=
     return aid
 
 
+ABSTAIN = re.compile(
+    r"^\W*(no (truthful|honest|true) answer|no answer (on file|in the fact ?bank)|not on file|nothing on file|needs? (the )?user|"
+    r"needs you|user (must|needs to) (answer|decide)|skip(ped)?\b|abstain|cannot answer|can'?t answer|unable to answer|n/?a\b)", re.I)
+
+
+def is_abstain(answer):
+    """11-28: a reply that says "no truthful answer on file" / "needs the user" / "skip" is not an answer: saving it filled
+    a real form field with that text (pattern "cv"). It closes the ask and the job stays NEEDS YOU."""
+    return bool(ABSTAIN.match(str(answer or "").strip())) or not str(answer or "").strip()
+
+
 def reply(aid, answer, by="claude", asks_path=None, replies_path=None, save=None):
     """Claude's answer to an ask. A question with a job goes into the answer bank as Shadow (the job retries)."""
     a = next((x for x in _read(asks_path or ASKS) if x.get("id") == aid), None)
@@ -98,7 +109,9 @@ def reply(aid, answer, by="claude", asks_path=None, replies_path=None, save=None
         return {"error": f"ask {aid} already has a reply"}
     out = {"id": aid, "answer": str(answer)[:2000], "by": by, "t": time.time()}
     ctx = a.get("context") or {}
-    if a.get("kind") == "question" and ctx.get("job") and ctx.get("question"):
+    if a.get("kind") == "question" and ctx.get("job") and ctx.get("question") and is_abstain(answer):
+        out["abstained"] = True  # recorded + closed; no answer_save, the job stays NEEDS YOU
+    elif a.get("kind") == "question" and ctx.get("job") and ctx.get("question"):
         try:
             if save is None:
                 from engine.feedback.answers import save

@@ -184,6 +184,39 @@ def capped(now=None):
     return {co for co, (cap, _) in limits.items() if cap and subs[co] >= cap}
 
 
+def _heap(queue, cfg, t, rates):
+    """Lazy priority heap over queue indices: tier, level, freshness band, score. Shared by select and pregate_ids."""
+    from engine.discovery.priority import band, score
+    from engine import targeting
+    heap = [(targeting.tier_rank(j, t) if cfg["tier_first"] else 0, targeting.level_rank(j), band(j), -score(j, rates)[0], i)
+            for i, j in enumerate(queue)]
+    heapq.heapify(heap)
+    return heap
+
+
+FINAL = ("SUBMITTED", "SKIPPED", "NEEDS YOU", "FLAGGED", "FAILED")
+
+
+def pregate_ids(queue, limit):
+    """Ids of the best `limit` queue jobs that select could pick but have no (valid) gate verdict, in priority order."""
+    if limit <= 0:
+        return []
+    from engine.discovery.priority import lane_rates, tiers
+    from engine import targeting
+    from engine.gatecache import state as gate_state
+    cfg = targeting.load()
+    heap = _heap(queue, cfg, tiers() if cfg["tier_first"] else {}, lane_rates())
+    st, out = latest_status(), []
+    while heap and len(out) < limit:
+        j = queue[heapq.heappop(heap)[-1]]
+        if j.get("gate") == "skip" or gate_state(j) == "pass" or st.get(j["url"]) in FINAL:
+            continue
+        if j.get("ats") in SKIP_ATS or j.get("ats") in REACH:
+            continue
+        out.append(str(j["id"]))
+    return out
+
+
 def select(queue, max_jobs, ashby_ok=True, per_company=3):
     """Highest-priority jobs (engine/discovery/priority.py) that were never tried (or only hit a transient failure),
     capped per company, interleaved by company."""
@@ -192,7 +225,7 @@ def select(queue, max_jobs, ashby_ok=True, per_company=3):
     blocked |= capped()  # an employer's own per-candidate limit: more applications there are closed unread
     if walled:
         print(f"select: skipping {', '.join(sorted(walled))} (captcha walls on most recent attempts; see the assist list)")
-    from engine.discovery.priority import band, lane_rates, score, tiers
+    from engine.discovery.priority import lane_rates, tiers
     from engine import targeting
     cfg, busy = targeting.load(), in_flight()
     room = targeting.room_today() - len(busy)  # daily cap (profile/targeting.json): jobs already in batches count
@@ -205,44 +238,57 @@ def select(queue, max_jobs, ashby_ok=True, per_company=3):
     # Lazy heap: O(Q) heapify, then O(log Q) per job popped; only as many pops as needed to fill max_jobs.
     # 11-12: within a tier, entry / unlevelled titles before II / lead (499 submits: II 48% and lead 50% rejected vs
     # 30-34% for new grad and unlevelled), so the daily cap is spent where rejections are fewer
-    heap = [(targeting.tier_rank(j, t) if cfg["tier_first"] else 0, targeting.level_rank(j), band(j), -score(j, rates)[0], i)
-            for i, j in enumerate(queue)]
-    heapq.heapify(heap)
+    heap = _heap(queue, cfg, t, rates)
     per, picked = collections.Counter(), []
     seen = {role_key(e.get("job")) for e in read("application")
             if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED")}
     seen |= busy  # a job already in a worker's batch: two attempts share one email code (10-11: a code bounced)
-    while heap:
-        j = queue[heapq.heappop(heap)[-1]]
+    from engine.gatecache import state as gate_state
+
+    def take(j):
         key = role_key(j["company"], j["title"])
         if key in seen:
-            continue  # one posting listed under several URLs (locations, sources): 10-11 batch held the same role 3 times
+            return  # one posting listed under several URLs (locations, sources): 10-11 batch held the same role 3 times
         seen.add(key)
         if st.get(j["url"]) in ("SUBMITTED", "SKIPPED", "NEEDS YOU", "FLAGGED", "FAILED"):
-            continue  # FAILED too: a failed form stays filled-in on the assist list instead of being retried blind
+            return  # FAILED too: a failed form stays filled-in on the assist list instead of being retried blind
         if not ashby_ok and j.get("ats") == "ashby":
-            continue
+            return
         if j.get("ats") in SKIP_ATS or j.get("ats") in walled:  # REGEN_SKIP_ATS, or learned from captcha walls
-            continue
+            return
         if j.get("ats") in REACH:
-            continue  # no filler (account-gated portals): the reach list covers these
+            return  # no filler (account-gated portals): the reach list covers these
         co = company_slug(j["company"])
         if co in blocked:
-            continue  # this company is waiting on the user (arbitration, assessment, captcha)
+            return  # this company is waiting on the user (arbitration, assessment, captcha)
         if per[co] >= per_company:
-            continue
+            return
         if j.get("ats") == "yc":  # each one waits on the user's hCaptcha tick in the desk: a few per pass, tabs stay few
             if per["__yc__"] >= YC_PER_PASS:
-                continue
+                return
             per["__yc__"] += 1
         if j.get("ats") == "ashby":  # Ashby bot-flags bursts (5 parallel workers tripped it on 10-10): a few per hour
             if per["__ashby__"] >= ASHBY_PER_PASS:
-                continue
+                return
             per["__ashby__"] += 1
         per[co] += 1
         picked.append(j)
+
+    # 11-28 pre-gate: a job the discovery-time gate already skipped never takes a slot (49% of picks died in build's
+    # gate); pre-passed jobs fill the slots first, jobs not gated yet (no verdict / expired) are the fallback.
+    later = []
+    while heap and len(picked) < max_jobs:
+        j = queue[heapq.heappop(heap)[-1]]
+        if j.get("gate") == "skip":
+            continue
+        if gate_state(j) != "pass":
+            later.append(j)
+            continue
+        take(j)
+    for j in later:
         if len(picked) >= max_jobs:
             break
+        take(j)
     from engine.apply.runner import interleave
     return interleave([dict(j, name=f"{j['company']} - {j['title']}") for j in picked])
 
@@ -300,6 +346,45 @@ def idle_wait(wait, empty):
     return max(wait, IDLE_LOOP_MIN) if empty >= IDLE_AFTER else wait
 
 
+def pregate_step(q):
+    """11-28: gate up to REGEN_PREGATE_PER_PASS (40) queue jobs that have no verdict yet (the same gate build runs); the
+    verdicts land on queue.json and select reads them. Returns the queue to select from. Never stops the pass."""
+    n = int(os.environ.get("REGEN_PREGATE_PER_PASS", "40"))
+    if n <= 0:
+        return q
+    try:
+        ids = pregate_ids(q, n)
+        if not ids:
+            return q
+        beat("pipeline", state=f"pre-gating {len(ids)} jobs", stage="pregate")
+        from engine.tailoring.batch import pregate
+        p, sk = pregate(ids, n)
+        if p or sk:
+            record("pipeline", stage="pregate", passed=p, skipped=sk)
+            return prune(json.load(open(os.path.join(WORKSPACE, "queue.json"), encoding="utf-8")))
+    except Exception as ex:  # the pre-gate is an optimisation: build still gates every job
+        print(f"pregate: {str(ex)[:120]}", flush=True)
+    return q
+
+
+SELECT_MIN = float(os.environ.get("REGEN_SELECT_MIN", "1"))      # minutes between select + dispatch from the queue
+FULLSCAN_MIN = float(os.environ.get("REGEN_FULLSCAN_MIN", "12"))  # minutes between full board scans (floor: the gear's loop_min)
+
+
+def scan_due(now, last_hot, last_full, gear_wait, empty=0, full_min=None):
+    """11-28 cadence (pure): which scan this tick runs before select. 'full' = every board (every max(full_min, hot
+    interval) minutes, the first tick always), 'hot' = hot boards only (every hot interval = the gear's loop_min, backed
+    off after empty passes), None = select from the queue alone. Times are seconds (monotonic). The gear's loop_min
+    stays the floor for both scans; `select` itself runs every SELECT_MIN regardless."""
+    full_min = FULLSCAN_MIN if full_min is None else full_min
+    hot_every = idle_wait(gear_wait, empty) * 60
+    if last_full is None or now - last_full >= max(full_min * 60, hot_every):
+        return "full"
+    if last_hot is None or now - last_hot >= hot_every:
+        return "hot"
+    return None
+
+
 def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False, sources=False):
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
     t0 = time.monotonic()
@@ -333,6 +418,7 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
                 record("pipeline", stage="reach", listed=len(listed))
         except Exception as ex:  # the reach list is a side output: never stop the apply pass for it
             print(f"reach: {ex}", flush=True)
+    q = pregate_step(q)
     chosen = select(q, max_jobs, ashby_ok)
     LAST["chosen"] = len(chosen)
     record("pipeline", stage="select", queued=len(q), chosen=len(chosen), ashby=ashby_ok)
@@ -434,9 +520,11 @@ def main(argv=None):
     if not loop:
         run(**kw)
         return
-    # first-applicant mode: after the first full pass, rescan only the last few hours every `loop` minutes and apply
-    # to whatever just opened. Runs until stopped (Ctrl+C or the control room's Stop): started by the user, never scheduled.
-    n, empty = 0, 0
+    # first-applicant mode: select + dispatch from the queue every SELECT_MIN minutes; hot boards are rescanned every
+    # gear loop_min, a full board scan every FULLSCAN_MIN (11-28: a pass used to scan ~1,600 boards for ~4 min before
+    # it could select). Runs until stopped (Ctrl+C or the control room's Stop): started by the user, never scheduled.
+    n, empty, fulls = 0, 0, 0
+    last_hot = last_full = None
     while True:
         from engine.safety import killed
         if killed():  # held, not exited: the container restarts it anyway; it resumes once the kill is cleared
@@ -449,17 +537,27 @@ def main(argv=None):
             beat("pipeline", state="neutral (gearbox)", **{"pass": n})
             time.sleep(30)
             continue
-        beat("pipeline", state="scanning and tailoring", **{"pass": n + 1})
-        run(**dict(kw, days=kw["days"] if n == 0 else max(loop / 1440 * 3, 0.125), hot=n > 0,  # later passes: hot boards
-                   sources=n % SOURCES_EVERY == 0))
+        kind = scan_due(time.monotonic(), last_hot, last_full, wait, empty)
+        beat("pipeline", state={"full": "scanning and tailoring", "hot": "hot scan and tailoring"}.get(kind, "selecting from queue"),
+             **{"pass": n + 1})
+        first = last_full is None
+        run(**dict(kw, days=kw["days"] if first else max(loop / 1440 * 3, 0.125), scan=kw["scan"] and kind is not None,
+                   hot=kind == "hot", sources=kind == "full" and fulls % SOURCES_EVERY == 0))
+        now = time.monotonic()
+        if kind == "full":
+            last_full = last_hot = now
+            fulls += 1
+        elif kind == "hot":
+            last_hot = now
         n += 1  # disk hygiene (engine/clean.py) is the supervisor's job: hourly, one owner
-        empty = empty + 1 if LAST["chosen"] == 0 else 0
-        gear_wait, wait = wait, idle_wait(wait, empty)
-        print(f"loop: pass {n} done; next scan in {wait:g} min" + (f" ({empty} empty passes: backing off)" if wait != gear_wait else ""), flush=True)
-        for _ in range(int(wait)):  # one heartbeat a minute while idle; a shift takes effect within the minute
-            beat("pipeline", state="sleeping until next scan", **{"pass": n})
-            time.sleep(60)
+        if kind or LAST["chosen"]:  # empties are counted after a scan only; any pass that selects something resets it
+            empty = empty + 1 if LAST["chosen"] == 0 else 0
+        gear_wait, hot_wait = wait, idle_wait(wait, empty)
+        print(f"loop: pass {n} ({kind or 'select'}) done; next select in {SELECT_MIN:g} min, hot scan every {hot_wait:g}, "
+              f"full every {max(FULLSCAN_MIN, hot_wait):g}" + (f" ({empty} empty passes: backing off)" if hot_wait != gear_wait else ""), flush=True)
+        end = time.monotonic() + SELECT_MIN * 60
+        while time.monotonic() < end:  # a heartbeat every <= 30 s while idle; a gear shift takes effect within the minute
+            beat("pipeline", state="sleeping until next select", **{"pass": n})
+            time.sleep(min(30, max(0.0, end - time.monotonic())))
             if loop_minutes(loop) != gear_wait:
                 break
-        else:
-            time.sleep(wait * 60 - int(wait) * 60)
