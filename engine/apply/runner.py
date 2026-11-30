@@ -97,6 +97,9 @@ RULES = [
     (r"arbitrat", None),
     # background facts the user set once (10-18: "please do not ask such questions"); a missing preset still asks
     (r"convict|felony|misdemeanor|indict|criminal (record|history|offen[cs]e|conviction)", P.get("criminal_record")),
+    # 11-29 (Allegiant): "ever been involuntarily terminated or asked to resign?" got a drafted paragraph. User (11-21):
+    # nothing adverse on record, so conduct questions answer clean
+    (r"involuntar\w* (terminat|separat|discharg)|(terminated|fired|dismissed|discharged) (from|by) (a |any )?(job|employ|position|company)|asked to resign", P.get("involuntarily_terminated") or "No"),
     (r"active immigration case|pending (immigration|visa|green card|h-?1b) (case|petition|application)", P.get("active_immigration_case")),
     (r"vaccinat", P.get("covid_vaccinated")),
     # 10-20 parked: "If sponsorship is needed, please explain your current visa type and status" (before the sponsor rule)
@@ -374,7 +377,7 @@ def experience_answer(label):
 
 
 WORD_N = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
-YEARS_YN = re.compile(r"^(do|have|are) you (have |possess |got )?(at least |a minimum of |minimum |over |more than )?"
+YEARS_YN = re.compile(r"^(do|have|are) you (have |possess |got )?(at least |a minimum of |a minimum |minimum of |minimum |over |more than )?"
                       r"(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\+? (\(\d+\) )?(or more )?years?( of)? (.{3,160}?)\??$", re.I)
 
 
@@ -419,8 +422,24 @@ def list_or_degree(label):
     return None
 
 
+# "How many years of (hands-on) experience do you have with Power BI?": a skill claim, not your total years
+SKILL_YEARS_Q = re.compile(r"how many years\b.{0,60}?\b(with|in|using|of working with|working with)\s+(?!(the|a|this|similar) (job|role|position|field)|total|software|professional|industry|full.time)(.{2,80}?)\s*\??$", re.I)
+
+
+def skill_years(label):
+    """The numeric years for one named tool: your total years only when the Fact Bank backs the tool
+    (experience_answer), else "0". 11-29 (Rectangle Health): "years with Power BI" got "3" with no Power BI on file."""
+    m = SKILL_YEARS_Q.search(" ".join(label.split()))
+    if not m or not str(P.get("years_experience", "")).isdigit():
+        return None
+    return P["years_experience"] if experience_answer(f"Do you have experience with {m.group(4)}?") == "Yes" else "0"
+
+
 def answer_for(label, extra):
     l = " ".join(label.split()).lower()
+    sy = skill_years(label)
+    if sy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        return sy
     if ANYTHING_ELSE.search(l) and STATUS_Q.search(l) and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         # 11-29: "Is there anything else about your work authorization you'd like us to know?" got "Yes" from the
         # authorized-to-work rule. It's an optional follow-up: the status questions on the form already said it all.
@@ -804,6 +823,27 @@ def location_option(options, ans):
     return None
 
 
+def region_option(options, ans):
+    """Fixed-list location selects (11-29: Optiver "US - California", Atto "New York / USA (other than New York) /
+    Europe / Other"): your state, else a US bucket that does not exclude your city/state, else plain US. None if the
+    list is a city search (nothing fits)."""
+    parts = [x.strip() for x in (ans or "").split(",") if x.strip()]
+    if not parts: return None
+    city = _norm_opt(parts[0])
+    st = [_norm_opt(x) for x in (P.get("state"), P.get("state_abbr")) if x]
+    cands = [(_norm_opt(t), h) for t, h in options if t and not re.search(r"no options|loading", t, re.I)]
+    us = r"(?<![a-z])(united states( of america)?|usa|us|u\.s\.)(?![a-z])"
+    for t, h in cands:  # "US - California", "California", "California, USA"
+        rest = re.sub(us, "", t).strip(" -,()")
+        if st and rest in st: return h
+    for t, h in cands:  # "USA (other than New York)" when the exclusion is not you
+        m = re.search(us + r".{0,4}\((other than|outside( of)?|excluding|not in) (?P<ex>[^)]+)\)", t)
+        if m and not any(x and x in m.group("ex") for x in [city] + st): return h
+    for t, h in cands:  # "United States" / "USA" / "US - Other"
+        if re.fullmatch(us + r"(\s*[-(]?\s*other\)?)?", t): return h
+    return None
+
+
 def _bounds(t):
     """Percent bucket -> (low, high): '11-20%' -> (11, 20), '75%+' -> (75, inf), '0%' -> (0, 0)."""
     n = [int(x) for x in re.findall(r"\d+", t)]
@@ -819,6 +859,11 @@ def option_fallback(options, a):
         for rx in (r"careers? (web)?site|careers? page", r"\bwebsite\b|\bsite\b", r"^other\b"):
             for t, h in options:
                 if re.search(rx, t) and not re.search(r"fair|conference|event|blog|social|job board", t): return h
+    if re.match(r"authori[sz]ed to work", a) and not re.search(r"\bnot\b", a):
+        # 11-29 (Optiver): "Authorized to work in the U.S. (<status>)..." vs "I am authorized to work in the US for any
+        # employer": the preset status is not tied to one employer
+        for t, h in options:
+            if re.search(r"authori[sz]ed to work.{0,30}any employer", t) and not re.search(r"\bnot\b", t): return h
     m = re.search(r"\(([a-z]{2,5})\)", a)  # 11-01: "Eastern Time (ET)" against "ET / CT / MT / PT / Other"
     if m:
         for t, h in options:
@@ -1753,6 +1798,15 @@ def set_gh(page, f, ans, label="", loc=""):
             # 11-28 (Optiver, Dropbox, Atto): a remote places search finds nothing for the whole "<City>, <ST>, United
             # States"; type the city alone, wait for the list and take the suggestion in the home state (location_option)
             parts = [x.strip() for x in ans.split(",")]
+            inp.click(timeout=4000); time.sleep(0.6); real = options()
+            h = region_option([(o.inner_text(), o) for o in real], ans) if real else None
+            if h:  # a fixed list (states / regions), not a places search
+                try: h.click(force=True, timeout=3000)
+                except Exception:
+                    for _ in range(real.index(h) + 1): page.keyboard.press("ArrowDown")
+                    page.keyboard.press("Enter")
+                time.sleep(0.4); return True
+            page.keyboard.press("Escape")
             for term in (parts[0], ", ".join(parts[:2]), ans):
                 inp.click(timeout=4000); inp.fill(""); inp.type(term, delay=30)
                 for _ in range(6):  # the list loads remotely: wait up to ~4 s for real suggestions

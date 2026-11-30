@@ -7,6 +7,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased] - 2026-11-29 · pre-gate, fast select loop, Greenhouse option matching, CV uploads
 Why: the 11-28 engine review found 49% of picked jobs dropped by the JD gate AFTER taking an Ashby slot, ~4-5 min of
 board scan before every select, and every Greenhouse fill parking on a select whose saved answer didn't match.
+- **Skill-years, conduct and fixed-list location answers** (`apply/runner.py`, 11-29 run): "How many years with
+  <tool>?" answers your years only when the Fact Bank backs the tool, else 0 (was 3 for Power BI); "a minimum two (2)
+  years" goes to the yes/no rule; "involuntarily terminated / asked to resign" answers No instead of a drafted
+  paragraph; Greenhouse location selects that are fixed lists ("US - California", "USA (other than New York)") are
+  picked from the list (`region_option`) before the places search; "authorized to work" maps to "...for any
+  employer". Verify: `pytest tests/test_v08.py -k skill_years`.
 - **Truthfulness gate on force-draft** (`apply/drafts.py`): force-draft no longer fills Twitter/Scholar/languages/
   location/accommodation/event boxes it has no fact for. **Degree rule** (`apply/runner.py`): "Master's with a focus
   on X" and "anything else about work authorization" are no longer auto-Yes. Verify: `pytest tests/test_v08.py`.

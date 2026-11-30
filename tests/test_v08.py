@@ -462,3 +462,22 @@ def test_degree_focus_and_anything_else_about_status():
     assert answer_for(q, {}) != "Yes"                       # the M.S. alone doesn't back a calibration focus
     assert answer_for("Do you have a Master's degree?", {}) == "Yes"
     assert answer_for("Is there anything else about your work authorization you'd like us to know?", {}) == "No"
+
+
+def test_skill_years_termination_and_region_lists():
+    from engine.apply import runner as r
+    yrs = r.P["years_experience"]
+    assert r.answer_for("How many years of hands-on experience do you have with Power BI?", {}) == "0"
+    assert r.answer_for("How many years of experience do you have with Python?", {}) == yrs
+    assert r.answer_for("How many years of experience do you have?", {}) == yrs
+    q = ("In the last 10 years, have you ever been involuntarily terminated or asked to resign your employment? "
+         "If Yes - please explain below | If No - please answer N/A.")
+    assert r.answer_for(q, {}) == "No"
+    assert r.answer_for("Do you have a minimum two (2) years of experience in test automation or software quality engineering?", {}) != yrs
+    opts = lambda L: [(t, t) for t in L]
+    home = f"{r.P['city']}, {r.P['state_abbr']}, United States"
+    assert r.region_option(opts(["Prefer Not to Disclose", "US - Alabama", f"US - {r.P['state']}"]), home) == f"US - {r.P['state']}"
+    assert r.region_option(opts(["New York", "USA (other than New York)", "Europe", "Other"]), home) == "USA (other than New York)"
+    assert r.region_option(opts([f"USA (other than {r.P['state']})", "Other"]), home) is None
+    auth = [(t.lower(), t) for t in ["I am not authorized to work in the US for any employer", "I am authorized to work in the US for any employer"]]
+    assert r.option_fallback(auth, "authorized to work in the u.s.; will require sponsorship in the future") == auth[1][1]
