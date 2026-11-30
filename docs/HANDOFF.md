@@ -1,3 +1,18 @@
+# Handoff: 11-29 NIGHT STOP POINT (user: "shut the engine down now"; 5-hour ~76% then reset, weekly ~47%). STOPPED:
+#   gear N, cap 0, Role Keywords off, whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
+# Run 11-29 19:43-21:21 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 688 (+7 today), 23 NEEDS YOU,
+#   162 SKIPPED by the JD gate (citizenship / clearance / 5+ yrs / weak fit), 3 ERROR (form load timeouts).
+# SHIPPED: 0b515d8 (force-draft truthfulness gate, degree/auth rules, supervisor boot grace) and 18f6897 (skill-checked
+#   "years with <tool>" -> 0 when not in the Fact Bank, "a minimum two (2) years" yes/no, termination Q -> No, fixed-list
+#   GH location selects via region_option, "authorized to work" -> "any employer"). 476 tests, privacy clean. Images
+#   rebuilt on 18f6897 for applier/answers/supervisor; pipeline/api/desk/mcp still on the 7385056 image -> rebuild +
+#   recreate all at next start.
+# Limits seen: host RAM (~1-1.5 GB free) held the governor to 1 applier; supply thin (queue 172, 149 Ashby in cooldown,
+#   23 elsewhere; 2-day GH/Lever scan found nothing new on a Sunday night).
+# Next: retry the GH jobs parked on Location/Current Location (fix went live 20:15, their last retry was 20:08);
+#   saved location/country answers from presets (Shadow, 11 patterns; broad "location" pattern: watch office-list Qs).
+#   TODO: store option lists on NEEDS YOU rows; quiz/attention selects get pasted paragraphs (should pick an option).
+#
 # Handoff: 11-29 STOP POINT (user asked: clean stop, restart tomorrow; 5-hour ~55%, weekly ~36%). Engine STOPPED:
 #   gear N, inbox+claimed 0, cap 0, Role Keywords off, whole deploy stack stopped (0 containers).
 # Run 11-28 ~23:20 - 11-29 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 681 (7 dated 11-28; +0 new).
