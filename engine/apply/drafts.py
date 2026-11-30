@@ -31,6 +31,43 @@ KINDS = [  # (kind, label regex) first match wins
 ]
 PERSIST_FACT = re.compile(r"rebuil|failing|failure|incident|silent|root cause|outage", re.I)
 
+# 11-29: forced drafts were landing in boxes that want a fact, not a story ("Twitter" / "Google Scholar" got a
+# paragraph, "What languages do you speak?" got a pitch, "Are you residing in Bangalore?" got a work blurb).
+# These are never drafted, forced or not: Fact Bank / presets / Shadow answer them, or they stay blank / park.
+NOT_ESSAY = re.compile(r"twitter|^\W*x\W*(url|handle|profile)?\W*$|scholar|portfolio|\bhandle\b|"
+                       r"languages? (do |can )?you (speak|read|write)|spoken languages?|\bfluen|\breside|residing|"
+                       r"\blocated\b|\blocation\b|relocat|commut|\bcity\b|what state|which state|country|zip|postal|"
+                       r"attended .{0,40}event|which event|career fair|hear about|"
+                       r"(learn|find|found|know)(ed)? (out )?(about|of) (us|this)|\breferr|start date|notice period|"
+                       r"when (are you|can you|could you) (be )?(available|start)|years of|how many|\bdegree|gpa|"
+                       r"school|universit|\bmajor\b|graduat|accommodat|current (company|employer|title)|"
+                       r"preferred (first |last )?name|nickname|timezone|time zone", re.I)
+# A yes/no-shaped question ("Are you...?", "Do you have...?") wants Yes/No, never a paragraph, unless it also asks
+# for an explanation ("Can you describe...?").
+YESNO_SHAPE = re.compile(r"^\W*(are|do|does|did|have|has|is|was|were|will|would|can|could|should|may)\b", re.I)
+ASKS_STORY = re.compile(r"describe|explain|tell us|tell me|share|walk us|why|how (do|did|would|have)|examples?", re.I)
+# "Describe your experience with X" must be answered by a fact that mentions X: otherwise the draft would claim
+# experience the Fact Bank doesn't have (11-29: a sensor-calibration question got a team-lead blurb). No match ->
+# no draft, the job parks for Shadow / the user.
+EXPERIENCE_Q = re.compile(r"experience|proficien|hands-on|familiar|worked with|knowledge of|expertise", re.I)
+STOP = set("""about above after again also answer any applied apply both build built can could describe detail
+develop developing developed does doing example examples experience explain from have hands how include including
+into just knowledge level like more most much please production professional proficiency project projects
+quality rate real role share should such systems system tell than that their them then there these they this
+those through used using very want were what when where which while with within work worked working world would
+your yours you and the for are our its all has had was not but out any who why get got one two
+time data team teams tool tools code engineering software engineer engineers company""".split())
+
+
+def topics(label):
+    """Content words of a question ('Kafka', 'calibration', 'c++'), lowercased, minus question filler."""
+    return {w for w in re.findall(r"[a-z][a-z0-9+#.]{2,}", (label or "").lower()) if w.rstrip(".") not in STOP}
+
+
+def _mentions(text, words):
+    t = (text or "").lower()
+    return any(re.search(r"(?<![a-z0-9])" + re.escape(w.rstrip(".")), t) for w in words)
+
 
 def _clean(t):
     t = re.sub(r"<[^>]+>", "", t or "")
@@ -91,10 +128,18 @@ def draft(label, job, fb, workspace, presets=None, force=False):
     force=True (autofill policy): any non-sensitive text box gets a draft, even a terse label ("Second example:").
     Facts already used in this job's earlier drafts are skipped first, so answers don't repeat each other."""
     l = " ".join((label or "").split())
-    if not l or NEVER.search(l) or not (force or is_open(l)):
+    if not l or NEVER.search(l) or NOT_ESSAY.search(l) or not (force or is_open(l)):
+        return None
+    if YESNO_SHAPE.search(l) and not ASKS_STORY.search(l):
         return None
     used = {f for _, _, fids in job.get("_drafted", []) for f in fids}
     facts = ranked_facts(job, fb, workspace)
+    if EXPERIENCE_Q.search(l):
+        words = topics(l)
+        on_topic = [f for f in facts if _mentions(fb["facts"][f], words)]
+        if not on_topic:  # the job's resume facts don't cover it: look in the whole bank before giving up
+            on_topic = [f for f in fb.get("facts", {}) if _mentions(fb["facts"][f], words)]
+        facts = on_topic
     facts = [f for f in facts if f not in used] + [f for f in facts if f in used]
     if not facts:
         return None

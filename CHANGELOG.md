@@ -7,6 +7,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 ## [Unreleased] - 2026-11-29 · pre-gate, fast select loop, Greenhouse option matching, CV uploads
 Why: the 11-28 engine review found 49% of picked jobs dropped by the JD gate AFTER taking an Ashby slot, ~4-5 min of
 board scan before every select, and every Greenhouse fill parking on a select whose saved answer didn't match.
+- **Truthfulness gate on force-draft** (`apply/drafts.py`): force-draft no longer fills Twitter/Scholar/languages/
+  location/accommodation/event boxes it has no fact for. **Degree rule** (`apply/runner.py`): "Master's with a focus
+  on X" and "anything else about work authorization" are no longer auto-Yes. Verify: `pytest tests/test_v08.py`.
+- **Supervisor boot grace** (`supervisor.py`): warning lights wait 3 min after start, so a booting api / stale
+  answers beat no longer rings the cord on every start.
 - **Pre-gate at discovery** (`engine/gatecache.py`, `pipeline.py`, `tailoring/batch.py`): the JD fetch + fit gate runs
   when a job is found and the verdict is cached; select() spends Ashby slots only on pre-passed jobs. Same gate, same
   verdicts, just earlier. Live: first pass gated 40 (26 pass / 14 skip).

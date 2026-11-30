@@ -407,12 +407,24 @@ def list_or_degree(label):
         m = re.search(r"(\d+)\+? (or more )?years?", l)
         if m and str(P.get("years_experience", "")).isdigit() and int(m.group(1)) > int(P["years_experience"]):
             return "No"
+        # 11-29: "Master's ... with a focus on calibration, localization, or mapping?" got Yes from has_degree alone.
+        # A focus / specialization qualifier is a claim about the degree's content: Yes only if the Fact Bank
+        # education says so, else None (Shadow / the user decides; a saved answer still wins).
+        q = re.search(r"(focus(ed)? on|speciali[sz]\w*|concentrat\w*|emphasis|thesis|research) (in |on )?(.+)", l, re.I)
+        if q:
+            edu = " ".join(n for n, _ in fact_bank().get("education", [])).lower()
+            words = [w for w in re.findall(r"[a-z][a-z+#]{3,}", q.group(4).lower()) if w not in ("related", "field", "area", "such")]
+            return P.get("has_degree") if words and any(w in edu for w in words) else None
         return P.get("has_degree")
     return None
 
 
 def answer_for(label, extra):
     l = " ".join(label.split()).lower()
+    if ANYTHING_ELSE.search(l) and STATUS_Q.search(l) and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        # 11-29: "Is there anything else about your work authorization you'd like us to know?" got "Yes" from the
+        # authorized-to-work rule. It's an optional follow-up: the status questions on the form already said it all.
+        return "No"
     ld = list_or_degree(label)
     if ld and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return ld
@@ -459,6 +471,9 @@ HAVE_Q = re.compile(r"^\s*(have you|do you (have|possess)|did you|have you ever|
 def _fact_text():
     fb = fact_bank()
     return " ".join([v for v in fb.get("facts", {}).values()] + [p[0] + " " + " ".join(p[2]) for p in fb.get("projects", {}).values()]).lower()
+
+
+ANYTHING_ELSE = re.compile(r"^\W*(is there )?anything else\b", re.I)
 
 
 def autofill_yesno(label):

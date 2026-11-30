@@ -1132,7 +1132,8 @@ def supervise(argv=None):
                     shadow_seen = {"error": str(e)[:120]}
             if n % 4 == 3:  # every minute: the Ashby cooldown, when the operator switched auto-clear on
                 ashby_watch()
-            if n % 4 == 1:  # every minute: warning lights, recorded only when the list changes
+            if n % 4 == 1 and n >= 12:  # every minute after a 3-min boot grace (11-29: every start rang the cord for
+                # an api still booting and a stale pre-stop answers beat): warning lights, recorded only on change
                 problems_changed(seen_problems)
             beat("supervisor", state="supervising", want=want, running=running, jobs=jobs, imap=imap, services=svc,
                  shadow=locals().get("shadow_seen"))

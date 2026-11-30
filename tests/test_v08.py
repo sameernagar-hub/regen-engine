@@ -433,3 +433,32 @@ def test_no_as_a_sentence_and_hidden_country_list_ignored():
     class Page:
         def query_selector_all(self, _): return [O("iti__country"), O("select__option"), O(None)]
     assert len(menu_options(Page())) == 2
+
+
+def test_forced_drafts_skip_fact_boxes_and_yes_no_questions(tmp_path):
+    # 11-29: these got Fact Bank paragraphs on live forms
+    for q in ("Twitter", "X URL", "Google Scholar", "What languages do you speak fluently?",
+              "Are you residing in Bangalore or Hyderabad?", "Are there any accommodations we can make throughout the interview process?",
+              "If you attended an on-campus or virtual event, which did you attend?", "Where did you learn about this opportunity?",
+              "Is there anything else about your work authorization you'd like us to know?", "Do you have experience in the SaaS industry?"):
+        assert drafts.draft(q, JOB, FB, str(tmp_path), force=True) is None, q
+    assert drafts.draft("Second example:", JOB, FB, str(tmp_path), force=True)  # a terse essay box still gets facts
+
+
+def test_experience_questions_need_a_fact_on_that_topic(tmp_path):
+    q = ("Can you describe your experience with sensor calibration (both intrinsics and extrinsics), time "
+         "synchronization, and working with multimodal sensor data (LiDAR, cameras, IMUs)?")
+    assert drafts.draft(q, JOB, FB, str(tmp_path), force=True) is None   # nothing in the bank covers it: park, don't bluff
+    text, fids = drafts.draft("Describe your experience with REST APIs", JOB, FB, str(tmp_path), force=True)
+    assert fids == ["a_api"] and "REST APIs" in text
+    text, fids = drafts.draft("Please describe hands-on experience with LLM agents", JOB, FB, str(tmp_path))
+    assert fids == ["a_llm"]
+
+
+def test_degree_focus_and_anything_else_about_status():
+    from engine.apply.runner import answer_for
+    q = ("Do you have a Master's or Ph.D. in Computer Science, Electrical Engineering, Robotics, or a related field "
+         "with a focus on calibration, localization, or mapping?")
+    assert answer_for(q, {}) != "Yes"                       # the M.S. alone doesn't back a calibration focus
+    assert answer_for("Do you have a Master's degree?", {}) == "Yes"
+    assert answer_for("Is there anything else about your work authorization you'd like us to know?", {}) == "No"
