@@ -4,6 +4,14 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-11-30 · regen-engine MCP follows the stack after a cold start
+Why: scripts/mcp_stdio.py chose its backend once at launch. A Claude session opened before the stack was up stayed
+on the stale local folders all session (engine_status: 74 verified vs 688 in the bank).
+What: the wrapper is now a line proxy. While on the local fallback it re-checks deploy-pipeline-1 (at most every
+15 s, only when a request arrives); once it is up it starts the container server, replays the initialize handshake
+(replies swallowed) and forwards from then on.
+Verify: open a session with the stack down, start the stack, call engine_status: verified matches the bank.
+
 ## [Unreleased] - 2026-11-29 · pre-gate, fast select loop, Greenhouse option matching, CV uploads
 Why: the 11-28 engine review found 49% of picked jobs dropped by the JD gate AFTER taking an Ashby slot, ~4-5 min of
 board scan before every select, and every Greenhouse fill parking on a select whose saved answer didn't match.
