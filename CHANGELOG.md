@@ -4,6 +4,14 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-11-30 - Ashby place search: spell out your state
+Why: Ashby's Location typeahead lists "City, California, United States"; the saved answer "City, CA, United States" matched
+no option, so the box stayed empty and the job parked (Netic "Location"). Live read-only probe 11-30 confirmed the option text.
+What: runner.spell_state() spells out only your own state abbreviation (Fact Bank/presets) and the combobox branch of set_field
+retries the option match with it. Abridge's "Where in the United States..." and Netic's domain select are no longer on the live
+forms (reworded to "Which state do you currently reside in?", which already matched), so they are not reproducible.
+Verify: tests/test_ashby_place.py.
+
 ## [Unreleased] - 2026-11-30 · "Select a country" failures get one retry
 Why: 8 Greenhouse jobs were final-FAILED "Select a country" (10-08..11-13). Live probe 11-30 (two live forms, embed and
 job-boards forms): the phone-country react-select takes "United States +1" with the current filler (control shows +1,

@@ -823,6 +823,15 @@ def location_option(options, ans):
     return None
 
 
+def spell_state(ans):
+    """11-30: Ashby place search lists "City, California, United States"; the saved answer says "City, CA, United
+    States", which matched nothing (Netic "Location" parked). Your own state abbreviation, as its own comma part, spelled
+    out; any other text is returned unchanged."""
+    ab, full = P.get("state_abbr"), P.get("state")
+    if not ab or not full: return ans
+    return ", ".join(full if x.strip() == ab else x.strip() for x in (ans or "").split(",")) if "," in (ans or "") else ans
+
+
 def region_option(options, ans):
     """Fixed-list location selects (11-29: Optiver "US - California", Atto "New York / USA (other than New York) /
     Europe / Other"): your state, else a US bucket that does not exclude your city/state, else plain US. None if the
@@ -1066,7 +1075,7 @@ def set_field(page, f, label, ans):
         combo.click(); combo.fill(""); combo.type(ans); time.sleep(1.5)  # location boxes search remotely
         opts = menu_options(page)
         names = [o.inner_text().strip() for o in opts]
-        h = pick_option(list(zip(names, opts)), ans)
+        h = pick_option(list(zip(names, opts)), ans) or (pick_option(list(zip(names, opts)), spell_state(ans)) if spell_state(ans) != ans else None)
         if not h and re.search(r"location|city|where .{0,20}(based|located|live)", label, re.I) and "," in ans:
             # 10-13: one board's place search knows regions, not cities ("San Jose, California" -> Costa Rica,
             # Uruguay, "California, United States"): take the user's own state, then the country; never another city
