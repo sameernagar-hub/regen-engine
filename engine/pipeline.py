@@ -32,7 +32,7 @@ def _arg(argv, name, default, cast=int):
     return default
 
 
-RETRYABLE = ("EMAIL CODE REQUIRED (timed out)", "no confirmation seen")  # transient: worth one more attempt
+RETRYABLE = ("EMAIL CODE REQUIRED (timed out)", "no confirmation seen", "Select a country")  # transient: worth one more attempt (11-30: phone-country widget, a fresh form fills it)
 
 
 def latest_status():

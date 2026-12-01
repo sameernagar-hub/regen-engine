@@ -4,6 +4,14 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-11-30 · "Select a country" failures get one retry
+Why: 8 Greenhouse jobs were final-FAILED "Select a country" (10-08..11-13). Live probe 11-30 (two live forms, embed and
+job-boards forms): the phone-country react-select takes "United States +1" with the current filler (control shows +1,
+no required input left), so the filler is not broken now; the failures were transient (covered/slow widget) and a FAILED
+is final, so they sat parked. 4 of the 8 postings are closed (redirected to the board home).
+What: engine/pipeline.py RETRYABLE gains "Select a country" (first failure only, never Ashby).
+Verify: tests/test_country_retry.py.
+
 ## [Unreleased] - 2026-11-30 · regen-engine MCP follows the stack after a cold start
 Why: scripts/mcp_stdio.py chose its backend once at launch. A Claude session opened before the stack was up stayed
 on the stale local folders all session (engine_status: 74 verified vs 688 in the bank).
