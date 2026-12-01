@@ -1,3 +1,22 @@
+# Handoff: 11-30 STOP POINT (80% rule: 5-hour 81%, weekly 61%). STOPPED: gear N, claimed 0, cap 0, Role Keywords off,
+#   whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
+# Run 11-30 ~19:20-20:20 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 688 -> 693 (+5 today). Host RAM held appliers at 1-2.
+# SHIPPED + PUSHED: 862fa09 regen-engine stdio MCP proxies and switches to the container once the stack is up (a session
+#   opened with the stack down read stale local data: 74 vs 688). 55d14d3 (Mechanic) "Select a country" failures get one
+#   retry. 778329e (Mechanic) Ashby place search spells out the state ("CA" -> "California"). cf53c88 wrong submitted
+#   answers: "Have you personally built/implemented X?" reads as a Fact Bank claim (agent/RAG were No), which/what/where
+#   questions never get a bare Yes/No, a short saved place answer never fills a yes/no Q, "any other context" -> No.
+#   484 tests, privacy clean. Appliers + answers run cf53c88; other services on 778329e-era images -> rebuild all at start.
+# SUPPLY: Scout added 60 boards (storage/infra, trading peers, AI infra, robotics, startups); skill regen-supply now has a
+#   standing mandate (>= 20 NEW boards per run, rotating channels). one defense board was added (should be removed).
+#   Queue 496 waiting, mostly Ashby (cooldown).
+# INBOX (Lookout): an early-career OA reopened - hiring assessments due 2026-12-06 09:00 UTC (USER). 21 confirmations,
+#   7 rejections. One spurious "Engine" rejection to clean; one GH job blocked on an EEO select (decline).
+# NEEDS THE USER: that OA (deadline 12-06); one YC job (apply dialog did not open); ~80 parked (cover letters/essays, hCaptcha,
+#   work-auth human-only, skills not in Fact Bank); one "please double-check... Yes" select unfixed.
+# NEXT START: /regen-start (rebuild all images); remove the defense board; watch agent/RAG Qs now answer Yes;
+#   confirm the 4 "Select a country" jobs retried; re-open Ashby location parks.
+
 # Handoff: 11-29 NIGHT STOP POINT (user: "shut the engine down now"; 5-hour ~76% then reset, weekly ~47%). STOPPED:
 #   gear N, cap 0, Role Keywords off, whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
 # Run 11-29 19:43-21:21 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 688 (+7 today), 23 NEEDS YOU,
