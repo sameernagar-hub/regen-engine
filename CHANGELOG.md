@@ -4,6 +4,15 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-11-30 · wrong submitted answers: built-it claims, open "which" questions, place answers
+Why: five answers went out wrong on live forms today: "Have you personally built a multi-step AI agent / implemented a
+RAG pipeline?" -> No (both are in the Fact Bank), "Which office ...?" -> Yes, "Are you able to work onsite in the
+<company> location ... or relocate?" -> the saved city, and "Is there any other context about your sponsorship?" -> Yes.
+What: experience_answer also reads "Have/did you (personally) built/implemented/designed/... X?" (BUILT_Q), plus an
+AI-agent / tool-calling concept; open which/what/where questions never take a bare Yes/No rule or autofill; a short
+saved pattern whose answer is a place never fills a yes/no question; "any other context/information" follow-ups -> No.
+Verify: tests/test_wrong_answers_1130.py (5); full suite 484 passed.
+
 ## [Unreleased] - 2026-11-30 - Ashby place search: spell out your state
 Why: Ashby's Location typeahead lists "City, California, United States"; the saved answer "City, CA, United States" matched
 no option, so the box stayed empty and the job parked (Netic "Location"). Live read-only probe 11-30 confirmed the option text.

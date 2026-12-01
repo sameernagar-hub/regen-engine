@@ -354,18 +354,24 @@ CONCEPTS = {  # phrase in a question -> skill terms that count as having it (sti
     r"back.?end|server.side|\bapis?\b|web services": ["rest apis", "node.js", "spring boot", "fastapi", "microservices"],
     r"cloud|aws|amazon web services": ["aws"], r"\bml\b|machine learning|\bai\b|llm|gen.?ai": ["llms", "rag", "pytorch"],
     r"distributed|microservice": ["microservices", "kafka"], r"database|(?<!no)sql": ["postgresql", "sql", "mysql"],
+    # 11-30: "a multi-step AI agent that selects and calls tools or APIs" matched no skill term -> autofill "No"
+    r"\bai agents?\b|agentic|\bagents?\b.{0,60}\btools?\b|tool.?call|calls? tools": ["ai agents", "tool calling", "agents"],
 }
+# 11-30: "Have you personally implemented a RAG pipeline ...?" is an experience claim in another shape
+BUILT_Q = re.compile(r"^(have|did) you (personally |ever |previously |yourself |already )*(built|implemented|designed|developed|"
+                     r"deployed|created|shipped|architected|written|wrote)\b(.{3,160}?)\??$", re.I)
 
 
 def experience_answer(label):
     """"Do you have experience with X?" -> "Yes" when X (or what it means, see CONCEPTS) is in your Fact Bank
     skills, else None (never "No" by guess: an unknown goes to the human queue)."""
     m = EXPERIENCE_Q.search(" ".join(label.split()))
-    if not m:
+    b = None if m else BUILT_Q.search(" ".join(label.split()))
+    if not m and not b:
         return None
     from engine.tailoring.tailor import vocabulary, _hits
     vocab = vocabulary()
-    phrase = m.group(6).lower()
+    phrase = (m.group(6) if m else b.group(4)).lower()
     if _hits(phrase, vocab):
         return "Yes"
     if re.search(r"\bgit(hub|lab)?\b", phrase) and str(P.get("github") or "").startswith("http"):
@@ -456,6 +462,10 @@ def answer_for(label, extra):
     bank = sorted((b for b in BANK if re.search(b[0], l, re.I)), key=lambda b: -len(b[0]))
     for pat, ans in list(extra.items()) + bank + RULES:
         if re.search(pat, l, re.I):
+            if (pat, ans) in bank and place_into_yesno(pat, ans, l):
+                continue
+            if (pat, ans) in RULES and ans in ("Yes", "No") and OPEN_Q.search(l):
+                continue
             if isinstance(ans, str) and ans.startswith("<"):
                 return None  # an unfilled "<placeholder>" from profile.example is never submitted
             return ans  # None for rules that must come from the user (e.g. arbitration)
@@ -492,7 +502,16 @@ def _fact_text():
     return " ".join([v for v in fb.get("facts", {}).values()] + [p[0] + " " + " ".join(p[2]) for p in fb.get("projects", {}).values()]).lower()
 
 
-ANYTHING_ELSE = re.compile(r"^\W*(is there )?anything else\b", re.I)
+ANYTHING_ELSE = re.compile(r"^\W*(is there )?(anything else|any (other|additional|further) (context|information|details))\b", re.I)
+# 11-30: an open "which / what / where" question is never a bare Yes/No ("Which office ... from?" got "Yes")
+OPEN_Q = re.compile(r"^\W*(which|what|where)\b", re.I)
+
+
+def place_into_yesno(pat, ans, label):
+    """11-30: the broad saved "location" answer (a place) filled "Are you able to work onsite in the <company>
+    location ..., or relocate?". A short pattern whose answer is a place never answers a yes/no question."""
+    return (YESNO_Q.search(label) and len(pat) <= 24 and isinstance(ans, str) and "," in ans
+            and not re.match(r"(yes|no)\b", ans, re.I))
 
 
 def autofill_yesno(label):
@@ -500,7 +519,7 @@ def autofill_yesno(label):
     open-to-onsite stance. "Have you / do you have / did you" -> Yes only when a Fact Bank entry backs the claim
     (experience_answer), otherwise No: a No can understate you, it never claims something unproven."""
     l = " ".join(label.split())
-    if STATUS_Q.search(l):
+    if STATUS_Q.search(l) or OPEN_Q.search(l):
         return None
     if WILLING_Q.search(l):
         return P.get("open_to_onsite_or_relocation") or "Yes"
