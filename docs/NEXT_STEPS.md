@@ -5,6 +5,16 @@ Status: ACTIVE since 2026-11-07 (added by the user). Followed strictly. (The v2.
 Read this at the start of every session, before docs/HANDOFF.md. It overrides the HANDOFF "NEXT SESSION" order
 until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
+## 12-01 queue (TOP priority next session; user-approved, apply-first)
+
+1. **OA-first ranking** (approved by the user 12-01). Give the priority model an "OA-likely" weight: companies with OA evidence in
+   outcomes (CodeSignal / HackerRank / Codility / own assessment senders) plus JD signals ("online assessment", "coding challenge",
+   HackerRank, CodeSignal, new-grad programs). Mechanic implements it with tests and a CHANGELOG entry; check it with priority_explain.
+2. **regen-oa-hunter** (new crew agent, ~/.claude/agents/regen-oa-hunter.md) runs once per run from Captain: verifies open
+   (no-account) boards at auto-OA companies and queues their early-career jobs first.
+3. Honest outcomes: the engine's "interview"/"offer" counts are misclassified (AI-led interviews, application acks). Real so far:
+   0 interviews, 0 offers, OAs only. A classifier fix waits until the user gives a session to fixes; outcomes is a view.
+
 ## 11-25 queue (Captain, top priority next session; one Mechanic run, lean briefs)
 
 1. **Captain trust layer** (deferred from 11-25). `engine/captain_trust.py`, modeled on shadow_brain LADDER + train_and_test.

@@ -1,3 +1,18 @@
+# Handoff: 12-01 STOP POINT (80% rule: 5-hour 80%, weekly 75%). STOPPED: gear N, applier drained, cap 0, Role Keywords off,
+#   whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
+# Run 12-01 ~21:45-22:25 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 693 -> 708 (+15 today). Host RAM ~0.9 GB
+#   free held the fleet at 1 applier. Shadow aide saved 79 answers (parked jobs re-filled). No code changes this run (user: apply-first,
+#   no Mechanic fixes each session).
+# ASHBY AUTO-CLEAR ON (user 12-01: keep it on): workspace/ashby_autoclear.json {"on": true}. The ashby_cooldown stamp still exists at
+#   stop; the supervisor clears it on its first tick after start. Bot checks still park as FAILED: CAPTCHA for the user.
+# SUPPLY at stop: non-Ashby queue ran dry (GH 9, Lever 4, YC 10) vs Ashby 167 -> next run needs Scout + OA Hunter early.
+# HONEST OUTCOMES: engine counts "8 interviews, 1 offer" are misclassified (AI-led interview invites/reminders, application acks,
+#   a recruiter pitch). Real: 0 interviews, 0 offers, OAs only. outcomes is a DB view (not updatable); classifier fix waits for a fix session.
+# NEW: crew agent regen-oa-hunter (~/.claude/agents) wired into /regen-start; OA-first ranking weight APPROVED -> top of NEXT_STEPS.
+# OPEN: regen-engine MCP rejects calls ("2026-07-28 envelope" handshake mismatch); regen-bank works. inbox_record silently drops
+#   items. User-only: OA due 12-06 09:00 UTC; a recruiter asked for sponsorship details; several no-truthful-answer questions parked.
+# START: /regen-start (rebuild images first if code changed). Do NEXT_STEPS 12-01 queue item 1 first.
+
 # Handoff: 11-30 STOP POINT (80% rule: 5-hour 81%, weekly 61%). STOPPED: gear N, claimed 0, cap 0, Role Keywords off,
 #   whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
 # Run 11-30 ~19:20-20:20 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 688 -> 693 (+5 today). Host RAM held appliers at 1-2.
