@@ -17,7 +17,7 @@ from engine.apply.drafts import NEVER
 from engine.config import PROFILE, WORKSPACE
 from engine.feedback.events import read, record
 
-LEGAL_OR_SENSITIVE = re.compile(NEVER.pattern + r"|arbitrat|eeo|ethnic|orientation|hispanic|latin|transgender", re.I)
+LEGAL_OR_SENSITIVE = re.compile(NEVER.pattern + r"|arbitrat|eeo|ethnic|orientation|hispanic|\blatin|transgender", re.I)
 MAX_ANSWER = 2000
 
 
@@ -34,7 +34,7 @@ def missing_questions(detail):
     return [q.strip() for q in d[len("NEEDS YOU:"):].split(" | ") if q.strip() and not q.strip().startswith(("no adapter", "Ashby cooldown"))]
 
 
-DEMOGRAPHIC = re.compile(r"gender|\brace\b|ethnic|veteran|disab|pronoun|orientation|hispanic|latin|transgender|\bsex\b", re.I)
+DEMOGRAPHIC = re.compile(r"gender|\brace\b|ethnic|veteran|disab|pronoun(?!c)|orientation|hispanic|\blatin|transgender|\bsex\b", re.I)
 
 
 def validate(question, answer, allow_legal=False):

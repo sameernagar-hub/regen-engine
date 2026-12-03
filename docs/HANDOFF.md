@@ -1,3 +1,15 @@
+# Handoff: 12-02 (Captain stopped cycles at 5-hour 77% / weekly 83%). STACK LEFT RUNNING by the user's choice: gear 3, cap 4 (150),
+#   Role Keywords ON, Shadow autopilot. Verified today 45 at handoff. Supply: Scout +34 boards (17 GH, 17 Lever), OA Hunter +4 GH.
+# 1. The user answered many parked Qs today; answers saved. Zocdoc "2y Python+Snowflake" = Yes. answer_save REFUSED (sensitive) name
+#    pronunciation and pronouns (values in the user chat) -> need preset keys.
+# 2. User APPROVED Fact-Bank cover letters for ~10 jobs: Tailscale x4, QuEra x2, SoFi, Black Canyon, Fanatics, quartermaster. Do next run.
+# 3. Gmail relay NOT posting codes: 10 email-code timeouts (Cognite, 84.51, CLEAR, Esri, Pure Storage, Schrodinger, PathAI, Robinhood,
+#    ALO, Oldcastle). Fix the relay, then retry these.
+# 4. SKIP eliseai (transcript required) and Jamf (US citizen only).
+# 5. OA-first ranking is still NEXT_STEPS item 1 (needs code + tests, Mechanic).
+# Also: IMC sent an immigration-sponsorship info form (user action). inbox_record mis-maps companies (Lam/RTX/AWS under one job).
+#   Uncommitted engine/feedback/answers.py in the tree is not from this run; left as is.
+
 # Handoff: 12-01 STOP POINT (80% rule: 5-hour 80%, weekly 75%). STOPPED: gear N, applier drained, cap 0, Role Keywords off,
 #   whole deploy stack stopped (0 containers), host memory feed + cord watch stopped.
 # Run 12-01 ~21:45-22:25 (gear 3, cap 4 = 150, keywords on, Shadow autopilot): verified 693 -> 708 (+15 today). Host RAM ~0.9 GB
