@@ -46,7 +46,7 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 
 | | |
 |---|---|
-| **Gets there first** | Polls ~7,100 employer boards directly, minutes after a role goes live. [Discovery →](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
+| **Gets there first** | Polls ~8,200 employer boards directly, minutes after a role goes live. [Discovery →](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
 | **Never bluffs** | Every resume line comes from your Fact Bank; a validator rejects anything else. (One optional line of the posting's own keywords is off unless you switch it on for a run.) [Tailoring →](https://github.com/sameernagar-hub/regen-engine/wiki/Tailoring) |
 | **Skips what you'd lose** | Reads the whole job description first: sponsorship, years, clearance, stack. [Fit gate →](https://github.com/sameernagar-hub/regen-engine/wiki/Fit-Gate) |
 | **Never stalls** | Stuck on a question? Shadow, your AI delegate, answers as you, truthfully, or leaves it for you. [Shadow →](https://github.com/sameernagar-hub/regen-engine/wiki/Shadow) |
@@ -56,16 +56,19 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 | **Works while you sleep** | One orchestrator runs every background agent (7 a.m. outreach drafts, HN boards, learning passes, Shadow's retries) with leases, retries, daily budgets and a dead letter, and nothing fires past Shadow's ladder. [Fuel rail →](https://github.com/sameernagar-hub/regen-engine/wiki/Fuel-rail) |
 | **Starts with one key** | Ignition (`sh scripts/ignite.sh`, or the MCP tool `ignite`) brings the stack up, puts it in gear (never above 3), sets Role Keywords, the daily cap and Shadow's mode, and wakes every background agent. [Ignition →](https://github.com/sameernagar-hub/regen-engine/wiki/Ignition) |
 | **Asks your AI when stuck** | The Claude cord: when Shadow won't guess, a fleet problem appears or a task dead-letters, the agents ask your Claude chat (MCP `cord_asks` / `cord_reply`, `python -m engine cord watch`), and the answer goes back through the same truth policy. [Claude cord →](https://github.com/sameernagar-hub/regen-engine/wiki/Claude-cord) |
+| **Has a crew** | A Claude crew (Captain, Scout, Clerk, Shadow's aide, Mechanic, Scribe, Lookout, Tailor, Treasurer, OA Hunter, Ignition) runs the engine through the MCP tools, each with a skill playbook, all reporting to Captain. [Crew →](https://github.com/sameernagar-hub/regen-engine/wiki/Crew) |
+| **Stops itself** | At 70% of Claude's 5-hour limit it warns, at 80% it does the clean stop (gear N, drain, cap 0, keywords off, stack stopped, handoff written). [Crew →](https://github.com/sameernagar-hub/regen-engine/wiki/Crew) |
 | **Costs nothing to think** | No model keys: Claude, Cursor or any MCP client operates it. [Zero cost →](https://github.com/sameernagar-hub/regen-engine/wiki/Zero-Cost-and-MCP) |
 
-| 509 | 0.4 per 100 | ~7,100 | 43 | 0 |
+| 780 | 1 OA per 100 | 8,179 | 43 | 0 |
 |:-:|:-:|:-:|:-:|:-:|
-| applications sent with proof | reached an OA or interview: 0.4 per 100 (1 OA, 1 interview; 95% interval 0.1 to 1.4) | employer boards watched | MCP tools | model API keys |
+| applications sent with proof | reached an online assessment: about 1 per 100 (12 OAs; 0 real interviews or offers recorded) | employer boards watched | MCP tools | model API keys |
 
-From the engine's own ledger as of 2026-11-13, outcomes checked by hand. The second number is the one that matters,
-and it is low. `python -m engine report` and `python -m engine report rate` reproduce them; on 11-13 `report rate`
-still printed 0.8 because the mail classifier had filed two "thank you for applying" mails as interviews and a job
-alert as an offer (a known classifier bug, listed in the changelog). [Metrics →](https://github.com/sameernagar-hub/regen-engine/wiki/Metrics)
+From the engine's own ledger as of 2026-12-04 (780 verified applications, 1,021 confirmation mails, 356 rejections, 12 OAs).
+The second number is the one that matters, and it is low. `python -m engine report` and `python -m engine report rate`
+reproduce them. The engine's own interview and offer counts are still inflated: its mail classifier files AI-led interview
+invites, application acknowledgements and recruiter pitches as interviews or offers (a known classifier bug), so the
+table counts only OAs and treats interviews and offers as zero until checked by hand. [Metrics →](https://github.com/sameernagar-hub/regen-engine/wiki/Metrics)
 
 ## Quick start
 
@@ -79,7 +82,10 @@ REGEN_MCP_WRITE=1 docker compose -f deploy/bank.compose.yml up -d
 GitHub sync is off by default (it idled at ~400 MB): `docker compose -f deploy/bank.compose.yml --profile sync up -d reposync`
 pushes the public feed and checked commits when you want them (`python -m engine site --push` also refreshes the feed by hand).
 
-Already set up? `sh scripts/ignite.sh` starts everything your way (`--gear 3 --keywords on --cap 4 --shadow autopilot`).
+Already set up? In Claude Code, `/regen-start` (or `sh scripts/ignite.sh`) starts everything your way
+(`--gear 3 --keywords on --cap 4 --shadow autopilot`; gear 3 = up to 7 appliers, scan every 3 min; cap 4 = 150 a day;
+never gear 4). The supervisor keeps `REGEN_HOST_RESERVE_MB` (default 1500) of host RAM free; lower it for a run on a
+machine that is allowed to page.
 One resume for one job: `python -m engine resume jd.txt --title "Software Engineer" --company Acme` (Fact Bank only,
 QA and ATS checked; missing JD terms are reported, never added).
 

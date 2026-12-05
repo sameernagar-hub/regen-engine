@@ -1,3 +1,8 @@
+# Handoff: 12-04 RUN IN PROGRESS (not a stop point). gear 3, cap 4 (150), Role Keywords ON, Shadow autopilot, REGEN_HOST_RESERVE_MB=300.
+#   Stats ~20:50: 780 verified (25 today), 560 queued, 8,179 boards; outcomes 1,021 confirmations, 356 rejections, 12 OAs.
+#   Docs refreshed today (README, wiki Crew page, changelog). regen-engine MCP had an envelope error; regen-bank MCP works. Real
+#   interviews/offers: 0 recorded in the engine (engine's 8/1 are misclassified). Stop rule: 70% warn, 80% clean stop.
+
 # Handoff: 12-02 (Captain stopped cycles at 5-hour 77% / weekly 83%). STACK LEFT RUNNING by the user's choice: gear 3, cap 4 (150),
 #   Role Keywords ON, Shadow autopilot. Verified today 45 at handoff. Supply: Scout +34 boards (17 GH, 17 Lever), OA Hunter +4 GH.
 # 1. The user answered many parked Qs today; answers saved (incl. a 2y Python+Snowflake = Yes). answer_save REFUSED (sensitive) name

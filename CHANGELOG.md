@@ -4,6 +4,17 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-04 · host RAM reserve is configurable; docs and public pages brought up to date
+Why: the governor kept a fixed 1500 MB of host RAM free, so a second applier never fitted on a 16 GB Windows machine that is
+allowed to page; and the README, wiki and control room still described the 11-13 numbers and had no page for the crew.
+What: deploy/bank.compose.yml passes `REGEN_HOST_RESERVE_MB` (default 1500; the engine already read it in engine/governor.py) to
+the supervisor; this run uses 300. README stats row and prose now match the 12-04 ledger (780 verified, 8,179 boards, 12 OAs; interviews
+and offers counted as zero because the classifier misfiles acknowledgements) and add the crew and 70/80% session-limit rows; new wiki page
+Crew (orchestrator agents, Claude crew and skills, run setup, cord, stop rule); Ignition, Gearbox and Configuration pages note the
+`/regen-start` door and the reserve variable; the control room's MCP part said 35 tools (it is 43).
+Verify: `grep REGEN_HOST_RESERVE_MB deploy/bank.compose.yml engine/governor.py`; the wiki sidebar lists Crew; the Render page /cord and
+home show 43 tools after the deploy.
+
 ## [Unreleased] - 2026-11-30 · wrong submitted answers: built-it claims, open "which" questions, place answers
 Why: five answers went out wrong on live forms today: "Have you personally built a multi-step AI agent / implemented a
 RAG pipeline?" -> No (both are in the Fact Bank), "Which office ...?" -> Yes, "Are you able to work onsite in the

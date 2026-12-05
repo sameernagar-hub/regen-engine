@@ -65,6 +65,7 @@ services:
     environment:
       REGEN_MIN_APPLIERS: "${REGEN_MIN_APPLIERS:-1}"
       REGEN_MAX_APPLIERS: "${REGEN_MAX_APPLIERS:-7}"
+      REGEN_HOST_RESERVE_MB: "${REGEN_HOST_RESERVE_MB:-1500}"  # 12-04: user allows paging; lower per run (e.g. 300)
       REGEN_COMPOSE_PROJECT: deploy
     entrypoint: ["python", "-m", "engine"]
     command: ["supervise"]
