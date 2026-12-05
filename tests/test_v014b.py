@@ -263,3 +263,17 @@ def test_rule_gaps_seen_10_14(q, want, monkeypatch):
         assert got == ("Yes" if P.get("citizenship_country", "").lower() in ("united states", "canada") else "No")
     else:
         assert got == want
+
+
+def test_company_names_guard_skips_ats_and_numbers_keeps_real_names(tmp_path):
+    """12-04: the feed was refused for '540', 'ashby', 'coast', 'generalist' (board slugs, an ATS, generic words).
+    Numbers and ATS names are not employers; generic words count only in name-shaped form; real names still block."""
+    import engine.live.export as X
+    ev = tmp_path / "events.jsonl"
+    ev.write_text("\n".join(json.dumps({"kind": "discovered", "company": c, "ts": "2026-12-04T10:00:00"})
+                            for c in ["540", "ashby", "coast", "generalist", "initech"]) + "\n")
+    names = X.company_names(str(ev))
+    assert "540" not in names and "ashby" not in names and "initech" in names
+    data = {"a": "540 jobs on ashby, a generalist role on the coast", "b": "Initech - Engineer"}
+    assert X.leaked(data, names) == ["initech"]
+    assert X.leaked({"a": "Coast - Engineer"}, names) == ["coast"]

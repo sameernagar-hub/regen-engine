@@ -15,7 +15,12 @@ SITE = os.path.join(ROOT, "site")
 
 
 COMMON_WORD_NAMES = {"applied", "affirm", "ramp", "compass", "scale", "figure", "notion", "current", "atoms", "mercury",
-                     "anchor", "persona", "together", "modal", "pylon", "remote", "engine"}  # same list as scripts/privacy_scan.py
+                     "anchor", "persona", "together", "modal", "pylon", "remote", "engine", "coast", "generalist"}  # same list as scripts/privacy_scan.py
+
+
+# ATS/platform names and pure numbers are board slugs in the ledger, not employers: they are public vocabulary
+ATS_NAMES = {"ashby", "greenhouse", "lever", "workday", "workable", "smartrecruiters", "icims", "taleo", "jobvite",
+             "bamboohr", "recruitee", "teamtailor", "breezy"}
 
 
 def anonymize(text, company):
@@ -96,7 +101,7 @@ def company_names(path=None):
         except ValueError:
             continue
         c = (e.get("company") or (e.get("job") or "").partition(" - ")[0]).strip().lower()
-        if len(c) >= 3:
+        if len(c) >= 3 and not c.isdigit() and c not in ATS_NAMES:
             names.add(c)
     return names
 
