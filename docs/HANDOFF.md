@@ -1,7 +1,12 @@
-# Handoff: 12-04 RUN IN PROGRESS (not a stop point). gear 3, cap 4 (150), Role Keywords ON, Shadow autopilot, REGEN_HOST_RESERVE_MB=300.
-#   Stats ~20:50: 780 verified (25 today), 560 queued, 8,179 boards; outcomes 1,021 confirmations, 356 rejections, 12 OAs.
-#   Docs refreshed today (README, wiki Crew page, changelog). regen-engine MCP had an envelope error; regen-bank MCP works. Real
-#   interviews/offers: 0 recorded in the engine (engine's 8/1 are misclassified). Stop rule: 70% warn, 80% clean stop.
+# Handoff: 12-04 CLEAN STOP ~21:30 (user asked). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 41 submitted today.
+#   Run: gear 3, cap 4, keywords on, Shadow autopilot, 2 appliers via REGEN_HOST_RESERVE_MB=300 (default 1500 next ignite; user allows paging).
+#   Shipped: regen 130d341 (docs/wiki/crew) + fbfd488 (site exporter guard fix; public feed 786 / 8,192 pushed by hand: container has no git creds).
+#   Fact Bank (volume copy only; local profile/ differs): + crew_voice, pinocchio, amortize, oto (merged PRs), skillbuilder evidence. Backup fact_bank.json.bak-20261204.
+#   Genfolio e08677a: new Co-built filter + evidence chips (PRs/commits/LinkedIn) on every project.
+#   Parked for the user (choice Qs whose options never reach the cord): Payward x4, an AI-infra company start date, Shield export control, EPIC Brokers;
+#     Trustly (Brazil PcD-reserved) must NOT be applied to. Fit-gate leaks: Rigetti semiconductor lead, Trustly Brazil -> tighten filters.
+#   TEKsystems 15-min screen Dec 7 11:00 PST is NOT in the engine (Lookout missed recording it). Gmail tab relay silent; IMAP codes OK.
+#   Idea: give deploy-pipeline-1 a git credential (or host cron) so `engine site --push` keeps the public feed fresh daily.
 
 # Handoff: 12-02 (Captain stopped cycles at 5-hour 77% / weekly 83%). STACK LEFT RUNNING by the user's choice: gear 3, cap 4 (150),
 #   Role Keywords ON, Shadow autopilot. Verified today 45 at handoff. Supply: Scout +34 boards (17 GH, 17 Lever), OA Hunter +4 GH.
