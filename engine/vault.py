@@ -17,6 +17,7 @@ cord messages, the API or any MCP tool. status() is the only listing and carries
     python -m engine vault            status table (host, ats, email, status)
     python -m engine vault check      prints "key ok" when the key loads and the table is reachable
     python -m engine vault keygen     create REGEN_VAULT_KEY in ../.env when absent
+    python -m engine vault reset <host>  re-open a host whose create form never went through (no account exists)
 """
 import datetime, os, secrets, string, sys
 
@@ -28,6 +29,9 @@ def account_email():
     return os.environ.get("REGEN_ACCOUNT_EMAIL") or os.environ.get("REGEN_SMTP_USER") or ""
 
 
+RESET_NOTE = "never-created"  # a reset row: the create form never went through, so no account exists
+NEVER_CREATED = ("create form still showing", "recreated: create form still showing", "sign-in did not complete",
+                 "create-account form error")
 STATUSES = ("created", "verified", "failed", "needs_user")
 DDL = """CREATE TABLE IF NOT EXISTS ats_accounts (
   host         text PRIMARY KEY,
@@ -145,6 +149,21 @@ def rearm(host):
     return {"host": host.lower(), "ats": r[0], "email": r[1], "password": pw, "status": "created"} if r else None
 
 
+def reset(host):
+    """Re-open a host whose account was never created (its note says the create form did not go through): status
+    created + note never-created, so the next fill goes straight to Create Account (one new password). Refuses a row
+    that may hold a live account (verified, last_used, or any other note). Returns True when reset."""
+    con = _con()
+    try:
+        r = con.execute("SELECT status, note, last_used FROM ats_accounts WHERE host = %s", (host.lower(),)).fetchone()
+        if not r or r[2] or not any((r[1] or "").startswith(n) for n in NEVER_CREATED):
+            return False
+        con.execute("UPDATE ats_accounts SET status = 'created', note = %s WHERE host = %s", (RESET_NOTE, host.lower()))
+        return True
+    finally:
+        con.close()
+
+
 def set_status(host, status, note=None):
     if status not in STATUSES:
         raise ValueError(status)
@@ -180,6 +199,8 @@ def choose_action(row):
     password may be wrong or the account locked: never retried automatically, never reset in a loop)."""
     if row is None:
         return "create"
+    if row["status"] == "created" and (row.get("note") or "") == RESET_NOTE:
+        return "recreate"
     return "park" if row["status"] in ("needs_user", "failed") else "login"
 
 
@@ -205,6 +226,8 @@ def main(argv=None):
     cmd = argv[0] if argv else "status"
     if cmd == "keygen":
         print("key created" if keygen() else "key already present")
+    elif cmd == "reset" and len(argv) > 1:
+        print("reset" if reset(argv[1]) else "not reset (account may exist, or no such host)")
     elif cmd == "check":
         ok, why = available()
         print("key ok" if ok else "vault unavailable: " + why)

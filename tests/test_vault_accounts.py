@@ -130,10 +130,13 @@ class Page:
     def __init__(self, present, boom=None, create_ok=True, signin_ok=True, after_create_signin=False):
         self.present, self.boom, self.create_ok = set(present), boom, create_ok
         self.signin_ok, self.after_create_signin = signin_ok, after_create_signin
-        self.filled, self.clicks, self.checked, self.last_box = {}, [], [], None
+        self.filled, self.clicks, self.checked, self.last_box, self.moves = {}, [], [], None, []
         page = self
 
         class Mouse:
+            def move(self, x, y, steps=1): page.moves.append((x, y))
+            def down(self): page.downs = getattr(page, "downs", 0) + 1
+            def up(self): self.click(0, 0)
             def click(self, x, y):
                 page.clicks.append(f"mouse:{page.last_box}")
                 if page.last_box == "createAccountSubmitButton" and page.create_ok:  # the create form goes away
@@ -368,3 +371,30 @@ def test_stuck_create_form_reports_what_the_server_saw(monkeypatch):
     pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
     st = W.account_step(pg, {}, print)
     assert "requests: no request sent" in st and "will retry once" in st
+
+
+def test_press_hovers_then_presses_like_a_person(monkeypatch):
+    pg = Page({"createAccountSubmitButton"})
+    W._press(pg, "createAccountSubmitButton")
+    assert len(pg.moves) == 2 and pg.moves[0] != pg.moves[1] and pg.downs == 1 and pg.clicks == ["mouse:createAccountSubmitButton"]
+
+
+def test_press_is_repeated_once_when_nothing_was_sent(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
+    W.account_step(pg, {}, print)
+    assert pg.clicks.count("mouse:createAccountSubmitButton") == 2  # no request seen: pressed again
+    assert W._real_request([(200, "/wday/microscope/prelogin/mscp_error_kit_logs")]) is False
+    assert W._real_request([(200, "/en-US/c/register")]) is True
+
+
+def test_reset_row_goes_straight_to_create(monkeypatch):
+    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+           "status": "created", "note": vault.RESET_NOTE}
+    assert vault.choose_action(row) == "recreate"
+    fv = FakeVault(row)
+    _use(monkeypatch, fv)
+    pg = Page({"signInSubmitButton", "createAccountLink", "password"})
+    assert W.account_step(pg, {}, print) is None
+    assert getattr(fv, "rearmed", False) and "mouse:signInSubmitButton" not in pg.clicks

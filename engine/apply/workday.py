@@ -175,16 +175,31 @@ def _human_check(page):
 
 
 def _press(page, aid, label=None):
-    """Workday's real button sits under a transparent click_filter overlay whose aria-label is not always the button's
-    (Thomson Reuters: "Submit" on sign-in, "Create Account" on create). Click the button's centre with the mouse, as a
-    person does; fall back to a forced click."""
+    """Press a Workday button the way a person does. Its real button sits under a transparent click_filter overlay, and
+    the submit handler only reliably runs after a hover: the 12-06 probe aborted every non-GET locally and counted the
+    create ("register") call per method: instant mouse.click, a click on the overlay and Space all sent nothing; move in
+    with steps, rest 250 ms, press 90 ms, release sent it each time. Falls back to a forced click."""
     btn = page.query_selector(AID(aid))
     try:
         btn.scroll_into_view_if_needed()
         box = btn.bounding_box()
-        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        page.mouse.move(x - 60, y - 30)
+        page.mouse.move(x, y, steps=10)
+        page.wait_for_timeout(250)
+        page.mouse.down()
+        page.wait_for_timeout(90)
+        page.mouse.up()
     except Exception:
         page.click(AID(aid), force=True)
+
+
+NOISE = re.compile(r"diagnostic|microscope|/logs?|linkedin|telemetry|beacon", re.I)
+
+
+def _real_request(net):
+    """Did the submit send anything but telemetry? (status, path) pairs from _watch."""
+    return any(not NOISE.search(p) for _, p in net)
 
 
 ACCT_ERRORS = ERRORS + ", " + AID("errorBanner")
@@ -328,6 +343,9 @@ def _create(page, host, log, rearm=False):
     t0 = time.time()
     net, stop_watch = _watch(page)
     _press(page, "createAccountSubmitButton")
+    page.wait_for_timeout(3000)
+    if page.query_selector(AID("verifyPassword")) and not _real_request(net):  # the press never reached the handler: nothing was sent, press once more
+        _press(page, "createAccountSubmitButton")
     try:  # success = the create form is gone
         page.wait_for_selector(AID("verifyPassword"), state="detached", timeout=10000)
     except Exception:
@@ -389,6 +407,8 @@ def account_step(page, job, log):
         act = vault.choose_action(row)
         if act == "park":
             return f"NEEDS YOU: the {host} account needs you ({row['note'] or row['status']}); sign in in the desk, then press Fill again"
+        if act == "recreate":  # a reset row: the account was never created, so go straight to Create Account (once)
+            return _create(page, host, log, rearm=True)
         if act == "login":
             return _login(page, host, row, log)
         return _create(page, host, log)
