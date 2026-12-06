@@ -230,3 +230,47 @@ def test_verify_link_only_on_the_tenant_host():
     evil = '<a href="https://evil.example/acme.wd5.myworkdayjobs.com/activate/abc">Verify</a>'
     assert verify_mail.link_in(_mail(evil), "acme.wd5.myworkdayjobs.com") is None
     assert verify_mail.link_in(_mail('<a href="https://acme.wd5.myworkdayjobs.com/careers">Home</a>'), "acme.wd5.myworkdayjobs.com") is None
+
+
+# ---- social-first sign-in (Thomson Reuters): the email form is behind "Sign in with email" ----
+class SocialPage(Page):
+    """Apple / Google / Sign in with email first; pressing the email button renders the create form."""
+    def __init__(self, with_email=True):
+        super().__init__({"AppleSignInButton", "GoogleSignInButton"} | ({"SignInWithEmailButton"} if with_email else set()))
+
+    def query_selector(self, sel):
+        el = super().query_selector(sel)
+        return El(self, "SignInWithEmailButton") if el and "SignInWithEmailButton" in sel and "SignInWithEmailButton" in self.present else el
+
+    def click(self, sel, **k): self.clicks.append(sel)
+
+
+def _social(monkeypatch, with_email):
+    pg = SocialPage(with_email)
+    orig_click = El.click
+
+    def click(self, **k):
+        orig_click(self, **k)
+        if self.key == "SignInWithEmailButton":  # the email form appears
+            pg.present |= {"verifyPassword", "createAccountCheckbox"}
+            pg.present -= {"AppleSignInButton", "GoogleSignInButton"}
+    monkeypatch.setattr(El, "click", click)
+    return pg
+
+
+def test_social_first_screen_clicks_sign_in_with_email_then_creates(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = _social(monkeypatch, True)
+    assert W.account_step(pg, {}, print) is None
+    assert "SignInWithEmailButton" in pg.clicks and fv.reserved == ["acme.wd5.myworkdayjobs.com"]
+    assert pg.filled[W.AID("password")] == FAKE_PW
+
+
+def test_sso_only_park_says_which_case_it_was(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    st = W.account_step(SocialPage(with_email=False), {}, print)
+    assert st.startswith("NEEDS YOU: sign in to acme.wd5") and "SSO only" in st and not fv.reserved
+    st = W.account_step(Page({"signInLink"}), {}, print)
+    assert "no create-account form found" in st

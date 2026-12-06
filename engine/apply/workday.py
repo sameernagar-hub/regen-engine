@@ -161,6 +161,11 @@ EXISTS = re.compile(r"already (exists|registered|have an account|in use)|account
 NEED_VERIFY = re.compile(r"verify your (email|account)|verification (email|link)|check your (email|inbox)|"
                          r"not (yet )?verified|activate your account", re.I)
 SIGNIN_SUBMIT = AID("signInSubmitButton")
+# social-first sign-in (Thomson Reuters, seen 12-06 in the desk's headed browser): Apple / Google buttons and
+# "Sign in with email" (data-automation-id SignInWithEmailButton); the email form renders only after that click
+EMAIL_BTN = AID("SignInWithEmailButton") + ", button:has-text('Sign in with email')"
+SOCIAL_BTN = ", ".join(AID(a) for a in ("AppleSignInButton", "GoogleSignInButton"))
+EMAIL_FORM = ", ".join(AID(a) for a in ("signInSubmitButton", "createAccountLink", "verifyPassword", "createAccountSubmitButton"))
 _SECRETS = []  # plain passwords touched by this fill, scrubbed from any error text
 SIGNIN_URL = "NEEDS YOU: sign in to {host} in the desk (http://127.0.0.1:6080), then press Fill again"
 
@@ -228,6 +233,28 @@ def _login(page, host, row, log):
     return None
 
 
+def _open_email_form(page):
+    """Social-first sign-in: press "Sign in with email" and wait for the email form. True when it was pressed."""
+    if page.query_selector(AID("verifyPassword")) or page.query_selector(SIGNIN_SUBMIT):
+        return False
+    btn = page.query_selector(EMAIL_BTN)
+    if not btn:
+        return False
+    btn.click(force=True)
+    try:
+        page.wait_for_selector(EMAIL_FORM, timeout=10000)
+    except Exception:
+        pass
+    return True
+
+
+def _no_form(page, host):
+    """Why the create form is missing, so a park is diagnosable."""
+    why = ("SSO only: Apple / Google sign-in and no email option" if page.query_selector(SOCIAL_BTN)
+           else "no create-account form found after the email step")
+    return f"{SIGNIN_URL.format(host=host)} ({why})"
+
+
 def _create(page, host, log):
     from engine import vault
     if not page.query_selector(AID("verifyPassword")) and page.query_selector(AID("createAccountLink")):
@@ -237,7 +264,7 @@ def _create(page, host, log):
         except Exception:
             pass
     if not page.query_selector(AID("verifyPassword")):
-        return SIGNIN_URL.format(host=host)  # no create form on this tenant (SSO only?): the user's
+        return _no_form(page, host)  # no create form on this tenant: the user's
     row = vault.reserve(host, "workday")  # stored encrypted BEFORE the form is submitted
     if not row:
         return SIGNIN_URL.format(host=host)  # a concurrent fill stored one first
@@ -284,6 +311,7 @@ def account_step(page, job, log):
     if _human_check(page):
         return f"NEEDS YOU: {host} shows a human check in the desk (http://127.0.0.1:6080); solve it, then press Fill again"
     try:
+        _open_email_form(page)  # social-first screens hide the email form behind "Sign in with email"
         row = vault.lookup(host)
         act = vault.choose_action(row)
         if act == "park":
