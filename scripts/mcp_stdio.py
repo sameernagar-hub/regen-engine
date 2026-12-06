@@ -46,6 +46,26 @@ def local_cmd(env):
     return [sys.executable, "-m", "engine", "mcp"]
 
 
+ENVELOPE = "io.modelcontextprotocol/"
+
+
+def legacy_frame(line, msg):
+    """12-06: Claude Code opens with the `initialize` handshake, then stamps the 2026-07-28 `_meta` envelope on every
+    request. mcp>=2.3 fixes a connection's era from its first request (initialize = legacy) and refuses enveloped
+    requests on it ("this connection serves the handshake protocol era"). On a handshake connection, drop the
+    envelope keys so the server sees plain legacy requests."""
+    params = msg.get("params") if isinstance(msg, dict) else None
+    meta = params.get("_meta") if isinstance(params, dict) else None
+    if not isinstance(meta, dict) or not any(k.startswith(ENVELOPE) for k in meta):
+        return line
+    kept = {k: v for k, v in meta.items() if not k.startswith(ENVELOPE)}
+    if kept:
+        params["_meta"] = kept
+    else:
+        del params["_meta"]
+    return (json.dumps(msg) + "\n").encode()
+
+
 class Proxy:
     def __init__(self):
         self.out_lock = threading.Lock()
@@ -110,13 +130,15 @@ class Proxy:
         self.start(live=running(CONTAINER))
         for line in iter(sys.stdin.buffer.readline, b""):
             try:
-                method = json.loads(line).get("method", "")
+                msg = json.loads(line)
+                method = msg.get("method", "")
             except Exception:
-                method = ""
+                msg, method = None, ""
             if method in ("initialize", "notifications/initialized"):
                 self.handshake.append(line)
             else:
                 self.maybe_switch()
+                line = legacy_frame(line, msg) if self.handshake else line
             self.send(line)
         try:
             self.child.stdin.close()
