@@ -161,6 +161,8 @@ class Page:
     def inner_text(self, sel="body"): return ""
     def wait_for_timeout(self, ms): pass
     def wait_for_selector(self, sel, timeout=0, state=None): pass
+    def on(self, ev, cb): self.listeners = getattr(self, "listeners", []) + [cb]
+    def remove_listener(self, ev, cb): self.listeners.remove(cb)
 
 
 class FakeVault:
@@ -342,3 +344,27 @@ def test_screen_kind_is_recorded_for_parked_events(monkeypatch):
     _use(monkeypatch, FakeVault(), accounts=())
     W.account_step(SocialPage(False), job, print)
     assert job["_screen"] == "sso-only"
+
+
+class Resp:
+    def __init__(self, status, url, method="POST"):
+        self.status, self.url = status, url
+        self.request = type("Rq", (), {"method": method})()
+
+
+def test_create_post_403_is_reported_as_a_bot_wall_not_silence(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
+    orig = pg.mouse.click
+    pg.mouse.click = lambda x, y: ([cb(Resp(403, "https://acme.wd5.myworkdayjobs.com/wday/authgwy/x/createAccount?secret=1")) for cb in pg.listeners], orig(x, y))
+    st = W.account_step(pg, {}, print)
+    assert "HTTP 403" in st and fv.statuses[-1][1] == "needs_user" and "secret" not in st and not pg.listeners
+
+
+def test_stuck_create_form_reports_what_the_server_saw(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
+    st = W.account_step(pg, {}, print)
+    assert "requests: no request sent" in st and "will retry once" in st

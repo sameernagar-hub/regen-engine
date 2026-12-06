@@ -194,6 +194,29 @@ def _visible_errors(page):
     return " | ".join(e.inner_text().strip()[:100] for e in page.query_selector_all(ACCT_ERRORS) if e.is_visible())
 
 
+def _watch(page):
+    """Record the status and path (never a body, header or query) of every non-GET response, so a create submit that
+    "does nothing" says what the server answered. Returns (list, stop())."""
+    seen = []
+
+    def on(r):
+        try:
+            if r.request.method != "GET":
+                seen.append((r.status, re.sub(r"^https?://[^/]+", "", r.url).split("?")[0][:70]))
+        except Exception:
+            pass
+    page.on("response", on)
+    return seen, lambda: page.remove_listener("response", on)
+
+
+def _invalid_fields(page):
+    """Automation ids of the fields the form marks invalid (aria-invalid=true), for a diagnosable park."""
+    out = []
+    for el in page.query_selector_all("[aria-invalid=true]"):
+        out.append(el.get_attribute("data-automation-id") or "?")
+    return ",".join(out)
+
+
 def screen_kind(page):
     """Which sign-in screen this tenant shows, for the parked event: social-first (Apple / Google + "Sign in with
     email"), sso-only (social buttons, no email option), direct-form, or unknown."""
@@ -303,12 +326,18 @@ def _create(page, host, log, rearm=False):
         if not box.is_checked():
             box.check(force=True)
     t0 = time.time()
+    net, stop_watch = _watch(page)
     _press(page, "createAccountSubmitButton")
     try:  # success = the create form is gone
         page.wait_for_selector(AID("verifyPassword"), state="detached", timeout=10000)
     except Exception:
         pass
     page.wait_for_timeout(1500)
+    stop_watch()
+    blocked = next((c for c, _ in net if c in (403, 429)), None)
+    if blocked:  # the tenant's edge refused the create call: a bot wall, never worked around
+        vault.set_status(host, "needs_user", f"create-account call answered HTTP {blocked} (bot wall?)")
+        return f"NEEDS YOU: {host} refused the create-account call (HTTP {blocked}); marked needs_user, sign up in the desk yourself"
     if _human_check(page):
         vault.set_status(host, "needs_user", "human check on create-account")
         return f"NEEDS YOU: {host} shows a human check on create account in the desk (http://127.0.0.1:6080); marked needs_user"
@@ -317,9 +346,12 @@ def _create(page, host, log, rearm=False):
         vault.set_status(host, "needs_user", "an account already exists for this email (password unknown)")
         return f"NEEDS YOU: {host} already has an account for this email; sign in in the desk yourself (marked needs_user)"
     if page.query_selector(AID("verifyPassword")):  # still on the create form: nothing was created
-        note = ("recreated: " if rearm else "") + "create form still showing after submit" + (": " + errs[:80] if errs else "")
-        vault.set_status(host, "created" if not rearm else "needs_user", note)
-        return f"NEEDS YOU: {host} create account did not go through ({errs[:100] or 'no error shown'}); " + ("marked needs_user" if rearm else "will retry once")
+        seen = "; ".join(f"{c} {p}" for c, p in net[-3:]) or "no request sent"
+        bad = _invalid_fields(page)
+        why = (errs[:80] or "no error text") + f" | requests: {seen}" + (f" | invalid: {bad}" if bad else "")
+        note = ("recreated: " if rearm else "") + "create form still showing after submit: " + why
+        vault.set_status(host, "created" if not rearm else "needs_user", note[:200])
+        return f"NEEDS YOU: {host} create account did not go through ({why}); " + ("marked needs_user" if rearm else "will retry once")
     if errs:
         vault.set_status(host, "failed", "create-account form error: " + errs[:100])
         return f"NEEDS YOU: {host} create account was refused: {errs[:100]}"
