@@ -130,6 +130,21 @@ def reserve(host, ats, email=None):
     return {"host": host.lower(), "ats": ats, "email": email, "password": pw, "status": "created"} if n else None
 
 
+def rearm(host):
+    """A never-verified account whose create form did not complete: one new password (ONCE per host, marked in the
+    note), status created. Returns the row with the plain password, or None when it was already re-armed or the account
+    is verified / parked."""
+    pw = new_password()
+    con = _con()
+    try:
+        r = con.execute("UPDATE ats_accounts SET password_enc = %s, status = 'created', note = 'recreated' "
+                        "WHERE host = %s AND status = 'created' AND coalesce(note, '') NOT LIKE 'recreated%%' RETURNING ats, email",
+                        (encrypt(pw), host.lower())).fetchone()
+    finally:
+        con.close()
+    return {"host": host.lower(), "ats": r[0], "email": r[1], "password": pw, "status": "created"} if r else None
+
+
 def set_status(host, status, note=None):
     if status not in STATUSES:
         raise ValueError(status)

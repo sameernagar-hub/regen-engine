@@ -114,8 +114,12 @@ class El:
         self.page, self.key = page, key
 
     def click(self, **k): self.page.clicks.append(self.key)
-    def is_checked(self): return False
+    def is_checked(self): return self.key in self.page.checked
     def check(self, **k): self.page.checked.append(self.key)
+    def scroll_into_view_if_needed(self): pass
+    def bounding_box(self):
+        self.page.last_box = self.key
+        return {"x": 0, "y": 0, "width": 2, "height": 2}
     def inner_text(self): return ""
     def is_visible(self): return True
 
@@ -123,9 +127,22 @@ class El:
 class Page:
     url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/login"
 
-    def __init__(self, present, boom=None):
-        self.present, self.boom = set(present), boom
-        self.filled, self.clicks, self.checked = {}, [], []
+    def __init__(self, present, boom=None, create_ok=True, signin_ok=True, after_create_signin=False):
+        self.present, self.boom, self.create_ok = set(present), boom, create_ok
+        self.signin_ok, self.after_create_signin = signin_ok, after_create_signin
+        self.filled, self.clicks, self.checked, self.last_box = {}, [], [], None
+        page = self
+
+        class Mouse:
+            def click(self, x, y):
+                page.clicks.append(f"mouse:{page.last_box}")
+                if page.last_box == "createAccountSubmitButton" and page.create_ok:  # the create form goes away
+                    page.present -= {"verifyPassword", "createAccountCheckbox", "password", "createAccountSubmitButton"}
+                    if page.after_create_signin:  # ... back to the sign-in form
+                        page.present |= {"signInSubmitButton", "password"}
+                if page.last_box == "signInSubmitButton" and page.signin_ok:  # signed in: the form goes away
+                    page.present -= {"signInSubmitButton", "password"}
+        self.mouse = Mouse()
 
     def query_selector(self, sel):
         hit = next((k for k in self.present if f"'{k}'" in sel), None)
@@ -136,10 +153,14 @@ class Page:
         if self.boom and v == FAKE_PW:
             raise RuntimeError(f"Page.fill: boom while typing {v}")
         self.filled[sel] = v
-    def click(self, sel, **k): self.clicks.append(sel)
+    def click(self, sel, **k):
+        self.clicks.append(sel)
+        if "createAccountLink" in sel and "createAccountLink" in self.present:  # the create form renders
+            self.present |= {"verifyPassword", "createAccountCheckbox", "password", "createAccountSubmitButton"}
+            self.present -= {"signInSubmitButton", "createAccountLink"}
     def inner_text(self, sel="body"): return ""
     def wait_for_timeout(self, ms): pass
-    def wait_for_selector(self, sel, timeout=0): pass
+    def wait_for_selector(self, sel, timeout=0, state=None): pass
 
 
 class FakeVault:
@@ -154,11 +175,16 @@ class FakeVault:
         self.reserved.append(host)
         return self.row
     def set_status(self, host, status, note=None): self.statuses.append((host, status, note))
+    def rearm(self, host):
+        if self.row and self.row["status"] == "created" and not (self.row.get("note") or "").startswith("recreated"):
+            self.row = dict(self.row, password=FAKE_PW + "2", note="recreated")
+            self.rearmed = True
+            return self.row
     def touch(self, host): self.touched.append(host)
 
 
 def _use(monkeypatch, fv, accounts=("workday",)):
-    for name in ("available", "choose_action", "lookup", "reserve", "set_status", "touch"):
+    for name in ("available", "choose_action", "lookup", "reserve", "set_status", "touch", "rearm"):
         monkeypatch.setattr(vault, name, getattr(fv, name))
     monkeypatch.setattr(targeting, "accounts", lambda: accounts)
 
@@ -166,11 +192,11 @@ def _use(monkeypatch, fv, accounts=("workday",)):
 def test_no_account_creates_one_stores_first_and_ticks_the_terms(monkeypatch):
     fv = FakeVault()
     _use(monkeypatch, fv)
-    pg = Page({"verifyPassword", "createAccountCheckbox"})
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"})
     assert W.account_step(pg, {}, print) is None
-    assert fv.reserved == ["acme.wd5.myworkdayjobs.com"] and not fv.touched
+    assert fv.reserved == ["acme.wd5.myworkdayjobs.com"] and fv.statuses[-1][1] == "verified"  # straight into the application
     assert pg.filled[W.AID("password")] == pg.filled[W.AID("verifyPassword")] == FAKE_PW and pg.filled[W.AID("email")] == "me@example.test"
-    assert pg.checked == ["createAccountCheckbox"] and W.AID("createAccountSubmitButton") in pg.clicks
+    assert pg.checked == ["createAccountCheckbox"] and "mouse:createAccountSubmitButton" in pg.clicks
 
 
 def test_existing_account_signs_in_without_creating(monkeypatch):
@@ -252,7 +278,7 @@ def _social(monkeypatch, with_email):
     def click(self, **k):
         orig_click(self, **k)
         if self.key == "SignInWithEmailButton":  # the email form appears
-            pg.present |= {"verifyPassword", "createAccountCheckbox"}
+            pg.present |= {"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}
             pg.present -= {"AppleSignInButton", "GoogleSignInButton"}
     monkeypatch.setattr(El, "click", click)
     return pg
@@ -274,3 +300,45 @@ def test_sso_only_park_says_which_case_it_was(monkeypatch):
     assert st.startswith("NEEDS YOU: sign in to acme.wd5") and "SSO only" in st and not fv.reserved
     st = W.account_step(Page({"signInLink"}), {}, print)
     assert "no create-account form found" in st
+
+
+# ---- 12-06 Thomson Reuters findings: create must really complete; a silent sign-in means the account never existed ----
+def test_create_form_still_showing_is_not_an_account(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
+    st = W.account_step(pg, {}, print)
+    assert "did not go through" in st and "will retry once" in st
+    assert fv.statuses[-1][1] == "created" and "still showing" in fv.statuses[-1][2] and not fv.touched
+
+
+def test_back_at_sign_in_after_create_logs_in_on_the_same_page(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, after_create_signin=True)
+    assert W.account_step(pg, {}, print) is None  # created, no verification text, signed in right there (no mail wait)
+    assert fv.touched and fv.statuses[-1][1] == "verified" and "mouse:signInSubmitButton" in pg.clicks
+
+
+def test_silent_sign_in_of_a_never_verified_account_recreates_once(monkeypatch):
+    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+           "status": "created", "note": None}
+    fv = FakeVault(row)
+    _use(monkeypatch, fv)
+    pg = Page({"signInSubmitButton", "createAccountLink", "password"}, signin_ok=False)
+    assert W.account_step(pg, {}, print) is None
+    assert getattr(fv, "rearmed", False) and pg.filled[W.AID("password")] == FAKE_PW + "2"
+    # a second silent failure after the one re-create parks for the user instead of looping
+    fv2 = FakeVault(dict(row, note="recreated"))
+    _use(monkeypatch, fv2)
+    st = W.account_step(Page({"signInSubmitButton", "createAccountLink", "password"}, signin_ok=False), {}, print)
+    assert "did not complete" in st and fv2.statuses[-1][1] == "needs_user" and not getattr(fv2, "rearmed", False)
+
+
+def test_screen_kind_is_recorded_for_parked_events(monkeypatch):
+    assert W.screen_kind(SocialPage(True)) == "social-first" and W.screen_kind(SocialPage(False)) == "sso-only"
+    assert W.screen_kind(Page({"email"})) == "direct-form" and W.screen_kind(Page(set())) == "unknown"
+    job = {}
+    _use(monkeypatch, FakeVault(), accounts=())
+    W.account_step(SocialPage(False), job, print)
+    assert job["_screen"] == "sso-only"

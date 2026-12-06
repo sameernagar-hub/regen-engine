@@ -174,23 +174,40 @@ def _human_check(page):
     return bool(page.query_selector(BOT_CHECK))
 
 
-def _press(page, aid, label):
-    """Workday's buttons are a transparent click_filter overlay over the real control: click that, else force the control."""
-    el = page.query_selector(f"[data-automation-id='click_filter'][aria-label='{label}']")
-    if el:
-        el.click()
-    else:
+def _press(page, aid, label=None):
+    """Workday's real button sits under a transparent click_filter overlay whose aria-label is not always the button's
+    (Thomson Reuters: "Submit" on sign-in, "Create Account" on create). Click the button's centre with the mouse, as a
+    person does; fall back to a forced click."""
+    btn = page.query_selector(AID(aid))
+    try:
+        btn.scroll_into_view_if_needed()
+        box = btn.bounding_box()
+        page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+    except Exception:
         page.click(AID(aid), force=True)
 
 
+ACCT_ERRORS = ERRORS + ", " + AID("errorBanner")
+
+
 def _visible_errors(page):
-    return " | ".join(e.inner_text().strip()[:100] for e in page.query_selector_all(ERRORS) if e.is_visible())
+    return " | ".join(e.inner_text().strip()[:100] for e in page.query_selector_all(ACCT_ERRORS) if e.is_visible())
+
+
+def screen_kind(page):
+    """Which sign-in screen this tenant shows, for the parked event: social-first (Apple / Google + "Sign in with
+    email"), sso-only (social buttons, no email option), direct-form, or unknown."""
+    if page.query_selector(EMAIL_BTN):
+        return "social-first"
+    if page.query_selector(SOCIAL_BTN):
+        return "sso-only"
+    return "direct-form" if page.query_selector(AID("email")) else "unknown"
 
 
 def _verify(page, host, since):
     """Open the tenant's verification link from Gmail in a second tab. True when a link was found and opened."""
     from engine.apply import verify_mail
-    link = verify_mail.find_link(host, since)
+    link = verify_mail.find_link(host, since, timeout=90)
     if not link:
         return False
     tab = page.context.new_page()
@@ -210,7 +227,7 @@ def _login(page, host, row, log):
     page.fill(AID("email"), row["email"])
     page.fill(AID("password"), row["password"])
     t0 = time.time()
-    _press(page, "signInSubmitButton", "Sign In")
+    _press(page, "signInSubmitButton")
     page.wait_for_timeout(4000)
     if _human_check(page):
         vault.set_status(host, "needs_user", "human check on sign-in")
@@ -225,7 +242,13 @@ def _login(page, host, row, log):
         vault.set_status(host, "needs_user", "sign-in rejected (wrong password or locked)")
         return f"NEEDS YOU: {host} rejected the stored sign-in (wrong password or locked); marked needs_user, sign in in the desk yourself"
     if page.query_selector(SIGN_IN) and page.query_selector(SIGNIN_SUBMIT):
-        return SIGNIN_URL.format(host=host)
+        # still on the sign-in form with no error shown. A never-verified account whose create did not complete does not
+        # exist yet: create it once more (new password; the old one was never accepted anywhere). Otherwise park.
+        if row["status"] == "created" and not (row.get("note") or "").startswith("recreated"):
+            if page.query_selector(AID("createAccountLink")):
+                return _create(page, host, log, rearm=True)
+        vault.set_status(host, "needs_user", "sign-in did not complete (no error shown)")
+        return f"{SIGNIN_URL.format(host=host)} (sign-in did not complete and no error was shown; marked needs_user)"
     vault.touch(host)
     if row["status"] != "verified":
         vault.set_status(host, "verified", "first successful sign-in")
@@ -255,7 +278,7 @@ def _no_form(page, host):
     return f"{SIGNIN_URL.format(host=host)} ({why})"
 
 
-def _create(page, host, log):
+def _create(page, host, log, rearm=False):
     from engine import vault
     if not page.query_selector(AID("verifyPassword")) and page.query_selector(AID("createAccountLink")):
         page.click(AID("createAccountLink"), force=True)
@@ -265,7 +288,7 @@ def _create(page, host, log):
             pass
     if not page.query_selector(AID("verifyPassword")):
         return _no_form(page, host)  # no create form on this tenant: the user's
-    row = vault.reserve(host, "workday")  # stored encrypted BEFORE the form is submitted
+    row = vault.rearm(host) if rearm else vault.reserve(host, "workday")  # stored encrypted BEFORE the form is submitted
     if not row:
         return SIGNIN_URL.format(host=host)  # a concurrent fill stored one first
     _SECRETS.append(row["password"])
@@ -273,11 +296,19 @@ def _create(page, host, log):
     page.fill(AID("password"), row["password"])
     page.fill(AID("verifyPassword"), row["password"])
     box = page.query_selector(AID("createAccountCheckbox")) or page.query_selector("input[type=checkbox]:visible")
-    if box and not box.is_checked():  # the tenant's account terms: the user approved creating the account
-        box.check(force=True)
+    if box:  # the tenant's account terms: the user approved creating the account
+        box.scroll_into_view_if_needed()
+        if not box.is_checked():
+            box.check()
+        if not box.is_checked():
+            box.check(force=True)
     t0 = time.time()
-    _press(page, "createAccountSubmitButton", "Create Account")
-    page.wait_for_timeout(5000)
+    _press(page, "createAccountSubmitButton")
+    try:  # success = the create form is gone
+        page.wait_for_selector(AID("verifyPassword"), state="detached", timeout=10000)
+    except Exception:
+        pass
+    page.wait_for_timeout(1500)
     if _human_check(page):
         vault.set_status(host, "needs_user", "human check on create-account")
         return f"NEEDS YOU: {host} shows a human check on create account in the desk (http://127.0.0.1:6080); marked needs_user"
@@ -285,14 +316,23 @@ def _create(page, host, log):
     if EXISTS.search(errs):
         vault.set_status(host, "needs_user", "an account already exists for this email (password unknown)")
         return f"NEEDS YOU: {host} already has an account for this email; sign in in the desk yourself (marked needs_user)"
+    if page.query_selector(AID("verifyPassword")):  # still on the create form: nothing was created
+        note = ("recreated: " if rearm else "") + "create form still showing after submit" + (": " + errs[:80] if errs else "")
+        vault.set_status(host, "created" if not rearm else "needs_user", note)
+        return f"NEEDS YOU: {host} create account did not go through ({errs[:100] or 'no error shown'}); " + ("marked needs_user" if rearm else "will retry once")
     if errs:
         vault.set_status(host, "failed", "create-account form error: " + errs[:100])
         return f"NEEDS YOU: {host} create account was refused: {errs[:100]}"
     log(f"   . {host}: account created (stored in the vault)")
-    if NEED_VERIFY.search(page.inner_text("body")) or page.query_selector(SIGN_IN):
+    if NEED_VERIFY.search(page.inner_text("body")):  # only a verification message counts, not the sign-in screen
         if _verify(page, host, t0 - 60):
             return "RETRY"
-        return f"NEEDS YOU: {host} account created but no verification mail was found yet; press Fill again once it arrives"
+        return f"NEEDS YOU: {host} account created but no verification mail arrived within 90 s; press Fill again once it does"
+    if page.query_selector(SIGN_IN):  # back at sign-in, nothing to verify: sign in right here, same page
+        row["status"], row["note"] = "created", ("recreated" if rearm else row.get("note"))
+        return _login(page, host, row, log)
+    vault.touch(host)  # straight into the application: the account works
+    vault.set_status(host, "verified", "signed in after create")
     return None
 
 
@@ -301,6 +341,7 @@ def account_step(page, job, log):
     posting once; anything else is the parked status. Without the "accounts" switch it is the old NEEDS YOU."""
     host = re.sub(r"^https?://([^/]+).*", r"\1", page.url).lower()
     park = SIGNIN_URL.format(host=host)
+    job["_screen"] = screen_kind(page)  # recorded with the parked event (handle)
     from engine import targeting, vault
     if "workday" not in targeting.accounts():
         return park
@@ -535,6 +576,8 @@ def handle(ctx, req, log=print):
         text_proof(page, os.path.join(WORKSPACE, shot))
     except Exception:
         shot = ""
+    if job.get("_screen") and status.startswith("NEEDS YOU"):
+        status += f" [sign-in screen: {job['_screen']}]"
     log(f"desk: {job['name'][:60]} -> {status}")
     record("application", job=job["name"], url=job["url"], status=status.split(":")[0], detail=status, proof=shot,
            answers=job.get("_answers"), drafted=job.get("_drafted"), resume=req.get("resume"), dry=False, by="desk",
