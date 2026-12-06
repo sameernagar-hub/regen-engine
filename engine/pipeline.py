@@ -22,7 +22,14 @@ import collections, heapq, datetime, json, os, re, subprocess, sys, time
 from engine.config import ROOT, WORKSPACE, in_workspace
 from engine.feedback.events import read, record
 from engine.names import company_slug, role_key
-from engine.supervisor import beat
+from engine.supervisor import beat as _beat
+from engine import starve
+
+EXTRA = {}  # starvation-guard fields (starved, selectable, ...) merged into every pipeline heartbeat (fleet_status shows them)
+
+
+def beat(role, **state):
+    return _beat(role, **{**EXTRA, **state})
 from engine.discovery.ats import REACH
 
 
@@ -341,14 +348,16 @@ def halted(stage):
 SOURCES_EVERY = int(os.environ.get("REGEN_SOURCES_EVERY", "6"))  # loop passes between new-grad + GitHub feed pulls
 
 
-LAST = {"chosen": None}  # what the last pass selected (the loop backs off after empty passes)
+LAST = {"chosen": None, "supply": None}  # what the last pass selected (the loop backs off after empty passes)
 IDLE_LOOP_MIN = float(os.environ.get("REGEN_IDLE_LOOP_MIN", "10"))
 IDLE_AFTER = 2  # empty passes in a row before the back-off
 
 
 def idle_wait(wait, empty):
     """11-27: a pass scanned ~1,600 boards for 0 selected; after IDLE_AFTER empty passes, scan every IDLE_LOOP_MIN
-    minutes instead (never faster than the gear's own interval). One pass that selects anything resets it."""
+    minutes instead (never faster than the gear's own interval). One pass that selects anything resets it.
+    12-06: the loop counts `empty` only while the daily cap is reached; an empty queue with cap room never backs off
+    (the starvation guard scans sooner instead, engine/starve.py)."""
     return max(wait, IDLE_LOOP_MIN) if empty >= IDLE_AFTER else wait
 
 
@@ -391,9 +400,33 @@ def scan_due(now, last_hot, last_full, gear_wait, empty=0, full_min=None):
     return None
 
 
+def scan_ats(ashby_ok=True):
+    ats = "greenhouse,ashby,lever,workable" if ashby_ok else "greenhouse,lever,workable"
+    ats += ",rippling"  # 10-15: filled by the runner (ats.FILLED); it was never scanned, so the queue had none
+    from engine import targeting as _t
+    from engine.discovery.ats import REACH as _R
+    ats += "".join("," + a for a in _R if a not in _t.gated_ats())  # 11-15: account-gated portals are off by default; 12-06: "accounts" lets one in
+    # reach: discovered + tailored (engine/discovery/reach.py); the desk makes / uses the account and fills
+    return ats
+
+
+def supply(q, ashby_ok=True):
+    """Starvation guard input: classify() of the queue with the same inputs select() uses, plus the cap room."""
+    from engine import targeting
+    busy = in_flight()
+    walled, blocked = history()
+    blocked |= capped()
+    seen = {role_key(e.get("job")) for e in read("application")
+            if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED")} | busy
+    out = starve.classify(q, latest_status(), walled, blocked, seen, SKIP_ATS, REACH, ashby_ok)
+    out["room"] = targeting.room_today() - len(busy)
+    return out
+
+
 def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False, sources=False):
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
     t0 = time.monotonic()
+    LAST["supply"] = None
     if halted("scan"):
         return []
     with in_workspace():
@@ -401,12 +434,7 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
         ashby_ok = not ashby_cooling()
     if scan:  # each step beats with its stage, so the control room shows which one is working (10-18)
         beat("pipeline", state="scanning boards", stage="discover")
-        ats = "greenhouse,ashby,lever,workable" if ashby_ok else "greenhouse,lever,workable"
-        ats += ",rippling"  # 10-15: filled by the runner (ats.FILLED); it was never scanned, so the queue had none
-        from engine import targeting as _t
-        from engine.discovery.ats import REACH as _R
-        ats += "".join("," + a for a in _R if a not in _t.gated_ats())  # 11-15: account-gated portals are off by default; 12-06: "accounts" lets one in
-        # reach: discovered + tailored (engine/discovery/reach.py); the desk makes / uses the account and fills
+        ats = scan_ats(ashby_ok)
         subprocess.run([sys.executable, "-m", "engine", "scan", str(days), "--ats", ats] + (["--hot"] if hot else []),
                        cwd=ROOT, check=False)
     if sources:  # boards miss companies we have no board for: new-grad sites (~25 s) + curated GitHub lists (~4 s)
@@ -432,6 +460,10 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
     q = pregate_step(q)
     chosen = select(q, max_jobs, ashby_ok)
     LAST["chosen"] = len(chosen)
+    try:
+        LAST["supply"] = supply(q, ashby_ok)
+    except Exception as ex:  # the guard is a watcher: it never stops a pass
+        print(f"starve-guard: supply count failed: {str(ex)[:120]}", flush=True)
     record("pipeline", stage="select", queued=len(q), chosen=len(chosen), ashby=ashby_ok)
     print(f"select: {len(chosen)} of {len(q)} queued jobs" + ("" if ashby_ok else " (Ashby cooling down: skipped)"))
     if not chosen or halted("build"):
@@ -522,6 +554,71 @@ def _wait(names, timeout_h=3):
         beat("pipeline", state="waiting for appliers", parts=len(names))
 
 
+def _scan_state():
+    """(boards, activity) from the workspace; ({}, {}) when unreadable."""
+    try:
+        from engine.discovery import ats as A
+        from engine.discovery.scan import load_activity
+        return A.load_boards(), load_activity(), A.ATS
+    except Exception:
+        return {}, {}, ()
+
+
+def starve_step(guard, max_jobs, appliers, now=None, force_scan=None, ask=None, orch=None):
+    """One starvation-guard evaluation after a pass (12-06). Runs the guard's actions, logs one "starve-guard:" line each
+    and puts starved / selectable on the heartbeat. Returns True when it acted (the loop skips its sleep).
+    force_scan / ask / orch are injectable for tests."""
+    sup = LAST.get("supply")
+    if not sup:
+        return False
+    batch = int(os.environ.get("REGEN_BATCH_JOBS", "3")) * max(appliers, 1)
+    r = guard.observe(LAST["chosen"] or 0, sup.get("selectable", 0), batch, sup.get("room", 1), now)
+    EXTRA.clear()
+    EXTRA.update(selectable=sup.get("selectable", 0), starved=r["starved"], starved_since=r["since"],
+                 starve_why=starve.describe(sup) if r["starved"] else None)
+    if not r["actions"]:
+        return False
+    why = starve.describe(sup)
+    for act in r["actions"]:
+        try:
+            if act[0] == "scan":
+                print(f"starve-guard: {why}; forcing a full scan of all watched boards, lookback {act[1]} d", flush=True)
+                (force_scan or _force_scan)(act[1])
+            elif act[0] == "wake":
+                print("starve-guard: waking the scout for an immediate round", flush=True)
+                starve.wake_scout(now)
+            elif act[0] == "replan":
+                print("starve-guard: asking the orchestrator to re-plan Shadow retries and requeue lost batches", flush=True)
+                (orch or _orch_replan)()
+            elif act[0] == "ask":
+                print("starve-guard: asking Claude over the cord (Captain dispatches Scout + Shadow)", flush=True)
+                (ask or _cord_ask)(f"starved: select {LAST['chosen'] or 0} of {sup.get('queued', 0)} ({why}); cap room {sup.get('room')}. "
+                                   "Needs fresh supply (Scout) and parked answers (Shadow).", sup)
+        except Exception as ex:  # one failed action never blocks the others
+            print(f"starve-guard: {act[0]} failed: {type(ex).__name__} {str(ex)[:120]}", flush=True)
+    record("pipeline", stage="starve", selectable=sup.get("selectable", 0), actions=[a[0] for a in r["actions"]])
+    return True
+
+
+def _force_scan(days):
+    with in_workspace():
+        from engine.apply.runner import ashby_cooling
+        ashby_ok = not ashby_cooling()
+    beat("pipeline", state=f"starve-guard: full scan, lookback {days} d", stage="discover")
+    subprocess.run([sys.executable, "-m", "engine", "scan", str(days), "--ats", scan_ats(ashby_ok)], cwd=ROOT, check=False, timeout=1800)
+
+
+def _orch_replan():
+    from engine import orchestrator
+    orchestrator.command("replan", "shadow_retry", by="starve-guard")
+    orchestrator.command("run", "requeue_batch", by="starve-guard")
+
+
+def _cord_ask(text, sup):
+    from engine import cord
+    cord.ask("pipeline", text, kind="problem", key="problem:" + starve.PROBLEM[:120], context=sup)
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     os.makedirs(os.path.join(WORKSPACE, "logs"), exist_ok=True)
@@ -536,6 +633,7 @@ def main(argv=None):
     # it could select). Runs until stopped (Ctrl+C or the control room's Stop): started by the user, never scheduled.
     n, empty, fulls = 0, 0, 0
     last_hot = last_full = None
+    guard, tried = starve.Guard(), set()
     while True:
         from engine.safety import killed
         if killed():  # held, not exited: the container restarts it anyway; it resumes once the kill is cleared
@@ -549,10 +647,16 @@ def main(argv=None):
             time.sleep(30)
             continue
         kind = scan_due(time.monotonic(), last_hot, last_full, wait, empty)
+        boards, activity, ats_keys = _scan_state()  # 12-06: boards added since the last scan (Scout, boards_add) are fetched
+        fresh = starve.unscanned(boards, activity, ats_keys, tried)  # at once on a hot scan, not at the next full one
+        if fresh and kind is None and last_hot is not None and time.monotonic() - last_hot >= 60:
+            kind = "hot"
+            print(f"starve-guard: {len(fresh)} watched boards never scanned (new since the last scan): scanning them now", flush=True)
+        tried |= fresh
         beat("pipeline", state={"full": "scanning and tailoring", "hot": "hot scan and tailoring"}.get(kind, "selecting from queue"),
              **{"pass": n + 1})
         first = last_full is None
-        run(**dict(kw, days=kw["days"] if first else max(loop / 1440 * 3, 0.125), scan=kw["scan"] and kind is not None,
+        run(**dict(kw, days=kw["days"] if first or fresh else max(loop / 1440 * 3, 0.125), scan=kw["scan"] and kind is not None,
                    hot=kind == "hot", sources=kind == "full" and fulls % SOURCES_EVERY == 0))
         now = time.monotonic()
         if kind == "full":
@@ -561,12 +665,15 @@ def main(argv=None):
         elif kind == "hot":
             last_hot = now
         n += 1  # disk hygiene (engine/clean.py) is the supervisor's job: hourly, one owner
-        if kind or LAST["chosen"]:  # empties are counted after a scan only; any pass that selects something resets it
-            empty = empty + 1 if LAST["chosen"] == 0 else 0
+        sup = LAST.get("supply") or {}
+        capped_out = sup.get("room", 1) <= 0  # 12-06: back off only when the daily cap is reached, never on an empty queue
+        if kind or LAST["chosen"]:
+            empty = empty + 1 if LAST["chosen"] == 0 and capped_out else 0
+        acted = starve_step(guard, kw["max_jobs"], kw["appliers"])
         gear_wait, hot_wait = wait, idle_wait(wait, empty)
         print(f"loop: pass {n} ({kind or 'select'}) done; next select in {SELECT_MIN:g} min, hot scan every {hot_wait:g}, "
               f"full every {max(FULLSCAN_MIN, hot_wait):g}" + (f" ({empty} empty passes: backing off)" if hot_wait != gear_wait else ""), flush=True)
-        end = time.monotonic() + SELECT_MIN * 60
+        end = time.monotonic() + (5 if acted else SELECT_MIN * 60)  # the guard just refilled: select again at once
         while time.monotonic() < end:  # a heartbeat every <= 30 s while idle; a gear shift takes effect within the minute
             beat("pipeline", state="sleeping until next select", **{"pass": n})
             time.sleep(min(30, max(0.0, end - time.monotonic())))

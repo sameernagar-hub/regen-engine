@@ -28,6 +28,7 @@ FLEET = os.path.join(WORKSPACE, "fleet")
 BOX = os.path.join(WORKSPACE, "batches")
 STALE = {"applier": 120, "relay": 120, "pipeline": 30 * 60, "reposync": 5 * 60, "answers": 120, "feedback": 30 * 60,
          "scout": 60 * 60}  # scout beats every minute while it sleeps; one round (<= ~15 min) beats only at its ends  # pipeline sleeps between passes; it beats on wake-up
+from engine.starve import PERSIST_S, PROBLEM as STARVED
 CLAIM_STALE = 45 * 60  # a claimed batch older than this with no live applier on it was lost with its container
 
 
@@ -89,6 +90,9 @@ def fleet(now=None):
         problems.append("no applier is alive")
     if not any(m["up"] for m in members if m.get("role") == "pipeline"):
         problems.append("pipeline is not running")
+    pl = next((m for m in members if m.get("role") == "pipeline" and m["up"]), None)
+    if pl and pl.get("starved") and pl.get("starved_since") and now - pl["starved_since"] > PERSIST_S:
+        problems.append(STARVED)  # 12-06: no selectable job for > 15 min with cap room (counts in the pipeline heartbeat)
     tab_age = now - relay["last_post"] if relay and relay.get("last_post") else None
     imap = any(m["up"] and m.get("imap") for m in members if m.get("role") == "supervisor")
     if not imap and (tab_age is None or tab_age > 120):

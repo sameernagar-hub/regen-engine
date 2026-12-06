@@ -46,7 +46,9 @@ def add_boards(items, by="mcp"):
     urls = [str(u) for u in items][:MAX_ADD]
     found = A.harvest_urls(urls)
     b = A.load_boards()
-    new = {a: sorted(t - {x.lower() for x in b.get(a, [])} - set(b.get(a, []))) for a, t in found.items()}
+    gone = set(b.get("removed", []))  # boards the operator removed stay out (boards_remove)
+    new = {a: sorted(t - {x.lower() for x in b.get(a, [])} - set(b.get(a, [])) - {k.split(":", 1)[1] for k in gone if k.startswith(a + ":")})
+           for a, t in found.items()}
     for a, toks in new.items():
         b[a] = list(set(b.get(a, [])) | set(toks))
     A.save_boards(b)
@@ -54,6 +56,27 @@ def add_boards(items, by="mcp"):
     record("source", what="boards", added=sum(len(t) for t in added.values()), by=by)
     unknown = [u for u in urls if not any(re.search(p, u) for p in A.HARVEST.values())]
     return {"added": added, "not_an_ats_url": unknown[:20]}
+
+
+def remove_boards(items, by="mcp"):
+    """Stop watching boards. items: "ats:token" (e.g. "lever:mistral"). Removed boards are remembered under
+    boards.json["removed"] so a feed or the scout does not add them back. Returns {"removed": [...], "not_found": [...]}."""
+    b = A.load_boards()
+    out, missing = [], []
+    for it in [str(x).strip().lower() for x in items][:MAX_ADD]:
+        a, _, tok = it.partition(":")
+        have = [t for t in b.get(a, [])] if a in A.ATS else []
+        hit = [t for t in have if t.lower() == tok]
+        if not tok or not hit:
+            missing.append(it)
+            continue
+        b[a] = [t for t in have if t.lower() != tok]
+        out.append(f"{a}:{tok}")
+    if out:
+        b["removed"] = sorted(set(b.get("removed", [])) | set(out))
+        A.save_boards(b)
+        record("source", what="boards_removed", removed=len(out), by=by)
+    return {"removed": out, "not_found": missing}
 
 
 def add_feed(url, by="mcp"):

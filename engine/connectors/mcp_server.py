@@ -474,6 +474,13 @@ def boards_add(urls: list[str]) -> dict:
     return _no_write() or add_boards(urls)
 
 
+@mcp.tool(description="Stop watching boards (wrong region, demo tenants): items like 'lever:mistral'. They are remembered "
+                      "as removed so feeds and the scout do not add them back. Needs REGEN_MCP_WRITE=1.")
+def boards_remove(items: list[str]) -> dict:
+    from engine.discovery.sources import remove_boards
+    return _no_write() or remove_boards(items)
+
+
 @mcp.tool(description="Add a job list (a README or JSON on https, e.g. a GitHub new-grad list) whose links point at ATS "
                       "boards: harvested now and on every `engine harvest`. Needs REGEN_MCP_WRITE=1.")
 def feed_add(url: str) -> dict:

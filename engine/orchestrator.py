@@ -367,8 +367,8 @@ REQS = os.path.join(DIR, "requests")
 def command(action, name, by="operator", reqs=None):
     """run (queue one now) | pause | resume one agent. Raises ValueError on a bad action or agent. The supervisor
     stays the only writer of state.json: this drops a request file that its next tick applies (<= 15 s)."""
-    if action not in ("run", "pause", "resume"):
-        raise ValueError("action must be run, pause or resume")
+    if action not in ("run", "pause", "resume", "replan"):
+        raise ValueError("action must be run, pause, resume or replan")
     if name not in REGISTRY:
         raise ValueError(f"unknown agent {name!r}; agents: {', '.join(REGISTRY)}")
     reqs = reqs or REQS
@@ -403,6 +403,12 @@ def apply_requests(s, now=None, reqs=None):
             continue
         if action == "run":
             enqueue(s, name, key=f"{name}:manual:{f}", by=by, now=now)
+        elif action == "replan":  # 12-06 starvation guard: fold Shadow's plan (retry parked jobs it can answer) in now
+            try:
+                from engine import agents
+                from_plan(s, agents.plan(), now)
+            except Exception as ex:
+                print(f"orchestrator: replan failed: {str(ex)[:120]}", flush=True)
         elif action in ("pause", "resume"):
             _agent_state(s, name)["paused"] = action == "pause"
             _audit(action, name, by=by)

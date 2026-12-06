@@ -87,8 +87,9 @@ def add_board_urls(urls):
         found = {a: t for a, t in found.items() if a not in targeting.gated_ats()}
     b = A.load_boards()
     new = {}
+    gone = set(b.get("removed", []))  # boards_remove: never added back
     for a, toks in found.items():
-        have = {x.lower() for x in b.get(a, [])}
+        have = {x.lower() for x in b.get(a, [])} | {k.split(":", 1)[1] for k in gone if k.startswith(a + ":")}
         fresh = sorted(t for t in toks if t.lower() not in have)
         if fresh:
             b[a] = list(set(b.get(a, [])) | set(fresh))
@@ -232,6 +233,8 @@ def main(argv=None):
         from engine.supervisor import beat
         i = argv.index("--loop")
         hours = float(argv[i + 1]) if len(argv) > i + 1 else 3.0
+        from engine import starve
+        served = starve.wake_ts()  # a flag older than this start is not a wake-up call
         while True:
             beat("scout", state="scouting")
             try:
@@ -243,4 +246,9 @@ def main(argv=None):
             while time.time() < end:
                 beat("scout", state="sleeping until next round", next_s=round(end - time.time()))
                 time.sleep(60)
+                w = starve.wake_ts()  # 12-06 starvation guard: the pipeline asks for an immediate round
+                if w > served:
+                    served = w
+                    print("scout: woken by the starvation guard", flush=True)
+                    break
     print(json.dumps(round_once(), indent=1))
