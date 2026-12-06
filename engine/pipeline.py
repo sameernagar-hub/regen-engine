@@ -302,7 +302,7 @@ def prune(queue):
     # so pruning threw away fresh finds every pass; select() already skips walled ATSs.
     keep = [j for j in queue if st.get(j["url"]) not in ("SUBMITTED", "SKIPPED", "FLAGGED", "FAILED")
             and j.get("ats") not in SKIP_ATS  # reach jobs stay: reach.py reads them
-            and not (j.get("ats") in REACH and _open_only())]  # 11-15: ...unless open_only (the default)
+            and j.get("ats") not in _gated()]  # 11-15: ...unless open_only (the default); 12-06: minus targeting "accounts"
     if len(keep) != len(queue):
         json.dump(keep, open(os.path.join(WORKSPACE, "queue.json"), "w", encoding="utf-8"), indent=1)
         print(f"prune: {len(queue) - len(keep)} unusable jobs dropped, {len(keep)} kept")
@@ -320,6 +320,12 @@ def split(jobs, parts):
 def _open_only():
     from engine import targeting
     return targeting.open_only()
+
+
+def _gated():
+    """Account-gated ATSs kept out of the queue (open_only minus targeting "accounts")."""
+    from engine import targeting
+    return targeting.gated_ats()
 
 
 def halted(stage):
@@ -398,8 +404,9 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
         ats = "greenhouse,ashby,lever,workable" if ashby_ok else "greenhouse,lever,workable"
         ats += ",rippling"  # 10-15: filled by the runner (ats.FILLED); it was never scanned, so the queue had none
         from engine import targeting as _t
-        if not _t.open_only():  # 11-15: account-gated portals are off by default (user: apply freely, in bulk)
-            ats += ",smartrecruiters,workday,icims,jazzhr"  # reach: discovered + tailored, the user submits (engine/discovery/reach.py)
+        from engine.discovery.ats import REACH as _R
+        ats += "".join("," + a for a in _R if a not in _t.gated_ats())  # 11-15: account-gated portals are off by default; 12-06: "accounts" lets one in
+        # reach: discovered + tailored (engine/discovery/reach.py); the desk makes / uses the account and fills
         subprocess.run([sys.executable, "-m", "engine", "scan", str(days), "--ats", ats] + (["--hot"] if hot else []),
                        cwd=ROOT, check=False)
     if sources:  # boards miss companies we have no board for: new-grad sites (~25 s) + curated GitHub lists (~4 s)
@@ -410,12 +417,16 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
             subprocess.run([sys.executable, "-m", "engine", *step], cwd=ROOT, check=False, timeout=900)
     q = prune(json.load(open(os.path.join(WORKSPACE, "queue.json"), encoding="utf-8")))
     from engine import targeting as _t2
-    if not _t2.open_only() and not halted("reach"):
+    if len(_t2.gated_ats()) < len(REACH) and not halted("reach"):  # at least one account-gated ATS is let in
         from engine.discovery.reach import run as reach
         try:
             listed = reach(q)
             if listed:
                 record("pipeline", stage="reach", listed=len(listed))
+            from engine.discovery.reach import queue_for_desk
+            sent = queue_for_desk()  # 12-06: Workday jobs go to the desk when "accounts" has workday
+            if sent:
+                record("pipeline", stage="desk", queued=len(sent))
         except Exception as ex:  # the reach list is a side output: never stop the apply pass for it
             print(f"reach: {ex}", flush=True)
     q = pregate_step(q)

@@ -9,6 +9,7 @@
   outreach sent [company [role]]   mark a note YOU sent (event outreach_sent) or list them; feeds `report funnel`
   bigtech [days]                   Amazon + NVIDIA careers APIs -> fit-gated roles with tailored resumes (workspace/bigtech.md)
   reach   [max]                    Workday / iCIMS / SmartRecruiters jobs -> fit-gated, tailored, you submit (workspace/reach.md)
+  vault   [check|keygen]           the ATS account vault: host / email / status (no passwords); check prints "key ok"
   desk    [--fill url]             the desk: a visible browser you sign in to (noVNC :6080); fills Workday forms there
   shadow  calls|autopilot|always|off|status|train|ladder|agents|refresh [n]   Shadow, your AI delegate (alias: draft): answers as you;
                                    train = train/test on your answers, ladder = ownership level, agents = agent graph
@@ -145,6 +146,8 @@ def main():
         from engine.discovery.scout import main as m
     elif cmd == "desk":
         from engine.apply.workday import main as m
+    elif cmd == "vault":  # 12-06: ATS account vault status / key check (never prints a password)
+        from engine.vault import main as m
     elif cmd == "reach":
         from engine.discovery.reach import main as m
     elif cmd == "bench":

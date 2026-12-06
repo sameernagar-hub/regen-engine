@@ -84,7 +84,7 @@ def add_board_urls(urls):
     found = A.harvest_urls(urls)
     from engine import targeting
     if targeting.open_only():  # 11-15: only boards that take an application without an account
-        found = {a: t for a, t in found.items() if a not in A.REACH}
+        found = {a: t for a, t in found.items() if a not in targeting.gated_ats()}
     b = A.load_boards()
     new = {}
     for a, toks in found.items():

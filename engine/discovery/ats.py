@@ -562,7 +562,7 @@ def harvest(feeds=None):
         except OSError:
             pass
     from engine import targeting
-    gated = REACH if targeting.open_only() else ()  # 11-15: no new account-gated boards while open_only
+    gated = targeting.gated_ats()  # 11-15: no new account-gated boards while open_only (12-06: minus "accounts")
     for a, toks in harvest_urls(urls).items():
         if a not in gated:
             b[a] = list(set(b[a]) | toks)

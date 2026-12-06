@@ -3,8 +3,9 @@
     python -m engine desk                 the desk container's loop (noVNC at http://127.0.0.1:6080)
     python -m engine desk --fill <url>    queue one reach-list job for the desk (the /reach page does the same)
 
-Workday puts every application behind a candidate account per employer (tenant). Creating that account and typing
-its password is the user's job, never the engine's. So the desk is one long-lived headed Chromium with a persistent
+Workday puts every application behind a candidate account per employer (tenant). Until 12-06 creating that account was
+the user's job; with targeting.json "accounts": ["workday"] the desk makes and uses it itself (engine/vault.py: one
+random password per tenant, encrypted in Postgres; email verification over IMAP; a CAPTCHA still parks the job). Otherwise the desk is one long-lived headed Chromium with a persistent
 profile on its own volume (regen-desk): the user opens it through noVNC, signs in to a tenant once, and the session
 cookie stays. When a fill request lands in workspace/desk/inbox/, the desk opens the posting in a new tab, walks the
 wizard (My Information, My Experience, Application Questions, Voluntary Disclosures, Self Identify, Review) and fills
@@ -25,7 +26,7 @@ from engine.config import WORKSPACE
 DESK = os.path.join(WORKSPACE, "desk")
 INBOX = os.path.join(DESK, "inbox")
 SUBMIT = os.environ.get("REGEN_WORKDAY_SUBMIT", "0") == "1"
-MAX_STEPS = 9
+MAX_STEPS = 10  # one more than the wizard: the sign-in step can take a pass
 
 AID = lambda a: f"[data-automation-id='{a}']"
 APPLY = AID("adventureButton")
@@ -147,6 +148,158 @@ def fill_page(page, job, log):
     return missing
 
 
+# ---------------- candidate accounts (12-06, user approval) ----------------
+# The tenant's sign-in step used to be the user's. With targeting.json "accounts": ["workday"] the desk now uses the
+# vault (engine/vault.py): sign in when the host has an account, else create it (password stored encrypted BEFORE the
+# form is submitted, the account-terms box ticked), verify the email from Gmail (engine/apply/verify_mail.py), then
+# carry on filling. A human check (CAPTCHA / bot wall) is never touched: the job parks as NEEDS YOU exactly as before.
+# A wrong password, a locked account or an account that already existed with an unknown password marks the host
+# needs_user and parks: no password is ever reset automatically. No password reaches a log, event or proof.
+BAD_LOGIN = re.compile(r"incorrect|invalid|locked|disabled|too many|not recognized|unable to sign|doesn'?t match|"
+                       r"does not match|try again later", re.I)
+EXISTS = re.compile(r"already (exists|registered|have an account|in use)|account with this email|in use", re.I)
+NEED_VERIFY = re.compile(r"verify your (email|account)|verification (email|link)|check your (email|inbox)|"
+                         r"not (yet )?verified|activate your account", re.I)
+SIGNIN_SUBMIT = AID("signInSubmitButton")
+_SECRETS = []  # plain passwords touched by this fill, scrubbed from any error text
+SIGNIN_URL = "NEEDS YOU: sign in to {host} in the desk (http://127.0.0.1:6080), then press Fill again"
+
+
+def _human_check(page):
+    return bool(page.query_selector(BOT_CHECK))
+
+
+def _press(page, aid, label):
+    """Workday's buttons are a transparent click_filter overlay over the real control: click that, else force the control."""
+    el = page.query_selector(f"[data-automation-id='click_filter'][aria-label='{label}']")
+    if el:
+        el.click()
+    else:
+        page.click(AID(aid), force=True)
+
+
+def _visible_errors(page):
+    return " | ".join(e.inner_text().strip()[:100] for e in page.query_selector_all(ERRORS) if e.is_visible())
+
+
+def _verify(page, host, since):
+    """Open the tenant's verification link from Gmail in a second tab. True when a link was found and opened."""
+    from engine.apply import verify_mail
+    link = verify_mail.find_link(host, since)
+    if not link:
+        return False
+    tab = page.context.new_page()
+    try:
+        tab.goto(link, wait_until="domcontentloaded", timeout=30000)
+        tab.wait_for_timeout(4000)
+    finally:
+        tab.close()
+    return True
+
+
+def _login(page, host, row, log):
+    from engine import vault
+    if not page.query_selector(SIGNIN_SUBMIT) and page.query_selector(AID("signInLink")):
+        page.click(AID("signInLink"), force=True); page.wait_for_timeout(1500)
+    _SECRETS.append(row["password"])
+    page.fill(AID("email"), row["email"])
+    page.fill(AID("password"), row["password"])
+    t0 = time.time()
+    _press(page, "signInSubmitButton", "Sign In")
+    page.wait_for_timeout(4000)
+    if _human_check(page):
+        vault.set_status(host, "needs_user", "human check on sign-in")
+        return f"NEEDS YOU: {host} shows a human check on sign-in in the desk (http://127.0.0.1:6080); solve it, then press Fill again"
+    body = page.inner_text("body")
+    if NEED_VERIFY.search(body) and not BAD_LOGIN.search(_visible_errors(page)):
+        if _verify(page, host, t0 - 3600) and row["status"] != "verified":
+            return "RETRY"
+        return f"NEEDS YOU: {host} wants the email verified and no verification mail was found; open it from the inbox, then press Fill again"
+    errs = _visible_errors(page)
+    if BAD_LOGIN.search(errs):
+        vault.set_status(host, "needs_user", "sign-in rejected (wrong password or locked)")
+        return f"NEEDS YOU: {host} rejected the stored sign-in (wrong password or locked); marked needs_user, sign in in the desk yourself"
+    if page.query_selector(SIGN_IN) and page.query_selector(SIGNIN_SUBMIT):
+        return SIGNIN_URL.format(host=host)
+    vault.touch(host)
+    if row["status"] != "verified":
+        vault.set_status(host, "verified", "first successful sign-in")
+    log(f"   . {host}: signed in with the vaulted account")
+    return None
+
+
+def _create(page, host, log):
+    from engine import vault
+    if not page.query_selector(AID("verifyPassword")) and page.query_selector(AID("createAccountLink")):
+        page.click(AID("createAccountLink"), force=True)
+        try:
+            page.wait_for_selector(AID("verifyPassword"), timeout=10000)
+        except Exception:
+            pass
+    if not page.query_selector(AID("verifyPassword")):
+        return SIGNIN_URL.format(host=host)  # no create form on this tenant (SSO only?): the user's
+    row = vault.reserve(host, "workday")  # stored encrypted BEFORE the form is submitted
+    if not row:
+        return SIGNIN_URL.format(host=host)  # a concurrent fill stored one first
+    _SECRETS.append(row["password"])
+    page.fill(AID("email"), row["email"])
+    page.fill(AID("password"), row["password"])
+    page.fill(AID("verifyPassword"), row["password"])
+    box = page.query_selector(AID("createAccountCheckbox")) or page.query_selector("input[type=checkbox]:visible")
+    if box and not box.is_checked():  # the tenant's account terms: the user approved creating the account
+        box.check(force=True)
+    t0 = time.time()
+    _press(page, "createAccountSubmitButton", "Create Account")
+    page.wait_for_timeout(5000)
+    if _human_check(page):
+        vault.set_status(host, "needs_user", "human check on create-account")
+        return f"NEEDS YOU: {host} shows a human check on create account in the desk (http://127.0.0.1:6080); marked needs_user"
+    errs = _visible_errors(page)
+    if EXISTS.search(errs):
+        vault.set_status(host, "needs_user", "an account already exists for this email (password unknown)")
+        return f"NEEDS YOU: {host} already has an account for this email; sign in in the desk yourself (marked needs_user)"
+    if errs:
+        vault.set_status(host, "failed", "create-account form error: " + errs[:100])
+        return f"NEEDS YOU: {host} create account was refused: {errs[:100]}"
+    log(f"   . {host}: account created (stored in the vault)")
+    if NEED_VERIFY.search(page.inner_text("body")) or page.query_selector(SIGN_IN):
+        if _verify(page, host, t0 - 60):
+            return "RETRY"
+        return f"NEEDS YOU: {host} account created but no verification mail was found yet; press Fill again once it arrives"
+    return None
+
+
+def account_step(page, job, log):
+    """The sign-in step of a Workday application. None = signed in, keep filling; "RETRY" = verified, restart the
+    posting once; anything else is the parked status. Without the "accounts" switch it is the old NEEDS YOU."""
+    host = re.sub(r"^https?://([^/]+).*", r"\1", page.url).lower()
+    park = SIGNIN_URL.format(host=host)
+    from engine import targeting, vault
+    if "workday" not in targeting.accounts():
+        return park
+    ok, why = vault.available()
+    if not ok:
+        log(f"   ! vault unavailable ({why}); parking for the user")
+        return park
+    if _human_check(page):
+        return f"NEEDS YOU: {host} shows a human check in the desk (http://127.0.0.1:6080); solve it, then press Fill again"
+    try:
+        row = vault.lookup(host)
+        act = vault.choose_action(row)
+        if act == "park":
+            return f"NEEDS YOU: the {host} account needs you ({row['note'] or row['status']}); sign in in the desk, then press Fill again"
+        if act == "login":
+            return _login(page, host, row, log)
+        return _create(page, host, log)
+    except Exception as e:  # never let a password into the event: scrub, keep the class
+        msg = str(e)
+        for s in _SECRETS:
+            msg = msg.replace(s, "***")
+        return f"FAILED: account step {type(e).__name__}: {msg[:80]}"
+    finally:
+        _SECRETS.clear()
+
+
 def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
@@ -174,8 +327,13 @@ def walk(page, job, log, submit=SUBMIT):
             pass
         active = page.query_selector(AID("progressBarActiveStep"))
         if page.query_selector(SIGN_IN) or active and SIGN_STEP.search(active.inner_text() or ""):
-            host = re.sub(r"^https?://([^/]+).*", r"\1", page.url)
-            return f"NEEDS YOU: sign in to {host} in the desk (http://127.0.0.1:6080), then press Fill again"
+            r = account_step(page, job, log)  # 12-06: the vaulted account when targeting "accounts" has workday
+            if r == "RETRY" and not job.get("_acct_retry"):  # account verified: start the posting over, now signed in
+                job["_acct_retry"] = True
+                return walk(page, job, log, submit)
+            if r:
+                return SIGNIN_URL.format(host=re.sub(r"^https?://([^/]+).*", r"\1", page.url)) if r == "RETRY" else r
+            continue
         body = page.inner_text("body")
         if DONE.search(body):
             return "SUBMITTED"

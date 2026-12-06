@@ -386,6 +386,16 @@ def ledger_rows(name: str, q: str = "", col: str = "", val: str = "", limit: int
         return [{"error": getattr(e, "detail", str(e))}]
 
 
+@mcp.tool(description="ATS account vault (Workday tenants the engine made an account on): host, ats, email, status "
+                      "(created / verified / failed / needs_user), created_at, last_used, note. Never a password. Read-only.")
+def vault_status() -> list[dict] | dict:
+    from engine import vault
+    try:
+        return vault.status()
+    except Exception as e:
+        return {"error": str(e)[:120]}
+
+
 # ---- answer queue level ----
 @mcp.tool(description="Queue an answer to a blocking question (the answers container saves it and retries the job). "
                       "Legal / sponsorship / EEO / sensitive questions are refused. Needs REGEN_MCP_WRITE=1.")

@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends libatomic1 && r
  && apt-get update && apt-get install -y --no-install-recommends xvfb xauth tzdata \
  && rm -rf /var/lib/apt/lists/*
 # own layer so the browser layer above stays cached: the read-only API service (control room fleet view) and the Postgres ledger use it
-RUN pip install --no-cache-dir "fastapi>=0.142" "uvicorn>=0.54" "pydantic>=2.13" "psycopg[binary]>=3.3" "pytest>=8"
+RUN pip install --no-cache-dir "fastapi>=0.142" "uvicorn>=0.54" "pydantic>=2.13" "psycopg[binary]>=3.3" "pytest>=8" "cryptography>=42"
 # repo-sync container: git for its own clone, pytest to check commits before they reach bot/sync
 RUN apt-get update && apt-get install -y --no-install-recommends git && rm -rf /var/lib/apt/lists/*
 # the desk: the Xvfb screen served as a web page (noVNC) so the user can sign in to Workday tenants in that browser

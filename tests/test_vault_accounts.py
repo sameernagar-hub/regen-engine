@@ -1,0 +1,232 @@
+"""12-06: the ATS account vault, the Workday account step and the "accounts" gate. Fake values only: no network, no
+Postgres (the vault functions are swapped for an in-memory one), no real mailbox."""
+import json, re
+
+import pytest
+
+from engine import targeting, vault
+from engine.apply import verify_mail, workday as W
+from engine.discovery import reach
+
+FAKE_PW = "Zz9!fake-Password-never-real"
+
+
+@pytest.fixture
+def key(monkeypatch):
+    from cryptography.fernet import Fernet
+    monkeypatch.setenv("REGEN_VAULT_KEY", Fernet.generate_key().decode())
+
+
+def test_password_meets_workday_rules_and_is_never_reused():
+    pws = {vault.new_password() for _ in range(50)}
+    assert len(pws) == 50
+    for p in pws:
+        assert len(p) >= 20 and re.search(r"[A-Z]", p) and re.search(r"[a-z]", p) and re.search(r"\d", p) and re.search(r"[^A-Za-z0-9]", p)
+
+
+def test_encrypt_decrypt_roundtrip_and_no_plaintext_in_token(key):
+    tok = vault.encrypt(FAKE_PW)
+    assert FAKE_PW not in tok and vault.decrypt(tok) == FAKE_PW
+    assert vault.encrypt(FAKE_PW) != tok  # fresh nonce each time
+
+
+def test_wrong_or_missing_key_is_refused(key, monkeypatch):
+    from cryptography.fernet import Fernet
+    tok = vault.encrypt(FAKE_PW)
+    monkeypatch.setenv("REGEN_VAULT_KEY", Fernet.generate_key().decode())
+    with pytest.raises(vault.VaultError):
+        vault.decrypt(tok)
+    monkeypatch.delenv("REGEN_VAULT_KEY")
+    with pytest.raises(vault.VaultError):
+        vault.encrypt("x")
+
+
+def test_keygen_writes_once_and_never_prints(tmp_path, capsys):
+    env = tmp_path / ".env"
+    env.write_text("REGEN_SMTP_USER=a@example.test", encoding="utf-8")
+    assert vault.keygen(str(env)) is True and vault.keygen(str(env)) is False
+    lines = env.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "REGEN_SMTP_USER=a@example.test" and lines[1].startswith("REGEN_VAULT_KEY=") and len(lines) == 2
+    assert capsys.readouterr().out == ""
+
+
+def test_status_query_never_selects_the_password():
+    src = open(vault.__file__, encoding="utf-8").read()
+    sql = re.search(r'"SELECT host, ats, email, status[^"]*"', src).group(0)
+    assert "password" not in sql
+
+
+def test_choose_action():
+    assert vault.choose_action(None) == "create"
+    assert vault.choose_action({"status": "verified"}) == "login"
+    assert vault.choose_action({"status": "created"}) == "login"
+    assert vault.choose_action({"status": "needs_user"}) == "park"
+    assert vault.choose_action({"status": "failed"}) == "park"
+
+
+# ---- the gate ----
+def _cfg(tmp_path, monkeypatch, **cfg):
+    monkeypatch.setattr(targeting, "PROFILE", str(tmp_path))
+    (tmp_path / "targeting.json").write_text(json.dumps(cfg), encoding="utf-8")
+    targeting._C.update(mtime=None)
+
+
+def test_gate_default_keeps_every_account_ats_out(tmp_path, monkeypatch):
+    _cfg(tmp_path, monkeypatch)
+    assert set(targeting.gated_ats()) == {"workday", "icims", "smartrecruiters", "jazzhr"} and targeting.accounts() == ()
+
+
+def test_gate_lets_workday_in_and_keeps_icims_out(tmp_path, monkeypatch):
+    _cfg(tmp_path, monkeypatch, accounts=["Workday"])
+    g = targeting.gated_ats()
+    assert "workday" not in g and "icims" in g and "smartrecruiters" in g and "jazzhr" in g
+    from engine.discovery import scan
+    q = tmp_path / "queue.json"
+    scan.merge_queue([{"id": "1", "ats": "workday", "company": "A", "title": "x", "url": "u1"},
+                      {"id": "2", "ats": "icims", "company": "B", "title": "y", "url": "u2"},
+                      {"id": "3", "ats": "greenhouse", "company": "C", "title": "z", "url": "u3"}], path=str(q), log=False)
+    assert {j["ats"] for j in json.load(open(q))} == {"workday", "greenhouse"}
+
+
+def test_open_only_off_gates_nothing(tmp_path, monkeypatch):
+    _cfg(tmp_path, monkeypatch, open_only=False)
+    assert targeting.gated_ats() == ()
+
+
+def test_queue_for_desk_is_off_without_the_switch_and_airbagged_with_it(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(reach, "SENT", str(tmp_path / "requested.json"))
+    monkeypatch.setattr(W, "request", lambda url, name=None, resume=None, **k: sent.append(url))
+    rows = [{"ats": "workday", "company": "Acme", "title": "SWE", "url": "https://acme.wd5.myworkdayjobs.com/en-US/c/job/1", "resume": "r1.pdf", "posted": "2026-12-05"},
+            {"ats": "workday", "company": "Acme", "title": "SWE II", "url": "https://acme.wd5.myworkdayjobs.com/en-US/c/job/2", "resume": "r2.pdf", "posted": "2026-12-04"},
+            {"ats": "workday", "company": "Beta", "title": "SWE", "url": "https://beta.wd1.myworkdayjobs.com/en-US/c/job/3", "resume": "r3.pdf", "posted": "2026-12-03"},
+            {"ats": "icims", "company": "Gamma", "title": "SWE", "url": "https://gamma.icims.com/jobs/4", "resume": "r4.pdf", "posted": "2026-12-06"}]
+    _cfg(tmp_path, monkeypatch)
+    assert reach.queue_for_desk(rows, today="2026-12-06") == [] and not sent
+    _cfg(tmp_path, monkeypatch, accounts=["workday"])
+    assert reach.queue_for_desk(rows, limit=5, today="2026-12-06") == [rows[0]["url"], rows[2]["url"]]  # one per company a day, no icims
+    assert reach.queue_for_desk(rows, limit=5, today="2026-12-06") == []  # nothing twice
+
+
+# ---- the sign-in step ----
+class El:
+    def __init__(self, page, key):
+        self.page, self.key = page, key
+
+    def click(self, **k): self.page.clicks.append(self.key)
+    def is_checked(self): return False
+    def check(self, **k): self.page.checked.append(self.key)
+    def inner_text(self): return ""
+    def is_visible(self): return True
+
+
+class Page:
+    url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/login"
+
+    def __init__(self, present, boom=None):
+        self.present, self.boom = set(present), boom
+        self.filled, self.clicks, self.checked = {}, [], []
+
+    def query_selector(self, sel):
+        hit = next((k for k in self.present if f"'{k}'" in sel), None)
+        return El(self, hit) if hit else None
+
+    def query_selector_all(self, sel): return []
+    def fill(self, sel, v):
+        if self.boom and v == FAKE_PW:
+            raise RuntimeError(f"Page.fill: boom while typing {v}")
+        self.filled[sel] = v
+    def click(self, sel, **k): self.clicks.append(sel)
+    def inner_text(self, sel="body"): return ""
+    def wait_for_timeout(self, ms): pass
+    def wait_for_selector(self, sel, timeout=0): pass
+
+
+class FakeVault:
+    def __init__(self, row=None):
+        self.row, self.reserved, self.statuses, self.touched = row, [], [], []
+
+    available = staticmethod(lambda: (True, "ok"))
+    choose_action = staticmethod(vault.choose_action)
+    lookup = lambda self, host: self.row
+    def reserve(self, host, ats, email=None):
+        self.row = {"host": host, "ats": ats, "email": "me@example.test", "password": FAKE_PW, "status": "created", "note": None}
+        self.reserved.append(host)
+        return self.row
+    def set_status(self, host, status, note=None): self.statuses.append((host, status, note))
+    def touch(self, host): self.touched.append(host)
+
+
+def _use(monkeypatch, fv, accounts=("workday",)):
+    for name in ("available", "choose_action", "lookup", "reserve", "set_status", "touch"):
+        monkeypatch.setattr(vault, name, getattr(fv, name))
+    monkeypatch.setattr(targeting, "accounts", lambda: accounts)
+
+
+def test_no_account_creates_one_stores_first_and_ticks_the_terms(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword", "createAccountCheckbox"})
+    assert W.account_step(pg, {}, print) is None
+    assert fv.reserved == ["acme.wd5.myworkdayjobs.com"] and not fv.touched
+    assert pg.filled[W.AID("password")] == pg.filled[W.AID("verifyPassword")] == FAKE_PW and pg.filled[W.AID("email")] == "me@example.test"
+    assert pg.checked == ["createAccountCheckbox"] and W.AID("createAccountSubmitButton") in pg.clicks
+
+
+def test_existing_account_signs_in_without_creating(monkeypatch):
+    fv = FakeVault({"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+                    "status": "created", "note": None})
+    _use(monkeypatch, fv)
+    pg = Page({"signInSubmitButton"})
+    assert W.account_step(pg, {}, print) is None
+    assert not fv.reserved and fv.touched == ["acme.wd5.myworkdayjobs.com"]
+    assert fv.statuses == [("acme.wd5.myworkdayjobs.com", "verified", "first successful sign-in")]
+    assert W.AID("verifyPassword") not in pg.filled
+
+
+def test_needs_user_account_is_parked_not_retried(monkeypatch):
+    fv = FakeVault({"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "e", "password": FAKE_PW,
+                    "status": "needs_user", "note": "sign-in rejected"})
+    _use(monkeypatch, fv)
+    pg = Page({"signInSubmitButton"})
+    st = W.account_step(pg, {}, print)
+    assert st.startswith("NEEDS YOU") and not pg.filled and not pg.clicks and not fv.reserved
+
+
+def test_switch_off_parks_exactly_like_before(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv, accounts=())
+    pg = Page({"verifyPassword"})
+    assert W.account_step(pg, {}, print) == "NEEDS YOU: sign in to acme.wd5.myworkdayjobs.com in the desk (http://127.0.0.1:6080), then press Fill again"
+    assert not fv.reserved and not pg.filled
+
+
+def test_human_check_parks_and_is_never_touched(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    pg = Page({"verifyPassword"})
+    orig = pg.query_selector
+    pg.query_selector = lambda sel: El(pg, "bot") if "captcha-delivery" in sel else orig(sel)
+    st = W.account_step(pg, {}, print)
+    assert st.startswith("NEEDS YOU") and "human check" in st and not fv.reserved and not pg.filled
+
+
+def test_an_error_never_carries_the_password(monkeypatch):
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    st = W.account_step(Page({"verifyPassword"}, boom=True), {}, print)
+    assert st.startswith("FAILED: account step RuntimeError") and FAKE_PW not in st and "***" in st
+    assert not W._SECRETS
+
+
+# ---- verification mail ----
+def _mail(body, host="acme.wd5.myworkdayjobs.com"):
+    return (f"From: noreply@myworkday.com\r\nSubject: Verify your email\r\nContent-Type: text/html\r\n\r\n{body}").encode()
+
+
+def test_verify_link_only_on_the_tenant_host():
+    ok = '<a href="https://acme.wd5.myworkdayjobs.com/careers/activate/abc123?x=1&amp;y=2">Verify</a>'
+    assert verify_mail.link_in(_mail(ok), "acme.wd5.myworkdayjobs.com") == "https://acme.wd5.myworkdayjobs.com/careers/activate/abc123?x=1&y=2"
+    evil = '<a href="https://evil.example/acme.wd5.myworkdayjobs.com/activate/abc">Verify</a>'
+    assert verify_mail.link_in(_mail(evil), "acme.wd5.myworkdayjobs.com") is None
+    assert verify_mail.link_in(_mail('<a href="https://acme.wd5.myworkdayjobs.com/careers">Home</a>'), "acme.wd5.myworkdayjobs.com") is None

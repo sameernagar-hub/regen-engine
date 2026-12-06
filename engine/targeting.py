@@ -24,7 +24,8 @@ from engine.config import PROFILE
 
 DEFAULTS = {"cap_levels": [15, 25, 50, 100, 150], "cap_level": 0, "daily_cap": 15, "tier_first": True, "skip_unsure": True, "keywords_ab": False, "ab_per_arm": 150,
             "unsure_min_terms": 5, "unsure_min_share": 0.4,
-            "open_only": True}  # 11-15 user: only sources that take an application without an account
+            "open_only": True,  # 11-15 user: only sources that take an application without an account
+            "accounts": []}     # 12-06 user: ATSs the engine may make an account on (vault: engine/vault.py), e.g. ["workday"]
 _C = {"mtime": None, "cfg": dict(DEFAULTS)}
 
 
@@ -47,6 +48,22 @@ def open_only():
     """True: discovery, scan and the queue skip account-gated ATS (ats.REACH: Workday, iCIMS, SmartRecruiters,
     JazzHR). The reach code stays; set "open_only": false in profile/targeting.json to bring it back."""
     return bool(load().get("open_only", True))
+
+
+def accounts():
+    """ATSs the engine may create / sign in to an account on (12-06, user approval): profile/targeting.json
+    "accounts": ["workday"]. Empty by default: nothing account-gated is attempted until the user's switch is on."""
+    return tuple(str(a).lower() for a in (load().get("accounts") or []))
+
+
+def gated_ats():
+    """Account-gated ATSs still kept out of discovery and the queue: all of ats.REACH under open_only, minus the
+    ones in "accounts" (those enter the queue; the desk makes / uses their account). () when open_only is off."""
+    from engine.discovery.ats import REACH
+    if not open_only():
+        return ()
+    ok = accounts()
+    return tuple(a for a in REACH if a not in ok)
 
 
 def cap(cfg=None):

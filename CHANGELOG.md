@@ -4,6 +4,23 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-06 - ATS account vault: the desk makes and uses Workday accounts (user approval)
+Why: Workday puts every application behind a per-employer candidate account and the desk always stopped at "NEEDS YOU: sign in".
+The user approved the engine making accounts with their one email and a strong password, stored in Postgres, and applying to those
+jobs (reverses the 11-15 open_only rule for the ATSs they name).
+What: engine/vault.py (Postgres table `ats_accounts`: host, ats, email, password_enc, status created/verified/failed/needs_user,
+created_at, last_used, note; one random 24-char password per tenant, Fernet-encrypted with REGEN_VAULT_KEY from ../.env, which the
+desk container gets and `python -m engine vault keygen` creates; no password in logs, events, proofs, API or MCP; new MCP tool
+`vault_status` returns host/email/status only). engine/apply/workday.py account_step: sign in when the host is in the vault, else Create
+Account (password stored BEFORE submit, account-terms box ticked), verify the email with the link from Gmail over IMAP
+(engine/apply/verify_mail.py, tenant-host links only), then fill as before; a CAPTCHA, wrong password, lock or pre-existing account
+parks the job as NEEDS YOU and marks the host needs_user (never an automatic password reset). Gate: profile/targeting.json
+`"accounts": ["workday"]` (default empty) lets those ATSs into scan / queue / reach while the others stay out under open_only
+(targeting.gated_ats); the pipeline sends listed Workday jobs to the desk, 2 per pass, one per company per day
+(reach.queue_for_desk). Desk container: env_file ../.env, Postgres secret; Dockerfile adds cryptography.
+Verify: tests/test_vault_accounts.py (17: crypto round trip, no password in an error status, gate lets workday in and keeps icims out,
+create vs sign-in); `docker exec -u 10001 deploy-desk-1 python -m engine vault check` prints "key ok".
+
 ## [Unreleased] - 2026-12-04 · host RAM reserve is configurable; docs and public pages brought up to date
 Why: the governor kept a fixed 1500 MB of host RAM free, so a second applier never fitted on a 16 GB Windows machine that is
 allowed to page; and the README, wiki and control room still described the 11-13 numbers and had no page for the crew.

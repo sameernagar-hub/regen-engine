@@ -6,4 +6,5 @@ fastapi>=0.142
 uvicorn>=0.54
 pydantic>=2.13
 psycopg[binary]>=3.3
+cryptography>=42  # the ATS account vault (engine/vault.py)
 mcp>=2.0

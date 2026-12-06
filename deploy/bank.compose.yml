@@ -186,8 +186,12 @@ services:
     # room can hand it to you. Without it any web page could open ws://127.0.0.1:6080 (WebSockets skip CORS) and drive
     # the desk browser where you are signed in. Singleton*: a recreated desk would find the old container's profile lock.
     entrypoint: ["sh", "-c", "rm -f /tmp/.X99-lock /home/regen/desk-profile/Singleton*; P=$$(python -c 'import secrets,string as s;a=s.ascii_letters+s.digits;print(str().join(secrets.choice(a) for _ in range(8)))'); (umask 077; printf %s \"$$P\" > /data/workspace/.desk_pass); x11vnc -storepasswd \"$$P\" /tmp/.vncpass >/dev/null 2>&1; Xvfb :99 -screen 0 1366x900x24 -nolisten tcp >/dev/null 2>&1 & sleep 1; x11vnc -display :99 -forever -shared -rfbauth /tmp/.vncpass -localhost -rfbport 5900 -quiet >/dev/null 2>&1 & websockify --web /usr/share/novnc 6080 localhost:5900 >/dev/null 2>&1 & exec python -m engine desk"]
+    env_file:  # 12-06 account vault: REGEN_VAULT_KEY (decrypts the tenant passwords in Postgres) + the Gmail app password (verification mail)
+      - { path: ../.env, required: false }
     environment:
       REGEN_WORKDAY_SUBMIT: "${REGEN_WORKDAY_SUBMIT:-0}"  # 1 = submit when every required answer came from presets / Fact Bank
+      REGEN_DB_HOST: postgres
+    secrets: [pg_password]
     ports: ["127.0.0.1:6080:6080"]
     volumes:
       - regen-profile:/data/profile

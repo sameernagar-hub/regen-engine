@@ -114,6 +114,44 @@ def run(queue=None, limit=PER_PASS):
     return new
 
 
+DESK_PER_PASS = int(os.environ.get("REGEN_DESK_PER_PASS", "2"))
+SENT = os.path.join(WORKSPACE, "desk", "requested.json")
+
+
+def queue_for_desk(rows=None, limit=DESK_PER_PASS, today=None):
+    """12-06: with targeting "accounts": ["workday"], listed Workday jobs go to the desk on their own (the desk signs in /
+    makes the vaulted account and fills). Newest first, `limit` per pass, one job per company per day (the per-company
+    airbag), never a job already requested, skipped or internal. Returns the URLs queued. O(rows)."""
+    from engine import targeting
+    if "workday" not in targeting.accounts():
+        return []
+    from engine.apply.workday import request
+    from engine.names import company_slug
+    today = today or datetime.date.today().isoformat()
+    try:
+        sent = json.load(open(SENT, encoding="utf-8"))
+    except (OSError, ValueError):
+        sent = {}
+    busy = {company_slug(v.get("company", "")) for v in sent.values() if (v.get("day") == today)}
+    out = []
+    for r in sorted(rows if rows is not None else load(), key=lambda r: r.get("posted") or "", reverse=True):
+        if len(out) >= limit:
+            break
+        co = company_slug(r.get("company", ""))
+        if (r.get("ats") != "workday" or not r.get("resume") or r.get("skipped") or r["url"] in sent or internal(r["url"])
+                or co in busy):
+            continue
+        request(r["url"], f"{r['company']} - {r['title']}", r["resume"])
+        sent[r["url"]] = {"company": r["company"], "day": today}
+        busy.add(co)
+        out.append(r["url"])
+    if out:
+        os.makedirs(os.path.dirname(SENT), exist_ok=True)
+        json.dump(sent, open(SENT + ".tmp", "w", encoding="utf-8"))
+        os.replace(SENT + ".tmp", SENT)
+    return out
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     run(limit=int(argv[0]) if argv else PER_PASS)
