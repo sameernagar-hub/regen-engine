@@ -15,6 +15,28 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, Tabl
 
 from engine.config import WORKSPACE, profile_file
 
+# 12-06 (user): Jake's Resume layout (overleaf.com/latex/templates/jakes-resume) and ATS-safe text. The built-in
+# Helvetica wrote every bullet as byte 0x7F, which text extractors (pypdf, ATS parsers) read as a control character.
+# Embedded TrueType fonts carry a ToUnicode map, so every glyph extracts as the character it shows. Body: Computer
+# Modern (KaTeX_Main, MIT, fonts/README.md), the face of Jake's template. Bullets: ReportLab's bundled Vera (CM has no •).
+FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
+
+
+def _register_fonts():
+    from reportlab.lib.fonts import addMapping
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    faces = {"CM": "cmr.ttf", "CM-Bold": "cmb.ttf", "CM-Italic": "cmi.ttf", "CM-BoldItalic": "cmbi.ttf"}
+    for name, f in faces.items():
+        pdfmetrics.registerFont(TTFont(name, os.path.join(FONT_DIR, f)))
+    pdfmetrics.registerFont(TTFont("Vera", "Vera.ttf"))  # ships inside reportlab/fonts
+    for (b, i), name in {(0, 0): "CM", (1, 0): "CM-Bold", (0, 1): "CM-Italic", (1, 1): "CM-BoldItalic"}.items():
+        addMapping("CM", b, i, name)
+
+
+_register_fonts()
+NO_ITALIC = set("|$<>\\{}`")  # glyphs the CM italic face lacks: such text stays upright instead of printing a box
+
 FACTS = ROLES = PROJECTS = SKILLS = EDU = CONTACT = None
 VARIANTS = {}  # 11-05: fid -> one-line rewordings of that same fact, each leading with a different angle
 
@@ -51,7 +73,7 @@ def width(text, size):
         if part in ("<b>", "</b>"):
             bold = part == "<b>"
             continue
-        w += stringWidth(html_unescape(re.sub(r"<[^>]+>", "", part)), "Helvetica-Bold" if bold else "Helvetica", size)
+        w += stringWidth(html_unescape(re.sub(r"<[^>]+>", "", part)), "CM-Bold" if bold else "CM", size)
     return w
 
 
@@ -60,7 +82,7 @@ def html_unescape(t):
     return html.unescape(t)
 
 
-LINE_W = 8.5 * 72 - 2 * 0.45 * 72 - 9 - 2  # page width - margins - bullet indent - safety
+LINE_W = 8.5 * 72 - 2 * 0.45 * 72 - 11 - 2  # page width - margins - bullet indent - safety
 
 
 def pick_text(spec, fid, size):
@@ -125,60 +147,125 @@ def validate(spec):
     if bad:
         raise SystemExit("spec references entries not in the Fact Bank: " + ", ".join(bad))
 
-S = lambda n, **k: ParagraphStyle(n, fontName=k.pop("f", "Helvetica"), fontSize=k.pop("s", 8.7), leading=k.pop("l", 10.3), **k)
-# 11-05 (user): smaller type, every line used, text justified so both edges align
-NAME = S("n", f="Helvetica-Bold", s=14.5, l=16.5, alignment=TA_CENTER)
-CON = S("c", s=8.2, l=9.8, alignment=TA_CENTER)
-HEAD = S("h", f="Helvetica-Bold", s=8.7, l=10.4, alignment=TA_CENTER, spaceAfter=1)
-SEC = S("sec", f="Helvetica-Bold", s=9.4, l=11, spaceBefore=3.5)
-BODY = S("b", alignment=TA_JUSTIFY)
-BUL = S("bul", leftIndent=9, bulletIndent=1, spaceAfter=0.4, alignment=TA_JUSTIFY)
-L = S("l", f="Helvetica-Bold", s=8.9)
-R = S("r", s=8.7, alignment=2)
-SIZES = [(11.4, 9.6), (11.0, 9.3), (10.7, 9.1), (10.4, 8.9), (10.2, 8.8), (10.0, 8.7), (9.8, 8.6), (9.6, 8.5), (9.4, 8.4), (9.2, 8.3), (9.0, 8.2), (8.8, 8.1)]
+S = lambda n, **k: ParagraphStyle(n, fontName=k.pop("f", "CM"), fontSize=k.pop("s", 9.0), leading=k.pop("l", 10.6), **k)
+NAME = S("n", f="CM-Bold", s=21, l=24, alignment=TA_CENTER)
+CON = S("c", s=9.2, l=11, alignment=TA_CENTER, spaceAfter=1)
+SEC = S("sec", s=11.5, l=13, spaceBefore=4)
+# 11-05 (user): every line used, text justified so both edges align. Size-dependent styles are set by _styles().
+SIZES = [(12.0, 10.2), (11.7, 9.9), (11.4, 9.6), (11.0, 9.3), (10.7, 9.1), (10.4, 8.9), (10.2, 8.8), (10.0, 8.7),
+         (9.8, 8.6), (9.6, 8.5), (9.4, 8.4), (9.2, 8.3), (9.0, 8.2), (8.8, 8.1)]
 
-def row(left, right):
-    t = Table([[Paragraph(left, L), Paragraph(right, R)]], colWidths=[6.0 * inch, 1.6 * inch])
+
+def _styles(lead, size):
+    global BUL, SK, L, R, LI, RI
+    BUL = S("bul", s=size, l=lead, leftIndent=11, bulletIndent=2, bulletFontName="Vera", bulletFontSize=size * 0.8,
+            spaceAfter=0.3, alignment=TA_JUSTIFY)
+    SK = S("sk", s=size, l=lead, leftIndent=2, spaceAfter=0.3)                # skills: plain lines, as in Jake's
+    L = S("l", f="CM-Bold", s=size + 0.6, l=lead + 0.4)
+    R = S("r", s=size + 0.2, l=lead + 0.4, alignment=2)
+    LI = S("li", s=size, l=lead)
+    RI = S("ri", s=size, l=lead, alignment=2)
+
+
+_styles(*SIZES[5])
+
+
+def ital(t):
+    return f"<i>{t}</i>" if t and not (set(t) & NO_ITALIC) else (t or "")
+
+
+def smallcaps(t, size):
+    """Jake's \\scshape: capitals full size, the rest as smaller capitals. One run per word, so text extracts whole."""
+    small = round(size * 0.8, 1)
+    return " ".join(w[:1].upper() + (f'<font size="{small}">{w[1:].upper()}</font>' if w[1:] else "") for w in t.split())
+
+
+def contact_line(line):
+    """ATS reads text, not link targets: a link shown as a bare word ("LinkedIn") prints its URL instead."""
+    def show(m):
+        href, text = m.group(1), m.group(2)
+        if "." not in text:
+            text = re.sub(r"^https?://(www\.)?", "", href).rstrip("/")
+        return f'<link href="{href}">{text}</link>'
+    return re.sub(r'<link href="([^"]+)">(.*?)</link>', show, line)
+
+
+def entry(tl, tr, bl="", br=""):
+    """Jake's \\resumeSubheading: bold left / right on line 1, italic left / right on line 2."""
+    rows = [[Paragraph(tl, L), Paragraph(tr or "", R)]]
+    if bl or br:
+        rows.append([Paragraph(ital(bl), LI), Paragraph(ital(br), RI)])
+    t = Table(rows, colWidths=[5.55 * inch, 7.6 * inch - 12 - 5.55 * inch], hAlign="LEFT")  # frame = 7.6in - 2x6pt pad
     t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
-                           ("TOPPADDING", (0, 0), (-1, -1), 1.5), ("BOTTOMPADDING", (0, 0), (-1, -1), 0.5)]))
+                           ("TOPPADDING", (0, 0), (-1, -1), 0), ("BOTTOMPADDING", (0, 0), (-1, -1), 0.3),
+                           ("TOPPADDING", (0, 0), (-1, 0), 2)]))
     return t
 
+
+def row(left, right):
+    return entry(left, right)
+
+
 def section(story, title):
-    story += [Paragraph(title, SEC), HRFlowable(width="100%", thickness=0.5, spaceBefore=0.5, spaceAfter=1.5)]
+    story += [Paragraph(smallcaps(title.title(), SEC.fontSize), SEC),
+              HRFlowable(width="100%", thickness=0.5, spaceBefore=0.5, spaceAfter=2)]
+
+
+def _edu(e):
+    """"M.S. CS -- School, City | GPA 3.70/4.00" -> (school, degree, GPA)."""
+    deg, _, rest = e.partition(" -- ")
+    if not rest:
+        return e, "", ""
+    school, _, gpa = rest.partition(" | ")
+    return school, deg, gpa
+
+
+def _project(n):
+    """"Name -- what it is | link" -> "<b>Name</b> | <i>what it is | link</i>" as in Jake's \\resumeProjectHeading."""
+    name, _, rest = n.partition(" -- ")
+    return f"<b>{name}</b>" + (f" | {ital(rest)}" if rest else "")
+
+
+SHOW_SUMMARY = False  # 12-06: Jake's template has no headline or summary; True puts them back under the contact line
+
 
 def build(spec):
     load_bank()
     WRAPPED.clear()
     os.makedirs(os.path.join(WORKSPACE, "out"), exist_ok=True)
     out = os.path.join(WORKSPACE, "out", spec["file"])
-    st = [Paragraph(CONTACT["name"], NAME), Paragraph(CONTACT["line"], CON),
-          Paragraph(spec["headline"], HEAD)]
-    section(st, "SUMMARY"); st.append(Paragraph(spec["summary"], BODY))
-    section(st, "EXPERIENCE")
+    st = [Paragraph(smallcaps(CONTACT["name"].title(), NAME.fontSize), NAME), Paragraph(contact_line(CONTACT["line"]), CON)]
+    if SHOW_SUMMARY:
+        st.append(Paragraph(f"<b>{spec['headline']}</b>", CON))
+        section(st, "Summary"); st.append(Paragraph(spec["summary"], SK))
+    # Jake's order: Education, Experience, Projects, Technical Skills
+    section(st, "Education")
+    for e, d in EDU:
+        school, deg, gpa = _edu(e)
+        st.append(entry(f"<b>{school}</b>", d, deg, gpa))
+    # 11-12: the bank always held awards + publications, but no resume printed them (the hand-written ones did)
+    if AWARDS:
+        st.append(Paragraph("<b>Awards:</b> " + "; ".join(AWARDS), SK))
+    if PUBS:
+        st.append(Paragraph(f"<b>Publications ({len(PUBS)}):</b> " + "; ".join(PUBS), SK))
+    section(st, "Experience")
     for rk, fids in spec["roles"]:
         c, t, loc, d = ROLES[rk]
-        st.append(row(f"{c} -- {t}, {loc}", d))
+        st.append(entry(f"<b>{t}</b>", d, c, loc))
         st += [Paragraph(pick_text(spec, f, BUL.fontSize), BUL, bulletText="•") for f in fids]
     if spec.get("projects"):
         section(st, spec.get("projects_title", "PROJECTS"))
         for pk in spec["projects"]:
             n, d, bs = PROJECTS[pk]
-            st.append(row(n, d or "")); st += [Paragraph(b, BUL, bulletText="•") for b in bs]
-    section(st, "TECHNICAL SKILLS")
-    st += [Paragraph(f"<b>{SKILLS[k][0]}:</b> {spec.get('skill_text', {}).get(k, SKILLS[k][1])}", BUL, bulletText="•")
+            st.append(entry(_project(n), d or "")); st += [Paragraph(b, BUL, bulletText="•") for b in bs]
+    section(st, "Technical Skills")
+    st += [Paragraph(f"<b>{SKILLS[k][0]}:</b> {spec.get('skill_text', {}).get(k, SKILLS[k][1])}", SK)
            for k in spec["skills"]]
     # 11-05: the posting's remaining keywords (keywords.py; logged per job). 11-09: printed only while the flag is on,
     # so a spec saved with the line (a retry rebuilding its PDF) cannot put unvalidated text on the page when it is off.
     from engine.tailoring import keywords
     if spec.get("jd_keywords") and keywords.enabled(spec.get("url")):  # 11-10: the A/B arm, when it is on
-        st.append(Paragraph("<b>Role Keywords:</b> " + ", ".join(spec["jd_keywords"]), BUL, bulletText="•"))
-    section(st, "EDUCATION & HONORS" if (AWARDS or PUBS) else "EDUCATION")
-    st += [row(e, d) for e, d in EDU]
-    # 11-12: the bank always held awards + publications, but no resume printed them (the hand-written ones did)
-    if AWARDS:
-        st.append(Paragraph("<b>Awards:</b> " + "; ".join(AWARDS), BUL, bulletText="•"))
-    if PUBS:
-        st.append(Paragraph(f"<b>Publications ({len(PUBS)}):</b> " + "; ".join(PUBS), BUL, bulletText="•"))
+        st.append(Paragraph("<b>Role Keywords:</b> " + ", ".join(spec["jd_keywords"]), SK))
     SimpleDocTemplate(out, pagesize=letter, leftMargin=0.45 * inch, rightMargin=0.45 * inch,
                       topMargin=0.35 * inch, bottomMargin=0.3 * inch,
                       title=CONTACT["name"].title() + " Resume", author=CONTACT["name"].title()).build(st)
@@ -186,9 +273,7 @@ def build(spec):
 
 def _pages(spec, lead, size):
     from pypdf import PdfReader
-    global BODY, BUL
-    BODY = S("b", s=size, l=lead, alignment=TA_JUSTIFY)
-    BUL = S("bul", s=size, l=lead, leftIndent=9, bulletIndent=1, spaceAfter=0.4, alignment=TA_JUSTIFY)
+    _styles(lead, size)
     return len(PdfReader(build(spec)).pages)
 
 
@@ -234,12 +319,19 @@ def fit(spec):
             if nxt is None or _pages(nxt, *target) > 1:
                 break
             cur = nxt
-    for lead, size in SIZES:  # then the largest type that still fits
+    # then the largest type that fits, preferring one where no bullet wraps (12-06: CM's bigger sizes wrapped most)
+    fits = []
+    for lead, size in SIZES:
         if _pages(cur, lead, size) == 1:
-            spec.update(roles=cur["roles"], projects=cur.get("projects", []))
-            out = build(cur)
-            spec["_qa"] = qa(out, cur, size)
-            return out
+            fits.append((not WRAPPED, (lead, size)))
+            if not WRAPPED:
+                break
+    for lead, size in [ls for ok, ls in fits if ok] or [ls for _, ls in fits[:1]]:
+        _styles(lead, size)
+        spec.update(roles=cur["roles"], projects=cur.get("projects", []))
+        out = build(cur)
+        spec["_qa"] = qa(out, cur, size)
+        return out
     if len(cur.get("projects") or []) > 1:
         return fit(dict(cur, projects=cur["projects"][:-1], _more={}))
     raise SystemExit("still 2 pages: drop a bullet from the spec")
@@ -262,7 +354,24 @@ def qa(pdf, spec, size):
     fids = [f for _, fs in spec["roles"] for f in fs]
     return {"pages": len(PdfReader(pdf).pages), "size": size, "bullets": len(fids), "wrapped": list(WRAPPED),
             "fill": fill_ratio(pdf), "duplicates": len(fids) - len(set(fids)),
-            "picks": {f: texts(f).index(pick_text(spec, f, size)) for f in fids}}
+            "picks": {f: texts(f).index(pick_text(spec, f, size)) for f in fids}, "ats": ats_check(pdf)}
+
+
+ATS_SECTIONS = ("EDUCATION", "EXPERIENCE", "TECHNICAL SKILLS")
+
+
+def ats_check(pdf):
+    """What a parser reads back (12-06): no control or replacement characters, every section heading whole, the
+    contact details as text. [] means clean; else the problems found."""
+    from pypdf import PdfReader
+    text = "\n".join(p.extract_text() or "" for p in PdfReader(pdf).pages)
+    bad = sorted({f"U+{ord(c):04X}" for c in text if (ord(c) < 32 and c not in "\n\t") or 0x7F <= ord(c) < 0xA0
+                  or c == "�" or 0xE000 <= ord(c) <= 0xF8FF})
+    probs = [f"bad chars {bad}"] if bad else []
+    probs += [f"heading {h!r} not read whole" for h in ATS_SECTIONS if h not in text.upper()]
+    plain = re.sub(r"<[^>]+>", "", contact_line(CONTACT["line"]))
+    probs += [f"contact {p.strip()!r} missing" for p in plain.split("|") if p.strip() and p.strip() not in text]
+    return probs
 
 
 def main(argv=None):

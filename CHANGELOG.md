@@ -4,6 +4,21 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-06 - Resume: Jake's Resume layout, ATS-clean text
+Why: the user asked that engine resumes match Jake's Resume (Overleaf) and be ATS compatible. Text extracted from the old PDFs had a
+control character (U+007F) for every bullet (built-in Helvetica writes "•" as byte 0x7F), and the contact line showed the word
+"LinkedIn" instead of the URL, so a parser never saw it.
+What: engine/tailoring/resume.py embeds Computer Modern TrueType (engine/tailoring/fonts/, KaTeX_Main, MIT; README there) and draws
+bullets in ReportLab's bundled Vera, so every glyph carries a ToUnicode map. Layout follows Jake's: centered small-caps name,
+one contact line (bare-word links print their URL), small-caps section headings over a rule, order Education, Experience,
+Projects, Technical Skills; two-line entries (bold title | dates, italic company | location; school | dates, degree | GPA); skills
+as plain lines. Headline and summary are off the page (Jake's has none; `SHOW_SUMMARY = True` restores them). The fit loop
+prefers the largest size with no wrapped bullet. New `qa()["ats"]`: extracted text has no control/replacement/private-use
+characters, every section heading reads whole, every contact field is present ([] = clean).
+Verify: `python -m pytest -q tests` (526 pass); fit any spec in workspace/specs and check `spec["_qa"]["ats"] == []`.
+Known, not changed: the selftest gate fails 0/6 before and after this change (5-6 Fact Bank bullets wrap at every size), and
+`fill_ratio` reads above 1.0 on these PDFs (pypdf positions for wrapped lines).
+
 ## [Unreleased] - 2026-12-06 - ATS account vault: the desk makes and uses Workday accounts (user approval)
 Why: Workday puts every application behind a per-employer candidate account and the desk always stopped at "NEEDS YOU: sign in".
 The user approved the engine making accounts with their one email and a strong password, stored in Postgres, and applying to those
