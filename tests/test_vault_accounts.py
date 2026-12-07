@@ -398,3 +398,28 @@ def test_reset_row_goes_straight_to_create(monkeypatch):
     pg = Page({"signInSubmitButton", "createAccountLink", "password"})
     assert W.account_step(pg, {}, print) is None
     assert getattr(fv, "rearmed", False) and "mouse:signInSubmitButton" not in pg.clicks
+
+
+# ---- My Information on a new account ----
+def test_hear_about_us_never_picks_a_person_or_a_referral():
+    opts = ["Employee Referral", "Friend", "LinkedIn", "Career Event", "Company Website", "Job Board"]
+    assert opts[W.pick_hear(opts)] == "Company Website"
+    assert W.pick_hear(["Employee Referral", "Recruiter", "University"]) is None
+    assert W.pick_hear(opts, want="Job Board") == 5
+    assert W.pick_hear(["Careers page"], want="Company careers page") == 0  # HEAR_OK, no exact text
+
+
+def test_workday_fixed_answers():
+    assert W.wd_answer("Phone Device Type") == "Mobile"
+    assert W.wd_answer("Country Phone Code").endswith("(+1)")
+    assert W.wd_answer("First Name") is None
+
+
+def test_settle_waits_for_the_form_before_filling():
+    seen = []
+
+    class P2:
+        def wait_for_selector(self, sel, timeout=0): seen.append(sel)
+        def wait_for_timeout(self, ms): seen.append(ms)
+    W.settle(P2())
+    assert "input:visible" in seen[0] and "multiSelectContainer" in seen[0] and seen[-1] == 1200

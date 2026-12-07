@@ -74,6 +74,89 @@ def _required(el):
                || /\\*/.test((w.querySelector('label, legend') || {}).innerText || ''); }"""))
 
 
+# My Information on a brand-new account is blank (12-06, cbrands): the page renders after the footer buttons, a few
+# questions are Workday's own widgets, and the engine's generic rules do not know them.
+WD_ANSWERS = [(re.compile(r"phone device type", re.I), "Mobile"),
+              (re.compile(r"country phone code|phone code", re.I), "United States of America (+1)")]
+HEAR_OK = re.compile(r"(company|corporate|career|employer).{0,14}(web ?site|site|page|portal)|job ?board|web ?site|online|internet|"
+                     r"search engine|job posting|advertis", re.I)
+HEAR_NO = re.compile(r"refer|employee|friend|recruit|agency|campus|university|event|fair|referral|social|linkedin", re.I)
+HEAR_Q = re.compile(r"hear about|how did you (find|learn)|learned about|source", re.I)
+
+
+def wd_answer(label):
+    """Workday's own questions whose answer is fixed (never a person-specific fact)."""
+    return next((a for rx, a in WD_ANSWERS if rx.search(label or "")), None)
+
+
+def pick_hear(texts, want=None):
+    """Index of the option for "How did you hear about us?": the answer the rules gave when an option matches it, else
+    the first company-website / job-board style option, else None (never a referral, a person or an event)."""
+    clean = [t.strip() for t in texts]
+    if want:
+        for i, t in enumerate(clean):
+            if t.lower() == want.lower() or want.lower() in t.lower():
+                return i
+    for i, t in enumerate(clean):
+        if HEAR_OK.search(t) and not HEAR_NO.search(t):
+            return i
+    return None
+
+
+def fill_prompts(page, job, log):
+    """Workday's multiselect "prompt" widgets (source, country phone code ...): open, search, choose. Returns the labels
+    of required ones left empty."""
+    from engine.apply.runner import MAX_Q, answer
+    missing = []
+    for box in page.query_selector_all(AID("multiSelectContainer") + ":visible"):
+        if box.query_selector(AID("selectedItem")) or box.query_selector(AID("promptOption") + "[aria-selected=true]"):
+            continue
+        label = _label(page, box)
+        if not label:
+            continue
+        want = wd_answer(label) or (answer(label, job) if HEAR_Q.search(label) else None)
+        job.setdefault("_answers", []).append([label[:200], want])
+        done = False
+        try:
+            box.click(); page.wait_for_timeout(500)
+            if want:
+                inp = box.query_selector("input")
+                if inp:
+                    inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12]); page.keyboard.press("Enter"); page.wait_for_timeout(800)
+            for _ in range(3):  # categories expand one level at a time
+                opts = page.query_selector_all(AID("promptOption") + ":visible, [role=option]:visible")
+                texts = [(o.inner_text() or "") for o in opts]
+                i = pick_hear(texts, want) if (HEAR_Q.search(label) or not want) else next(
+                    (k for k, t in enumerate(texts) if str(want).lower()[:12] in t.lower()), None)
+                if i is None:
+                    break
+                opts[i].click(); page.wait_for_timeout(600)
+                if box.query_selector(AID("selectedItem")):
+                    done = True
+                    break
+            if done:
+                log(f"   . {label[:60]} -> {texts[i][:30]}")
+        except Exception:
+            pass
+        if not done:
+            try:
+                page.keyboard.press("Escape")
+            except Exception:
+                pass
+            if _required(box):
+                missing.append(label[:MAX_Q])
+    return missing
+
+
+def settle(page, timeout=10000):
+    """A wizard step renders after its footer: wait for a form control (or a sign-in / confirmation), then let it finish."""
+    try:
+        page.wait_for_selector("input:visible, button[aria-haspopup=listbox]:visible, " + AID("multiSelectContainer"), timeout=timeout)
+    except Exception:
+        pass
+    page.wait_for_timeout(1200)
+
+
 def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
     from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
@@ -107,7 +190,7 @@ def fill_page(page, job, log):
         if cur and not re.fullmatch(r"select one|select|choose", cur, re.I):
             continue
         label = _label(page, btn)
-        ans = answer(label, job)
+        ans = wd_answer(label) or answer(label, job)
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
         if ans:
@@ -121,6 +204,7 @@ def fill_page(page, job, log):
                 page.keyboard.press("Escape")
         if not h and _required(btn):
             missing.append(label[:MAX_Q])
+    missing += fill_prompts(page, job, log)
     for grp in page.query_selector_all("fieldset:visible"):
         radios = grp.query_selector_all("input[type=radio]")
         if not radios or any(r.is_checked() for r in radios):
@@ -458,6 +542,7 @@ def walk(page, job, log, submit=SUBMIT):
         body = page.inner_text("body")
         if DONE.search(body):
             return "SUBMITTED"
+        settle(page)
         missing = fill_page(page, job, log)
         if missing:
             return "NEEDS YOU: " + " | ".join(missing)
@@ -481,6 +566,15 @@ def walk(page, job, log, submit=SUBMIT):
             return "FAILED: no Next or Submit button on step " + str(step + 1)
         nxt.click(); page.wait_for_timeout(2500)
         errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
+        if errs and any("required" in e.lower() for e in errs) and not job.get("_refilled_" + str(step)):
+            job["_refilled_" + str(step)] = True  # a field rendered late or a widget missed: one more pass over this page
+            settle(page, 4000)
+            again = fill_page(page, job, log)
+            if not again and not page.query_selector(SIGN_IN):
+                nxt = page.query_selector(NEXT)
+                if nxt:
+                    nxt.click(); page.wait_for_timeout(2500)
+                    errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
         if errs:
             return "NEEDS YOU: " + " | ".join(errs[:5])
     return "FAILED: more than %d wizard steps" % MAX_STEPS
