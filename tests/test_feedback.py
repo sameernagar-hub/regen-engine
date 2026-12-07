@@ -168,7 +168,7 @@ def test_rules_catalog_reads_live_rule_tables():
     record("application", job="Initech - SWE", url="u", status="SKIPPED", detail="JD: 5+ yrs, no sponsorship")
     c = rules.catalog()
     g = {x["id"]: x for x in c["groups"]}
-    assert set(g) == {"title", "gate", "learned", "answers", "safety", "override"}
+    assert set(g) == {"title", "gate", "learned", "resume", "answers", "safety", "override"}
     assert g["answers"]["count"] == len(runner.RULES)
     assert any(r["source"] == "preset work_auth_status" for r in g["answers"]["rules"])
     assert any(r["source"] == "you decide" for r in g["answers"]["rules"])  # arbitration

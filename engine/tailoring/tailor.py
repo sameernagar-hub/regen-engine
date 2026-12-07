@@ -176,10 +176,14 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
         skills.append(best)
         shown |= hits(resume.SKILLS[best][1])
     # v0.9 JD-first composition: each skills line leads with the posting's terms, in the posting's spelling
-    skill_text = {k: t for k in skills
+    # 12-06 (user: "as much JD alignment as possible"): every bank skills line, not just the chosen ones, leads with the
+    # posting's terms, and the groups resume.fit() adds to fill the page come best JD match first (_skills_more)
+    skill_text = {k: t for k in resume.SKILLS
                   if (t := resume.jd_spelling(compose.order_skill_line(resume.SKILLS[k][1], want), jd)) != resume.SKILLS[k][1]}
+    bpos = {k: i for i, k in enumerate(resume.SKILLS)}
+    skills_more = sorted((k for k in resume.SKILLS if k not in skills), key=lambda k: (-score(resume.SKILLS[k][1]), bpos[k]))
     out = dict(spec, roles=roles, projects=projects, skills=skills, skill_text=skill_text, _more=more, fact_pick=fact_pick,
-               _score={f: best_fact(f) for f in fact_pick})
+               _score={f: best_fact(f) for f in fact_pick}, _skills_more=skills_more)
     if title is not None:  # headline names the role + the posting's top terms; summary leads with what answers it
         out["headline"] = compose.headline(title, jd, want, resume.SKILLS, spec["headline"])
         out["summary"] = compose.summary(jd, spec, lanes or {}, hits, max_sentences=2, max_chars=290)  # 11-05: two lines

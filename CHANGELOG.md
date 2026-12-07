@@ -4,20 +4,29 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
-## [Unreleased] - 2026-12-06 - Resume: Jake's Resume layout, ATS-clean text
-Why: the user asked that engine resumes match Jake's Resume (Overleaf) and be ATS compatible. Text extracted from the old PDFs had a
-control character (U+007F) for every bullet (built-in Helvetica writes "•" as byte 0x7F), and the contact line showed the word
-"LinkedIn" instead of the URL, so a parser never saw it.
-What: engine/tailoring/resume.py embeds Computer Modern TrueType (engine/tailoring/fonts/, KaTeX_Main, MIT; README there) and draws
-bullets in ReportLab's bundled Vera, so every glyph carries a ToUnicode map. Layout follows Jake's: centered small-caps name,
-one contact line (bare-word links print their URL), small-caps section headings over a rule, order Education, Experience,
-Projects, Technical Skills; two-line entries (bold title | dates, italic company | location; school | dates, degree | GPA); skills
-as plain lines. Headline and summary are off the page (Jake's has none; `SHOW_SUMMARY = True` restores them). The fit loop
-prefers the largest size with no wrapped bullet. New `qa()["ats"]`: extracted text has no control/replacement/private-use
-characters, every section heading reads whole, every contact field is present ([] = clean).
-Verify: `python -m pytest -q tests` (526 pass); fit any spec in workspace/specs and check `spec["_qa"]["ats"] == []`.
-Known, not changed: the selftest gate fails 0/6 before and after this change (5-6 Fact Bank bullets wrap at every size), and
-`fill_ratio` reads above 1.0 on these PDFs (pypdf positions for wrapped lines).
+## [Unreleased] - 2026-12-06 - Resume: the user's layout, strict one-line bullets, packed page, ATS-clean text
+Why: the user asked that engine resumes be ATS-proof and look like their own hand-made resumes (an SDE, a QA and a full-stack GenAI one):
+small type, packed, no white space, keywords in bold, every bullet on exactly one
+line, more content and skills. Extracted text from the old PDFs had U+007F for every bullet (built-in Helvetica writes "•" as
+0x7F) and the word "LinkedIn" instead of the URL; the hand-made docx resumes' letter-spaced name and headings extract as
+"S U M M A R Y". (An interim Jake's Resume layout, c5cabad, is replaced by this one.)
+What: rules in docs/RESUME_RULES.md, enforced by engine/tailoring/resume.py: fit() raises instead of returning a resume that is
+not one page, has a wrapped bullet (each bullet's real line count after layout) or fails the ATS read-back (qa.ats: no control /
+replacement / private-use characters, SUMMARY / EXPERIENCE / TECHNICAL SKILLS / EDUCATION read whole, contact fields as text).
+A fact prints only in a one-line wording (none -> left off, page refills); the picker takes the first JD-ranked wording filling
+>= 90% of the line, else the fullest. Growth order: JD bullets, projects, more Fact Bank skill groups, other bullets. Layout:
+Carlito (SIL OFL, engine/tailoring/fonts/, Vera fallback) embedded with a Unicode map, 8.0-9.4 pt, 0.25"/0.39" margins, ruled caps
+headings, "Company — Title, City" + italic date right, bullets with bold keywords, technical skills as one justified block, awards
+and papers one bullet each, education last; no letter spacing. Page fill now read from ReportLab's layout cursor (pypdf misread
+wrapped-line positions). Fact Bank (profile/, local): one-line variants for 52 facts and shorter one-line project bullets, same
+claims only. Rules registry gains a "Resume rules" group; regen-tailor, regen-captain and the regen-resume skill cite the rules.
+No skill twice (hard: qa.skill_repeats read back from the PDF; the JD-spelled copy wins). JD alignment: every bank skills group
+leads with the posting's terms and fill-added groups come best JD match first (tailor._skills_more); jd_spelling now prints the
+JD's alias whenever the JD uses it ("Kubernetes (K8s)", "Go (Golang)"), even beside our spelling; the Role Keywords line is a
+justified block that is never cut.
+Verify: `python -m pytest -q tests` (tests/test_one_line_bullets.py); `python -m engine.tailoring.selftest 8` (gate now 0 wrapped).
+Selftest 8/8 with JD-term ATS 100 on every sample, Role Keywords on and off (was 0/6; the two samples at 88 and 75 were missing
+golang / k8s / large language models, the JD's spellings of skills the page had).
 
 ## [Unreleased] - 2026-12-06 - ATS account vault: the desk makes and uses Workday accounts (user approval)
 Why: Workday puts every application behind a per-employer candidate account and the desk always stopped at "NEEDS YOU: sign in".

@@ -246,7 +246,9 @@ def test_core_stack_and_jd_spelling():
     assert not any(b.startswith("core stack") for b in fit("Strong understanding of zero trust; must obtain public trust."))
     line = "PostgreSQL, MySQL, REST APIs"
     assert resume.jd_spelling(line, "Postgres and RESTful services") == "PostgreSQL (Postgres), MySQL, REST APIs (RESTful)"
-    assert resume.jd_spelling(line, "PostgreSQL and Postgres") == line            # JD already uses our spelling
+    # 12-06: the JD's alias is added even when it also uses our spelling (an ATS list may hold either)
+    assert resume.jd_spelling(line, "PostgreSQL and Postgres") == "PostgreSQL (Postgres), MySQL, REST APIs"
+    assert resume.jd_spelling(line, "PostgreSQL only") == line                     # no alias in the JD: unchanged
     assert resume.strip_aliases(resume.jd_spelling(line, "Postgres")) == line
 
 

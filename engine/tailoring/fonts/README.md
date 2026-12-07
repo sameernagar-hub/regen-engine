@@ -1,15 +1,13 @@
 # Resume fonts
 
-Computer Modern, the face of Jake's Resume LaTeX template, as TrueType so ReportLab can embed it with a
-ToUnicode map (every glyph extracts as its character, which ATS parsers need).
+The resume body face. `resume.py` uses Carlito when all four files below are here, else Vera (bundled with ReportLab).
+Both are embedded as TrueType with a ToUnicode map, so every glyph extracts as its character (ATS parsers need that).
 
-| File | Source |
-|---|---|
-| cmr.ttf | KaTeX_Main-Regular.ttf |
-| cmb.ttf | KaTeX_Main-Bold.ttf |
-| cmi.ttf | KaTeX_Main-Italic.ttf |
-| cmbi.ttf | KaTeX_Main-BoldItalic.ttf |
+| File | Source | License |
+|---|---|---|
+| Carlito-Regular.ttf | github.com/google/fonts, ofl/carlito | SIL Open Font License 1.1 |
+| Carlito-Bold.ttf | same | same |
+| Carlito-Italic.ttf | same | same |
+| Carlito-BoldItalic.ttf | same | same |
 
-From the KaTeX project (https://github.com/KaTeX/KaTeX), distributed under the MIT License.
-The italic faces lack `| $ < > \ { } `` ` ``, so `resume.ital()` keeps such text upright.
-Bullets use Vera.ttf, bundled with ReportLab (Bitstream Vera license), because these faces have no U+2022.
+Carlito is metric-compatible with Calibri, the face of the user's hand-made resumes (python-docx + LibreOffice).

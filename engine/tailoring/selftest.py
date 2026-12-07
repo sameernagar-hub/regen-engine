@@ -14,7 +14,7 @@ import time
 
 from engine.config import WORKSPACE
 
-GATE = {"pages": 1, "min_fill": 0.9, "max_wrapped": 2, "min_ats": 90}
+GATE = {"pages": 1, "min_fill": 0.9, "max_wrapped": 0, "min_ats": 90}  # 12-06: one-line bullets are a strict rule
 
 
 def passes(qa, ats):
