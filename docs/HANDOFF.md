@@ -1,3 +1,15 @@
+# Handoff: 12-06 CLEAN STOP ~16:20 PST (usage ~76% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 28 submitted today.
+#   Run: gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier most of the run (host RAM ~0.9 GB free vs 1.5 GB reserve).
+#   Shipped (local commits, not pushed): 3e2e46c MCP stdio bridge strips 2026-07-28 envelope (regen-engine MCP works again in new sessions);
+#     0bfe599/9a8a955/e7a47d4/a2cddca/38e5152/7335386/4ee4eee Workday account vault + flow; 6fc7020 starvation guard (+boards_remove MCP tool).
+#   Workday: vault (Postgres ats_accounts, Fernet, REGEN_VAULT_KEY in .env) + create/sign-in WORKS (cbrands = verified; human-paced click was the fix).
+#     BLOCKER: My Information First Name / Last Name / Phone Number stay empty on cbrands even after 4ee4eee field-id map -> probe real automation ids
+#     in the desk headed browser next session, then set targeting.json "accounts": ["workday"] (currently []). deploy/.env has REGEN_WORKDAY_SUBMIT=1.
+#     Vault rows: bah (Booz Allen; defense, \bbah\b now excluded, never applied), thomsonreuters, micron (posting gone), cbrands verified, creditacceptance?.
+#   Supply: starved end of run (selectable 0 of 70: parked 52, blocked 14). 9,644 boards watched; Scout found ~5 new -> Workday backlog (~1,311) is the supply.
+#   User decisions 12-06: Role Keywords prints ALL JD keywords (no Fact Bank filter); any company size; accounts allowed; engine must never idle.
+#   User items: TEKsystems screen Mon 12-07 11:00 AM PST; ~20 CAPTCHA jobs; Nox Metals own-words Q; dadavidson refs; inbox_record drops unlinked mail (bug).
+
 # Handoff: 12-04 CLEAN STOP ~21:30 (user asked). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 41 submitted today.
 #   Run: gear 3, cap 4, keywords on, Shadow autopilot, 2 appliers via REGEN_HOST_RESERVE_MB=300 (default 1500 next ignite; user allows paging).
 #   Shipped: regen 130d341 (docs/wiki/crew) + fbfd488 (site exporter guard fix; public feed 786 / 8,192 pushed by hand: container has no git creds).
