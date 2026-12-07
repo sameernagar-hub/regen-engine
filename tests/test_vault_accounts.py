@@ -43,10 +43,10 @@ def test_wrong_or_missing_key_is_refused(key, monkeypatch):
 
 def test_keygen_writes_once_and_never_prints(tmp_path, capsys):
     env = tmp_path / ".env"
-    env.write_text("REGEN_SMTP_USER=a@example.test", encoding="utf-8")
+    env.write_text("REGEN_SMTP_USER=user@example.test", encoding="utf-8")
     assert vault.keygen(str(env)) is True and vault.keygen(str(env)) is False
     lines = env.read_text(encoding="utf-8").splitlines()
-    assert lines[0] == "REGEN_SMTP_USER=a@example.test" and lines[1].startswith("REGEN_VAULT_KEY=") and len(lines) == 2
+    assert lines[0] == "REGEN_SMTP_USER=user@example.test" and lines[1].startswith("REGEN_VAULT_KEY=") and len(lines) == 2
     assert capsys.readouterr().out == ""
 
 
@@ -176,7 +176,7 @@ class FakeVault:
     choose_action = staticmethod(vault.choose_action)
     lookup = lambda self, host: self.row
     def reserve(self, host, ats, email=None):
-        self.row = {"host": host, "ats": ats, "email": "me@example.test", "password": FAKE_PW, "status": "created", "note": None}
+        self.row = {"host": host, "ats": ats, "email": "user@example.test", "password": FAKE_PW, "status": "created", "note": None}
         self.reserved.append(host)
         return self.row
     def set_status(self, host, status, note=None): self.statuses.append((host, status, note))
@@ -200,12 +200,12 @@ def test_no_account_creates_one_stores_first_and_ticks_the_terms(monkeypatch):
     pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"})
     assert W.account_step(pg, {}, print) is None
     assert fv.reserved == ["acme.wd5.myworkdayjobs.com"] and fv.statuses[-1][1] == "verified"  # straight into the application
-    assert pg.filled[W.AID("password")] == pg.filled[W.AID("verifyPassword")] == FAKE_PW and pg.filled[W.AID("email")] == "me@example.test"
+    assert pg.filled[W.AID("password")] == pg.filled[W.AID("verifyPassword")] == FAKE_PW and pg.filled[W.AID("email")] == "user@example.test"
     assert pg.checked == ["createAccountCheckbox"] and "mouse:createAccountSubmitButton" in pg.clicks
 
 
 def test_existing_account_signs_in_without_creating(monkeypatch):
-    fv = FakeVault({"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+    fv = FakeVault({"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "user@example.test", "password": FAKE_PW,
                     "status": "created", "note": None})
     _use(monkeypatch, fv)
     pg = Page({"signInSubmitButton"})
@@ -326,7 +326,7 @@ def test_back_at_sign_in_after_create_logs_in_on_the_same_page(monkeypatch):
 
 
 def test_silent_sign_in_of_a_never_verified_account_recreates_once(monkeypatch):
-    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "user@example.test", "password": FAKE_PW,
            "status": "created", "note": None}
     fv = FakeVault(row)
     _use(monkeypatch, fv)
@@ -390,7 +390,7 @@ def test_press_is_repeated_once_when_nothing_was_sent(monkeypatch):
 
 
 def test_reset_row_goes_straight_to_create(monkeypatch):
-    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "me@example.test", "password": FAKE_PW,
+    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "user@example.test", "password": FAKE_PW,
            "status": "created", "note": vault.RESET_NOTE}
     assert vault.choose_action(row) == "recreate"
     fv = FakeVault(row)
