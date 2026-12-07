@@ -45,7 +45,11 @@ DONE = re.compile(r"thank(s| you) for (applying|your application)|application (h
 # fixed fields of "My Information": automation id -> preset key (presets.json), filled only when empty
 FIXED = {"legalNameSection_firstName": "first_name", "legalNameSection_lastName": "last_name",
          "addressSection_addressLine1": "address_line1", "addressSection_city": "city",
-         "addressSection_postalCode": "zip", "email": "email", "phone-number": "phone"}
+         "addressSection_postalCode": "zip", "email": "email", "phone-number": "phone",
+         # 12-06: newer tenants (cbrands) use "section--group--field" ids; same preset keys
+         "name--legalName--firstName": "first_name", "name--legalName--lastName": "last_name",
+         "address--addressLine1": "address_line1", "address--city": "city", "address--postalCode": "zip",
+         "phoneNumber--phoneNumber": "phone"}
 
 
 def request(url, name=None, resume=None, kind="fill", note=None):
