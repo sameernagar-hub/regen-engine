@@ -5,7 +5,22 @@ Status: ACTIVE since 2026-11-07 (added by the user). Followed strictly. (The v2.
 Read this at the start of every session, before docs/HANDOFF.md. It overrides the HANDOFF "NEXT SESSION" order
 until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
-## 12-01 queue (TOP priority next session; user-approved, apply-first)
+## 12-09 queue (TOP priority next session, user-approved 12-09; do these BEFORE igniting)
+
+1. **Land options capture**: committed locally as 6e2ee7e (12-09, not pushed). Review its diff (`engine/apply/runner.py`,
+   `engine/connectors/mcp_server.py`, `engine/cord.py`, `engine/feedback/answers.py`, `engine/shadow.py`,
+   `tests/test_parked_options.py`), run pytest + privacy scan, commit, rebuild `regen-applier:local`.
+2. **Shadow aids more** (user 12-09: "update the shadow code so it can aid more"; sized as large, ~1.4k lines across
+   `engine/shadow.py`, `shadow_brain.py`, `override.py`, `cord.py`). Scope: Shadow answers choice questions from the
+   captured options unattended; picks the option matching a by='user' answer instead of ringing the cord; never
+   overwrites a longer by='user' answer with a shorter one (12-09 hopper slip); saves anchored/job-scoped patterns only.
+   L3 is NOT a fix: it is applier scaling and is earned only (TRIAL_MAX 2); blockers are test_n 14/40 and override_rate
+   0.24 (wants <=0.05). Growing test_n is part of this work.
+3. Then the run's leftovers for the user (company list in the private run report, not in the repo): about 15
+   choice questions whose options were never captured, 1 essay, 1 transcript upload, 1 export-control question,
+   1 tailored-resume rebuild, and the engine rows "no confirmation" (11) and "no Next button" (7).
+
+## 12-01 queue (user-approved, apply-first; OA-first ranking DONE 12-09, e230042)
 
 1. **OA-first ranking** (approved by the user 12-01). Give the priority model an "OA-likely" weight: companies with OA evidence in
    outcomes (CodeSignal / HackerRank / Codility / own assessment senders) plus JD signals ("online assessment", "coding challenge",

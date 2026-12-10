@@ -1330,3 +1330,15 @@ Screenshots for the README: `python scripts/screenshots.py http://localhost:3000
 Citizenship, street address, onsite, salary policy (posted-range midpoint, else `market_salary` 140000, an estimate
 the user may change), and three drafted on "draft and move on": open to travel, plans to work remotely (No),
 willing to do a background check. All are listed inside `profile/presets.json`.
+
+## Stop 2026-12-09 ~23:37 (clean stop at 76% of the 5-hour limit, user asked)
+
+- State: gear N, cap level 0, Role Keywords off, `docker compose -f deploy/bank.compose.yml stop` (0 containers).
+- Run 21:49-23:36: 48 submitted (ashby 25, greenhouse 23; shadow 24, engine 22, user 2); verified 824 -> 872.
+  Final today: NEEDS YOU 37, FAILED 25, SKIPPED 146, ERROR 6, FLAGGED 1. Inbox: 0 interview/OA/offer.
+- Pushed: e230042 (OA-first boost, profile/priority.json "oa"), 17fb4b0 (English Yes, job alerts No, "if you
+  answered" blank, cord USER ONLY = abstain). Image regen-applier:local rebuilt with both.
+- Data (profile volume): presets referred=No; one on-call answer set to Yes by the user; 7 broad Shadow patterns
+  anchored (backup answers.json.bak-broad-20261209); one free-text experience answer made job-scoped.
+- Options capture committed by its own session as 6e2ee7e (local, not pushed); image not rebuilt with it yet.
+- NEXT: docs/NEXT_STEPS.md "12-09 queue" first (options capture, then Shadow aids more), then ignite.
