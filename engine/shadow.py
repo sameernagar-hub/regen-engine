@@ -71,7 +71,7 @@ def configure(mode=None, ring_min=None, note=""):
 
 def _parked(now):
     """{url: (job, parked_epoch, detail)} for jobs whose latest status is NEEDS YOU, parked within WINDOW_H, on a
-    question (not a human check)."""
+    question (not a human check). The parked event's option lists go to _PARKED_OPTS[url] (for the cord ask)."""
     from engine.feedback.events import read
     from engine.override import HUMAN_CHECK
     out = {}
@@ -88,7 +88,11 @@ def _parked(now):
             continue
         if now - t <= WINDOW_H * 3600 and not HUMAN_CHECK.search(e.get("detail") or ""):
             out[u] = (e.get("job") or "?", t, e.get("detail") or "")
+            _PARKED_OPTS[u] = e.get("options") or {}
     return out
+
+
+_PARKED_OPTS = {}  # url -> {question: [options]} of its latest parked event (refreshed by _parked)
 
 
 def _answered_by_you(job, since):
@@ -124,7 +128,7 @@ def tick(now=None):
                             "recommend": [recommend(q, job) for q in missing_questions(detail)[:8]]}
             record("shadow", action="call1", job=job, url=u)
             counts["call1"] += 1
-            _ask_claude(job, c["recommend"])
+            _ask_claude(job, c["recommend"], _PARKED_OPTS.get(u))
             continue
         if "recommend" not in c:  # a line from before recommendations existed: write them down now
             from engine.feedback.answers import missing_questions
@@ -164,16 +168,29 @@ def tick(now=None):
     return counts
 
 
-def _ask_claude(job, recs):
+def ask_text(question, options=None):
+    """The cord ask for one question: the question, then its choices as A) .. B) .. when the form showed a choice
+    (12-09: without them a select/radio question could not be answered from the ask)."""
+    if not options:
+        return question
+    return question + "\nOptions: " +" | ".join(f"{chr(65 + i)}) {o}" for i, o in enumerate(options))
+
+
+def _ask_claude(job, recs, options=None):
     """11-24: questions Shadow abstains on go to the operator's Claude session over the cord (engine/cord.py),
-    one open ask per question wording; Claude's reply is saved as Shadow's answer and the job retries."""
+    one open ask per question wording; Claude's reply is saved as Shadow's answer and the job retries.
+    options: the parked event's {question: [options]}; a choice question's ask carries its options (text + context)."""
     try:
         from engine import cord
-        from engine.feedback.answers import pattern_for
+        from engine.feedback.answers import options_for, pattern_for
         for r in recs or []:
             if r.get("q") and not r.get("a"):
-                cord.ask("shadow", r["q"], kind="question", key="q:" + pattern_for(r["q"])[:160],
-                         context={"job": job, "question": r["q"], "conf": r.get("conf")})
+                opts = options_for(r["q"], options)
+                ctx = {"job": job, "question": r["q"], "conf": r.get("conf")}
+                if opts:
+                    ctx["options"] = opts
+                cord.ask("shadow", ask_text(r["q"], opts), kind="question", key="q:" + pattern_for(r["q"])[:160],
+                         context=ctx)
     except Exception as e:
         print(f"shadow cord: {e}", flush=True)
 

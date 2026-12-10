@@ -4,6 +4,20 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-09 - Parked choice questions keep their options
+
+- Why: about 25 jobs parked on select/radio/checkbox questions whose option lists were never kept, so Shadow and
+  Claude could not answer them and the user had to answer them in chat.
+- `engine/apply/runner.py`: new `note_field_options()` records a required choice field's options when it is left
+  unanswered (on-page select/radio/checkbox/button texts, or a peek into a closed dropdown: open, read, Escape;
+  nothing is picked). Called from the Ashby, Lever, Greenhouse and Rippling fillers; YC's two radios note Yes/No;
+  Workable and Workday already noted theirs. Options are kept at 12 x 80 chars (`answers.clip_options`).
+  Proof text keeps 4,000 chars (was 1,500, which cut A-D option lists).
+- `needs_by_question`: options are looked up spacing/case-insensitively (`answers.options_for`), 12 x 80 at most.
+- `engine/shadow.py`: Shadow's cord ask for a choice question lists its options (`A) .. | B) ..`) in the text and
+  in `context.options`; `engine/cord.py` keeps ask text up to 1,600 chars (was 600).
+- Verify: `python -m pytest -q tests/test_parked_options.py` (includes a real-browser check of the option reader).
+
 ## [Unreleased] - 2026-12-09 - OA-first queue priority
 
 - `engine/discovery/priority.py`: jobs at companies that send an automated online assessment get `oa` +6 in

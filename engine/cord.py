@@ -73,6 +73,9 @@ def open_asks(now=None, asks_path=None, replies_path=None):
     return [a for a in _read(asks_path or ASKS) if a.get("id") not in done and now - a.get("t", 0) <= KEEP_S]
 
 
+TEXT_MAX = 1600  # 12-09: room for a 300-char question plus its options (12 x 80); was 600, which cut option lists
+
+
 def ask(frm, text, kind="question", key=None, context=None, now=None, asks_path=None, replies_path=None):
     """Post an ask from an agent. Returns its id (the existing one when an ask with this key is still open)."""
     if kind not in KINDS:
@@ -84,7 +87,7 @@ def ask(frm, text, kind="question", key=None, context=None, now=None, asks_path=
             return a["id"]
     aid = f"{frm}-{int(now * 1000)}-{uuid.uuid4().hex[:4]}"  # the suffix keeps two asks in one millisecond apart (11-25)
     _append(asks_path or ASKS, {"id": aid, "t": now, "ts": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)),
-                                "from": frm, "kind": kind, "key": key, "text": str(text)[:600],
+                                "from": frm, "kind": kind, "key": key, "text": str(text)[:TEXT_MAX],
                                 "context": context or {}})  # asks.jsonl is the record (no event: callers log their own)
     return aid
 

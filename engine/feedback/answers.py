@@ -21,6 +21,43 @@ LEGAL_OR_SENSITIVE = re.compile(NEVER.pattern + r"|arbitrat|eeo|ethnic|orientati
 MAX_ANSWER = 2000
 
 
+OPT_MAX, OPT_CHARS = 12, 80  # options kept per parked choice question (compact storage: 12 x 80 chars at most)
+
+
+def _okey(q):
+    return " ".join(str(q or "").split()).rstrip("*").strip()[:300].lower()
+
+
+def clip_options(texts):
+    """Option texts as stored and shown: whitespace folded, blanks and repeats dropped, 12 x 80 chars at most."""
+    out = []
+    for t in texts or []:
+        t = " ".join(str(t or "").split())[:OPT_CHARS]
+        if t and t not in out:
+            out.append(t)
+    return out[:OPT_MAX]
+
+
+def options_for(question, options):
+    """12-09: the options a form showed for `question`, looked up in an application event's `options` map
+    ({label: [texts]}). Keys match spacing- and case-insensitively (a NEEDS YOU line and the label it came from
+    can differ in whitespace or a trailing '*'). [] when the form showed no choice."""
+    want = _okey(question)
+    for k, v in (options or {}).items():
+        if _okey(k) == want:
+            return clip_options(v)
+    return []
+
+
+def latest_options():
+    """{job: {question: [options]}} from each job's latest real application event."""
+    out = {}
+    for e in read("application"):
+        if e.get("job") and not e.get("dry"):
+            out[e["job"]] = e.get("options") or {}
+    return out
+
+
 def pattern_for(question):
     q = " ".join((question or "").split()).lower().rstrip("*").strip()
     return re.escape(q)[:300]

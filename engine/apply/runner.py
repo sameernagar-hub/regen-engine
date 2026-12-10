@@ -29,12 +29,15 @@ if P.get("authorized_without_sponsorship") in ("Yes", "No"):
     P.setdefault("needs_sponsorship_now", "No" if P["authorized_without_sponsorship"] == "Yes" else "Yes")
 
 
+PROOF_CHARS = 4000  # 12-09: 1,500 cut A-D option lists off parked forms; 4,000 keeps them and stays a few KB a file
+
+
 def text_proof(page, path):
     """11-12 (user): no screenshots (proof/ had grown to 450 MB). The proof is a small text file: the page URL and the
-    first 1,500 characters of what the page says (the confirmation message after a submit). The event keeps its path,
+    first 4,000 characters of what the page says (the confirmation message after a submit). The event keeps its path,
     so `report` and the dashboard still verify by file existence; the confirmation email is the second check."""
     try:
-        body = " ".join((page.inner_text("body") or "").split())[:1500]
+        body = " ".join((page.inner_text("body") or "").split())[:PROOF_CHARS]
     except Exception as e:
         body = f"(page text unavailable: {e})"
     try:
@@ -320,11 +323,45 @@ OFFICE_Q = re.compile(r"office|on-?site|in-?person|hybrid|which (location|city)|
 
 
 def note_options(job, label, opts):
-    """Remember a choice question's visible options (text only, compact) so a NEEDS YOU can show them (needs_by_question)."""
+    """Remember a choice question's visible options (text only, compact: 12 x 80 chars) so a NEEDS YOU can show them
+    (needs_by_question, Shadow's cord ask)."""
     try:
-        texts = [" ".join(t.split())[:60] for t, _ in opts if t and t.strip()][:12]
+        from engine.feedback.answers import clip_options
+        texts = clip_options(t for t, _ in opts)
         if texts:
             job.setdefault("_options", {})[label[:MAX_Q]] = texts
+    except Exception:
+        pass
+
+
+# Visible option texts of one field without opening anything: <select> options, radio/checkbox labels, ARIA radios /
+# checkboxes / options, else Yes/No buttons. Placeholders ("Select...") and empty values are skipped.
+FIELD_OPTS_JS = r"""e => { const out = [], push = t => { t = (t || '').replace(/\s+/g, ' ').trim(); if (t && !out.includes(t)) out.push(t); };
+  e.querySelectorAll('select option').forEach(o => { if (o.value !== '' && !/^(select|choose|please select)\b/i.test(o.textContent.trim())) push(o.textContent); });
+  e.querySelectorAll('input[type=radio], input[type=checkbox]').forEach(c => { const l = c.closest('label')
+    || (c.id && document.querySelector('label[for="' + CSS.escape(c.id) + '"]')) || c.parentElement; push(l && l.innerText); });
+  e.querySelectorAll('[role=radio], [role=checkbox], [role=option]').forEach(r => push(r.innerText));
+  if (!out.length) e.querySelectorAll('button').forEach(b => { if (/^(yes|no)$/i.test(b.innerText.trim())) push(b.innerText); });
+  return out.slice(0, 24); }"""
+NO_OPTS = re.compile(r"^(no options|loading|type to search|no results)", re.I)
+
+
+def note_field_options(page, job, label, f):
+    """12-09: a required choice question left unanswered parked with no option list (the fillers only read options
+    while answering), so Shadow and Claude could not answer it. Record the field's options: the ones on the page,
+    else a peek into its closed dropdown (open, read, Escape). Never picks anything. Errors are swallowed."""
+    try:
+        if not f or label[:MAX_Q] in (job.get("_options") or {}):
+            return
+        texts = f.evaluate(FIELD_OPTS_JS) or []
+        if not texts:
+            combo = f if f.evaluate("e => e.matches('[role=combobox]')") else \
+                f.query_selector("input[role=combobox], .select__input input, [class*=select__control]")
+            if combo:
+                combo.click(force=True, timeout=2000); time.sleep(0.6)
+                texts = [t for t in (o.inner_text().strip() for o in menu_options(page)) if not NO_OPTS.match(t)]
+                page.keyboard.press("Escape")
+        note_options(job, label, [(t, None) for t in texts])
     except Exception:
         pass
 
@@ -1012,7 +1049,7 @@ def ashby_fields(page, job, log, first=True):
                 job["_other_hear"] = ans
         except Exception as e:
             ok = False; log(f"  ! {label[:60]}: {e}")
-        if not ok and req: missing.append(label[:MAX_Q])
+        if not ok and req: missing.append(label[:MAX_Q]); note_field_options(page, job, label, f)
         yield  # checkpoint: the scheduler may switch jobs between fields
     return missing
 
@@ -1204,7 +1241,7 @@ def fill_lever(page, job, log):
                 ok = yield from set_field(page, f, label, ans)
         except Exception as e:
             ok = False; log(f"  ! {label[:60]}: {e}")
-        if not ok and req: missing.append(label[:MAX_Q])
+        if not ok and req: missing.append(label[:MAX_Q]); note_field_options(page, job, label, f)
         yield  # checkpoint
     # EEO block: always decline
     for sel in page.query_selector_all("select[name^='eeo']"):
@@ -1309,6 +1346,8 @@ def fill_rippling(page, job, log):
                 log(f"  ! {label[:60]}: {e}")
         if not h and req:
             missing.append(label[:MAX_Q])
+            if not ans:
+                note_field_options(page, job, label, el)  # never opened above: peek at its options
         yield
     # single choice: radio groups (an SMS opt-in is always No: the user never asked for text messages)
     for grp in page.query_selector_all("[role=radiogroup]:visible"):
@@ -1504,7 +1543,7 @@ def fill_yc(page, job, log):
         if page.query_selector(f"input[name={name}]"):
             m = re.search(rx, body, re.I)
             if not yc_radio(page, name, (m.group(0) if m else name).strip().rstrip("*").strip(), job, log):
-                missing.append(name)
+                missing.append(name); note_options(job, name, [("Yes", None), ("No", None)])
     fi = page.query_selector("input[type=file][name=resume]") or page.query_selector("input[type=file]")
     if fi:
         fi.set_input_files(job["resume"]); yield 2
@@ -1746,7 +1785,7 @@ def fill_gh(page, job, log):
             ok = yield from set_gh(page, f, ans, label, loc)
         except Exception as e:
             ok = False; log(f"  ! {label[:60]}: {e}")
-        if not ok and req: missing.append(label[:MAX_Q])
+        if not ok and req: missing.append(label[:MAX_Q]); note_field_options(page, job, label, f)
         yield  # checkpoint
     return missing
 
