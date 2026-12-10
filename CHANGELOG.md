@@ -4,6 +4,13 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-09 - OA-first queue priority
+
+- `engine/discovery/priority.py`: jobs at companies that send an automated online assessment get `oa` +6 in
+  `score()`, so they lead their freshness band (bands stay strict). Companies come from the new `oa` regex in
+  `profile/priority.json` (private: companies with a verified auto-OA plus OA-hunter candidates) or a lead tagged `oa: true`.
+- `profile.example/priority.json` documents the `oa` key; `tests/test_priority_oa.py` covers it.
+
 ## [Unreleased] - 2026-12-06 - Resume: the user's layout, strict one-line bullets, packed page, ATS-clean text
 Why: the user asked that engine resumes be ATS-proof and look like their own hand-made resumes (an SDE, a QA and a full-stack GenAI one):
 small type, packed, no white space, keywords in bold, every bullet on exactly one

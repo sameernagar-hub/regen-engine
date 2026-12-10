@@ -79,6 +79,10 @@ def score(job, lane_rates=None):
         parts["tier"] = 2
     if (t.get("sponsors") and t["sponsors"].search(co)) or job.get("h1b") is True:  # portal says "Will sponsor"
         parts["sponsor"] = 2
+    # user 12-09: OA-first. Companies that send an automated online assessment after applying (profile/priority.json
+    # "oa", or a lead tagged oa) lead their freshness band; bands stay strict, so a fresher job still goes first.
+    if (t.get("oa") and t["oa"].search(co)) or job.get("oa") is True:
+        parts["oa"] = 6
     if (job.get("source") or "").startswith("vc:"):
         parts["startup"] = 1  # user 11-01: YC and fund-portfolio startups too
     # user, 2026-10-10: onsite roles land more often than remote ones; prefer them (Bay Area most), remote still applied

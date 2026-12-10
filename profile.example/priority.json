@@ -1,6 +1,7 @@
 {
- "_why": "Employers to apply to first. Regex alternations; edit freely. tier1 = dream list, tier2 = strong, sponsors = known visa sponsors.",
+ "_why": "Employers to apply to first. Regex alternations; edit freely. tier1 = dream list, tier2 = strong, sponsors = known visa sponsors. oa = companies that send an automated online assessment after applying (boosted to the front of their freshness band).",
  "tier1": "acme|globex",
  "tier2": "initech|hooli",
- "sponsors": "acme|umbrella"
+ "sponsors": "acme|umbrella",
+ "oa": "initech"
 }
