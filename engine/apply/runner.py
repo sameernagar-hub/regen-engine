@@ -116,7 +116,10 @@ RULES = [
     (r"(what|which) (level|type) (of )?clearance", "None" if P.get("security_clearance") == "No" else None),
     (r"^\W*(do|does) you (currently )?(have|hold|possess) (an? )?(active |current )?(top.?secret|ts/sci|secret|security|government)\b.{0,30}clearance(?!.{0,40}(obtain|eligib))", P.get("security_clearance")),
     # optional marketing opt-ins: the privacy-preserving choice
-    (r"(recruit(ment|ing)|talent) marketing|marketing (communications|emails|updates)|receive .{0,40}(newsletters?|marketing)", P.get("marketing_opt_in", "No")),
+    (r"(recruit(ment|ing)|talent) marketing|marketing (communications|emails|updates)|receive .{0,40}(newsletters?|marketing)"
+     r"|(receive|get|sign up for|subscribe to|opt in to) .{0,25}\balerts\b|\bjob alerts\b", P.get("marketing_opt_in", "No")),  # 12-09: "Receive alerts for similar jobs?" got a drafted paragraph
+    # 12-09: "Are you proficient in English?" fell to the yes/no autofill and got No (no Fact Bank line says English)
+    (r"(proficien\w*|fluen\w*) in (the )?english|english (language )?(proficiency|fluency)|(speak|read|write|communicate)\w*( and (read|write|speak))? (fluently )?(in )?english\b", P.get("english_proficient", "Yes")),
     (r"adverse credit|credit report|bankruptcy|foreclosure", P.get("adverse_credit")),
     (r"^(i acknowledge|by checking this box|i confirm|i have (read|reviewed))\b", "__ACK__"),
     (r"^\W*(affirmation|personal information policy|applicant (privacy|data) (notice|policy))\W*$", "__ACK__"),  # 10-10: 12 forms stopped on these one-word ack labels
@@ -614,7 +617,9 @@ def area_answer(label):
 
 # 10-17: "Why Nox Metals? Please do not use AI." got a Fact Bank draft. Machine-assembled text is not what was asked for.
 NO_AI_Q = re.compile(r"(do not|don.t|please don.t|without( using)?|no) (use )?(ai|a\.i\.|chat ?gpt|llms?|generative ai|ai tools)\b", re.I)
-IF_YES_Q = re.compile(r"\W*if (yes|so|applicable)\b", re.I)  # a follow-up to a question answered just before it
+# a follow-up to a question answered just before it. 12-09: "If you answered <Company> Employee, ... or Other, please
+# specify here" got a drafted paragraph
+IF_YES_Q = re.compile(r"\W*if (yes|so|applicable|other|you (answered|selected|chose|checked|picked))\b", re.I)
 
 
 def _answered_by(job):

@@ -91,7 +91,7 @@ def ask(frm, text, kind="question", key=None, context=None, now=None, asks_path=
 
 ABSTAIN = re.compile(
     r"^\W*(no (truthful|honest|true) answer|no answer (on file|in the fact ?bank)|not on file|nothing on file|needs? (the )?user|"
-    r"needs you|user (must|needs to) (answer|decide)|skip(ped)?\b|abstain|cannot answer|can'?t answer|unable to answer|n/?a\b)", re.I)
+    r"needs you|user (must|needs to) (answer|decide)|(for the |left for the )?user only|for the user\b|left for (the )?user|skip(ped)?\b|abstain|cannot answer|can'?t answer|unable to answer|n/?a\b)", re.I)
 
 
 def is_abstain(answer):
