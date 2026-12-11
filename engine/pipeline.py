@@ -224,7 +224,21 @@ def pregate_ids(queue, limit):
     return out
 
 
-def select(queue, max_jobs, ashby_ok=True, per_company=3):
+CO_WEEK = int(os.environ.get("REGEN_CO_WEEK", "3"))  # 12-10 user: never apply to one company often (flags); spread out
+CO_PASS = int(os.environ.get("REGEN_CO_PASS", "1"))
+
+
+def recent_by_company(days=7):
+    """company slug -> submissions in the last `days` days (rolling window). O(events)."""
+    since = (datetime.datetime.now() - datetime.timedelta(days=days)).isoformat(timespec="seconds")
+    out = collections.Counter()
+    for e in read("application"):
+        if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED") and (e.get("ts") or "") >= since:
+            out[company_slug((e.get("job") or "").split(" - ")[0])] += 1
+    return out
+
+
+def select(queue, max_jobs, ashby_ok=True, per_company=None):
     """Highest-priority jobs (engine/discovery/priority.py) that were never tried (or only hit a transient failure),
     capped per company, interleaved by company."""
     st = latest_status()
@@ -247,6 +261,7 @@ def select(queue, max_jobs, ashby_ok=True, per_company=3):
     # 30-34% for new grad and unlevelled), so the daily cap is spent where rejections are fewer
     heap = _heap(queue, cfg, t, rates)
     per, picked = collections.Counter(), []
+    week = recent_by_company()
     seen = {role_key(e.get("job")) for e in read("application")
             if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED")}
     seen |= busy  # a job already in a worker's batch: two attempts share one email code (10-11: a code bounced)
@@ -268,8 +283,10 @@ def select(queue, max_jobs, ashby_ok=True, per_company=3):
         co = company_slug(j["company"])
         if co in blocked:
             return  # this company is waiting on the user (arbitration, assessment, captcha)
-        if per[co] >= per_company:
-            return
+        if per[co] >= (per_company or CO_PASS):
+            return  # 12-10: one per company per pass, so a pass spreads over many employers
+        if week[co] >= CO_WEEK:
+            return  # 12-10: at most CO_WEEK submissions per company in any 7 days
         if j.get("ats") == "yc":  # each one waits on the user's hCaptcha tick in the desk: a few per pass, tabs stay few
             if per["__yc__"] >= YC_PER_PASS:
                 return

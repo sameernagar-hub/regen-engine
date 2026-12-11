@@ -123,6 +123,10 @@ def answer(label, P):
             # asks you to name your citizenships (Zoox 10-24 got "Yes" from "licensing requirements")
             return P.get("citizenship_country") or None
         if re.search(r"affect|require|need", l, re.I):
+            # 12-10: being a non-U.S. person does not by itself mean a license is needed (the user says none applies);
+            # an employer rejected on the old blanket "Yes". The user's preset decides; the old rule is the fallback.
+            if P.get("deemed_export_license_needed"):
+                return P["deemed_export_license_needed"]
             return "No" if us_person else "Yes"  # a non-U.S. person is who the deemed export rule covers
         return None  # a self-certification list (pick your status): the option text is the employer's, left to you
     if AGREEMENT.search(l):

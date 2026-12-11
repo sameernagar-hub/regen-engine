@@ -4,6 +4,21 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-10 - Knockout answers, outcome matching, employer spread, Shadow less cautious
+
+- Why: rejections traced to knockout answers (an export-control question answered Yes, "18 years or older" read as
+  experience, "without sponsorship, now or in the future" answered from a broad saved Yes); rejection mail filed to the
+  wrong company; applications bunched on a few employers; Shadow abstained on most parked questions.
+- `engine/override.py`: a `deemed_export_license_needed` preset decides "does the deemed export rule affect you".
+- `engine/apply/runner.py`: `LONG_TERM_Q` guard (any word order, "...or EAD") runs before saved answers; the age
+  question also matches "18 years or older".
+- `engine/feedback/inbox.py`: company-name fallback, explicit kind kept, closed-role / other-applicants phrasing counts
+  as rejection, company+job de-dup, `outcomes retag`; one-word company names match whole words only.
+- `engine/pipeline.py`: `REGEN_CO_PASS` (1) per company per pass, `REGEN_CO_WEEK` (3) per company in 7 days.
+- `engine/shadow_brain.py`: confidence bar capped at `REGEN_SHADOW_TAU_MAX` (0.6), wrong-answer cost 1.5 (was 3).
+- Docs: stale rate caps, gear-4 example and the retired v2.0 revamp page removed from README and wiki.
+- Verify: `python -m pytest -q tests/test_knockout_1210.py tests/test_override.py tests/test_inbox_fallback.py tests/test_outcomes_1210.py tests/test_shadow*.py`
+
 ## [Unreleased] - 2026-12-09 - Parked choice questions keep their options
 
 - Why: about 25 jobs parked on select/radio/checkbox questions whose option lists were never kept, so Shadow and

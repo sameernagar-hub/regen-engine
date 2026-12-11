@@ -27,6 +27,7 @@ alerts  <file>                   job-alert emails (gmail_alerts.js output) resol
   codes   '<json>' | --watch [s]   Greenhouse email codes (gmail_codes.js output, or IMAP hands-free) -> waiting jobs
   status                           application outcomes from the event log
   inbox   <msgs.json> | --imap [d] classify recruiting email -> outcome events (OA / interview / rejection / offer / scam)
+  outcomes retag --dry-run|--apply re-tag stored rows that plainly read as rejections + merge duplicate company+job rows
   learn                            response rates by lane and ATS -> workspace/learnings.md
   gear    [N|1|2|3|4] [--clutch on|off]  the gearbox: applier range + scan interval; clutch couples learned rules
   keywords [on|off]                the "Role Keywords" resume line for this run (off by default; the user chooses at each start)
@@ -190,6 +191,8 @@ def main():
         from engine.live.export import main as m
     elif cmd == "inbox":
         from engine.feedback.inbox import main as m
+    elif cmd == "outcomes":  # 12-10: outcomes retag --dry-run|--apply (re-classify plain rejections, merge duplicates)
+        from engine.feedback.inbox import outcomes_cmd as m
     elif cmd == "gear":
         from engine.gearbox import main as m
     elif cmd == "governor":  # 11-13: the supervisor's live fleet judgement (memory, CPU, timeouts, cap)

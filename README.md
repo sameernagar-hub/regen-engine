@@ -37,10 +37,11 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 > details in the [wiki](https://github.com/sameernagar-hub/regen-engine/wiki/Resume-Classifier).
 
 > [!NOTE]
-> **Status 11-25.** One control room (`web`, http://127.0.0.1:3000). The v2.0 "ALIVE" revamp (the `web-alive` container on
-> :3001) was **retired** by the author's decision and removed. Ignition, the Claude cord and the crew agents are the
-> current operating model. `reposync` (the container that pushes the public feed and checked commits to GitHub) is
-> **opt-in**: it is not part of a plain `up`; start it with `--profile sync` when you want a sync.
+> **Status 12-10.** One control room (`web`, http://127.0.0.1:3000); ignition, the Claude cord and the crew agents
+> (Captain, Scout, Spreader, Shadow's aide, Clerk, Mechanic, Lookout, Tailor, Treasurer, Scribe) are the operating model.
+> Applications spread across employers (1 per company per pass, at most 3 per company in 7 days), Shadow answers with a
+> confidence bar capped at 0.6, and status / knockout answers are guarded against the wordings that tripped ATS filters.
+> `reposync` is **opt-in**: start it with `--profile sync` when you want a sync.
 
 ## What it does
 

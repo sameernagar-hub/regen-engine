@@ -63,7 +63,14 @@ PREFERRED_LANGUAGE = P.get("preferred_language") or preferred_language()
 NOW_ONLY = (r"^(?!.*(future|long.?term|later|eventually|next \d|\d+ years|h-?1b|green card|extension|ever)).*"
             r"((currently|presently|right now|at this time|today)\b.{0,40}(require|need).{0,60}sponsor"
             r"|(require|need).{0,60}sponsor.{0,60}\b(currently|presently|right now|at this time|today|to start)\b)")
-LONG_TERM = r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|future|foreseeable|indefinitely|duration)|(next \d+ years|long.?term|indefinitely).{0,60}without .{0,40}sponsorship"
+LONG_TERM = (r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|future|foreseeable|indefinitely|duration)"
+             r"|(next \d+ years|long.?term|indefinitely|(now|currently),? (and|or) (in the )?future).{0,60}without .{0,40}sponsorship"
+             # 12-10: "without Visa Sponsorship or EAD" - a work-permit (EAD) holder answers it like the long-term one
+             r"|without .{0,40}sponsorship,? (or|and/or|nor) (an )?ead\b")
+# 12-10 knockout audit: a broad saved answer ("are you legally authorized to work in the united states" -> Yes) or the
+# right-to-work rule answered "...without sponsorship, now or in the future?" with Yes. False for a candidate who
+# needs sponsorship later, and a knockout either way. This guard runs before the bank and every rule.
+LONG_TERM_Q = re.compile(LONG_TERM, re.I)
 
 
 def edu_dates(path=None):
@@ -483,6 +490,8 @@ def skill_years(label):
 
 def answer_for(label, extra):
     l = " ".join(label.split()).lower()
+    if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
+        return P["authorized_without_sponsorship_long_term"]  # 12-10: beats broad saved answers, see LONG_TERM_Q
     sy = skill_years(label)
     if sy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return sy
@@ -493,7 +502,9 @@ def answer_for(label, extra):
     ld = list_or_degree(label)
     if ld and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return ld
-    age = re.search(r"\byears?( of)? (age|old)\b", l)  # the age question goes to the over_18 rule below
+    # the age question goes to the over_18 rule below (12-10: "at least 18 years or older?" was read as 18 years of
+    # experience and answered No, a certain knockout)
+    age = re.search(r"\byears?( of)? (age|old)\b|\b(18|eighteen|21) years?,? or (older|over|above)\b", l)
     if not age and YEARS_YN.search(" ".join(label.split())) and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return years_yesno(label)  # yes/no, never the "years of experience" number; None -> you (a saved answer wins)
     # per-job extras first, then your approved answer bank, then the built-in rules. 10-28: within the bank the most

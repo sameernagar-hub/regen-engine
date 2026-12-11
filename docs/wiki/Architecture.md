@@ -11,7 +11,7 @@ replayable from disk.
 flowchart TB
     CLI[python -m engine run] --> SCAN[scan subprocess<br/>parallel HTTP to ATS APIs]
     SCAN --> QJ[(workspace/queue.json)]
-    CLI --> SEL[select<br/>priority-ordered, history-aware, ≤3 per company, interleaved]
+    CLI --> SEL[select<br/>priority-ordered, history-aware, 1 per company per pass, ≤3 per company per 7 days]
     QJ --> SEL
     SEL --> BUILD[build<br/>parallel JD fetch → fit gate → tailor → PDF]
     BUILD --> B0[(batches/run_x_0.json)]

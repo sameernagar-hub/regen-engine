@@ -35,7 +35,8 @@ STRATEGIES = ("bank", "memory", "neighbor", "engine", "yesno")
 RAW = {"bank": 1.0, "memory": 0.9, "engine": 0.75, "yesno": 0.6}
 PRIOR = {"bank": (9, 1), "memory": (6, 2), "neighbor": (3, 2), "engine": (4, 2), "yesno": (3, 2)}  # Beta(a, b)
 DEFAULT = {"tau": 0.55, "sigma": 0.8}
-WRONG_COST = 3
+WRONG_COST = float(os.environ.get("REGEN_SHADOW_WRONG_COST", "1.5"))  # 12-10 user: less cautious (was 3)
+TAU_MAX = float(os.environ.get("REGEN_SHADOW_TAU_MAX", "0.6"))  # 12-10 user: "a bit is enough": never stricter than this
 GOLD_SRC = ("web app", "user")
 TOKEN = re.compile(r"[a-z0-9]+")
 STOP = set("a an the you your of to in for and or is are do does did have has be with on at as this that will would "
@@ -227,7 +228,7 @@ def _safe_search(pattern, text):
 def policy():
     p = _load(POLICY, {})
     rel = p.get("reliability") or {}
-    return {"tau": float(p.get("tau", DEFAULT["tau"])), "sigma": float(p.get("sigma", DEFAULT["sigma"])),
+    return {"tau": min(TAU_MAX, float(p.get("tau", DEFAULT["tau"]))), "sigma": float(p.get("sigma", DEFAULT["sigma"])),
             "reliability": {s: rel.get(s) or list(PRIOR[s]) for s in STRATEGIES}, "trained": p.get("trained"),
             "live": p.get("live") or {}, "context": p.get("context") or {}}
 
@@ -343,7 +344,7 @@ def train_and_test(limit=None, record_run=True):
             d[0 if same_answer(ans, g) else 1] += 1
     # 2) thresholds: the best utility on train
     best = None
-    for tau in [x / 100 for x in range(30, 96, 5)]:
+    for tau in [x / 100 for x in range(30, int(TAU_MAX * 100) + 1, 5)]:
         for sigma in [x / 100 for x in range(50, 100, 5)]:
             c = _score(rows_tr, tau, sigma, rel, ctx)
             u = c["correct"] - WRONG_COST * c["wrong"]

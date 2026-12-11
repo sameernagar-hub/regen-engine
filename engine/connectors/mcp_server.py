@@ -235,14 +235,20 @@ def answer_save(job: str, question: str, answer: str, by: str = "shadow") -> dic
 
 
 @mcp.tool(description="Record recruiting emails the assistant read from the user's inbox: messages = [{date, from, subject, "
-                      "snippet}]. Classifies confirmation / rejection / OA / interview / offer / scam and links them to "
-                      "applications. Needs REGEN_MCP_WRITE=1.")
-def inbox_record(messages: list[dict]) -> dict:
+                      "snippet}]; pass the mail body (not just Gmail's short snippet) as snippet. Classifies confirmation / "
+                      "rejection / OA / interview / offer / scam and links them to applications. An explicit kind (per "
+                      "message \"kind\" or the kind argument) is stored as given, never re-classified. A repeat for the same "
+                      "company+job updates its row. Needs REGEN_MCP_WRITE=1.")
+def inbox_record(messages: list[dict], kind: str = "") -> dict:
     if not WRITE:
         return {"error": "writes are disabled for this MCP server (set REGEN_MCP_WRITE=1)"}
     from engine.feedback import inbox
-    evs = inbox.ingest(messages)
-    return {"recorded": [{"outcome": e.get("outcome"), "company": e.get("company")} for e in (evs or [])]}
+    evs = inbox.ingest(messages, kind=kind)
+    rec = [{"outcome": e.get("outcome"), "company": e.get("company"), "match": e.get("match", "exact"),
+            "attached": e.get("attached", True)} for e in (evs or [])]
+    un = sum(1 for r in rec if not r["attached"])
+    return {"recorded": rec, "status": f"recorded {len(rec)} ({un} unattached)" if rec else "nothing recorded (duplicate or "
+            "weaker repeat of a company+job row, newsletter, own mail or not recruiting mail)"}
 
 
 

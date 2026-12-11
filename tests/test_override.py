@@ -33,6 +33,8 @@ def test_answers_from_presets_and_consent(switch):
     assert a("Are you one of the following: U.S. Citizen or National. U.S. Lawful Permanent Resident.", P) == "No"
     assert a("Are you a national, citizen, or permanent resident of Belarus, Cuba, Iran, North Korea, Syria?", P) == "No"
     assert a("Does the deemed export rule affect your employment by Globex?", P) == "Yes"
+    # 12-10: the user's preset wins (an employer rejected on the blanket "Yes")
+    assert a("Does the deemed export rule affect your employment by Globex ?", {**P, "deemed_export_license_needed": "No"}) == "No"
     assert a("Export Control and Compliance: For the sole purpose of determining export licensing requirements, please "
              "list any countries of which you are a citizen or legal permanent resident", P) == "India"
     assert a("What are your preferred personal pronouns?", P) == "__DECLINE__"

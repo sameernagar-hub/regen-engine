@@ -1342,3 +1342,22 @@ willing to do a background check. All are listed inside `profile/presets.json`.
   anchored (backup answers.json.bak-broad-20261209); one free-text experience answer made job-scoped.
 - Options capture committed by its own session as 6e2ee7e (local, not pushed); image not rebuilt with it yet.
 - NEXT: docs/NEXT_STEPS.md "12-09 queue" first (options capture, then Shadow aids more), then ignite.
+
+## Stop 2026-12-10 ~20:05 (clean stop at 81% of the 5-hour limit)
+
+- State: gear N, cap level 0, Role Keywords off, `docker compose -f deploy/bank.compose.yml stop` (0 containers).
+- Run: 13 submitted (greenhouse 6, ashby 7; shadow 9, engine 3, user 1); verified 872 -> 885. Final today: NEEDS YOU 20,
+  FAILED 16, SKIPPED 35, ERROR 3, FLAGGED 1. Host had ~1 GB free: governor held 1 applier all run.
+- Commits (local, NOT pushed; image regen-applier:local rebuilt with all): deemed-export preset, fcfaad3 + 942ee79
+  + 7386fa7 inbox matching/classifier/de-dup + `outcomes retag`, bb5be9a knockout guards (long-term sponsorship, age
+  "or older"), b85679b company spread (1/company/pass, 3/company/7d), 31f1c35 Shadow tau cap 0.6 / wrong cost 1.5.
+- Data (profile volume): deemed-export answer No; knockout saved-answer fixes (backup answers.json.bak-20261210);
+  "desired salary" saved answer removed (posted-range midpoint wins). 76 outcome rows re-matched off "Engine".
+- New crew: regen-spreader + skill regen-spread; skills updated (supply: resolve real URLs; all US states, CA first;
+  answers: 12-10 less-cautious policy); Captain brief: "Initiative and command (user 12-10)".
+- NEXT 1: the 8 export-answer resubmit batches (batches/done/answers_*export*.json) reached done/ with NO application
+  event: find why the applier skipped them (claim_job / role_key seen?) and resubmit with deemed-export = No.
+- NEXT 2: supply is the constraint (queue starved twice; most known GH/Lever/Ashby names already watched): Scout/Spreader
+  with real-URL lookup; user has ~427 CAPTCHA/human-click jobs in the desk queue.
+- User to-dos: one platform-familiarity answer (5 jobs); check 21 flagged outcome rows (offers / interviews / scam / OA
+  that read like acks); one export-answer job to resubmit by hand (company list in the private run report).

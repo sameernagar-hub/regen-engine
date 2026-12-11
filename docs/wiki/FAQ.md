@@ -15,7 +15,7 @@ They publish public job APIs and have consistent forms. Workday and iCIMS need a
 account created by you.
 
 **How many applications a day?**
-The design target is 10+ verified submissions a day with a daily cap of 25 and 3 per company. The scheduler roughly
+The design target is 10+ verified submissions a day with daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 3 per company in any 7 days. The scheduler roughly
 doubles throughput; bot flags and email codes are the usual limits.
 
 **Where is my data?**

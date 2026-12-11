@@ -55,7 +55,7 @@ toward the gear's target speed (spool up / down). Reduced-motion users get a sti
 
 ```bash
 python -m engine gear              # show gear, clutch and what they set
-python -m engine gear 4            # shift
+python -m engine gear 3            # shift (N, 1-3; gear 4 is refused)
 python -m engine gear --clutch off # decouple the learned phrases
 ```
 

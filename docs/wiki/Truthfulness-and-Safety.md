@@ -28,7 +28,7 @@ stops the submission.
 | Payment | application or processing fee, card or billing details |
 | Unexpected site | the form moved to a host that isn't an ATS or the job's own site |
 | Answer drift | a legal answer differs from the presets |
-| Rate caps | daily cap (default 25) and 3 per company per day |
+| Rate caps | daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 3 per company in any 7 days |
 | Kill switch | `workspace/STOP` exists |
 
 A fired airbag records a flag, sends an SOS email if configured, screenshots the form, and moves on without submitting.
