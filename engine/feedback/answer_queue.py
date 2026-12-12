@@ -147,8 +147,9 @@ def drain():
     return {"saved": saved, "refused": refused, "retry": retry}
 
 
-def _retry(jobs):
-    """One batch in batches/inbox for the answered jobs that are not submitted yet (deduped by URL)."""
+def _retry(jobs, placed=None):
+    """One batch in batches/inbox for the answered jobs that are not submitted yet (deduped by URL). `placed`, when a
+    list, receives the (job, url) of each job that went into the batch (engine/requeue.py logs them)."""
     if not jobs:
         return 0
     from engine.pipeline import ats_of, history, latest_status
@@ -170,6 +171,8 @@ def _retry(jobs):
         except Exception:
             pass
         seen.add(e["url"])
+        if placed is not None:
+            placed.append((job, e["url"]))
         mine = job_extras().get(job)
         if mine:
             e["extra"] = {**(e.get("extra") or {}), **mine}

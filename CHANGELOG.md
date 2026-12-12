@@ -6,6 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased] - 2026-12-10 - Knockout answers, outcome matching, employer spread, Shadow less cautious
 
+- `engine requeue [--dry-run]` (`engine/requeue.py`): parked jobs whose blocking questions all have saved answers go back to the apply queue now (same matcher as the filler, batch via `answer_queue._retry`); skips human/account/airbag rows, queued or submitted jobs and the spread caps; logs a `requeue` event per job; idempotent. Verify: `python -m pytest tests/test_requeue.py`.
 - Why: rejections traced to knockout answers (an export-control question answered Yes, "18 years or older" read as
   experience, "without sponsorship, now or in the future" answered from a broad saved Yes); rejection mail filed to the
   wrong company; applications bunched on a few employers; Shadow abstained on most parked questions.
