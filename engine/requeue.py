@@ -18,6 +18,9 @@ SKIP_DETAIL = re.compile(r"captcha|bot[- ]?check|human[- ]?(only|check|click)|ti
                          r"airbag|sensitive data|asks for payment|daily cap|cap reached|submissions to .* today", re.I)
 
 
+USAGE = "usage: engine requeue [--dry-run]   (no other flags; -h/--help shows this and runs nothing)"
+
+
 def _queued_ashby():
     """Ashby jobs already in batches/inbox or claimed/: a second run must not stack another per-pass quota on them."""
     import glob, json, os
@@ -116,6 +119,9 @@ def run(dry=False):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "-h" in argv or "--help" in argv or any(a != "--dry-run" for a in argv):  # 12-11: a stray flag never runs
+        print(USAGE)
+        return None
     dry = "--dry-run" in argv
     r = run(dry)
     for x in r["rows"]:

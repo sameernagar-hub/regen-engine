@@ -162,6 +162,9 @@ def main(argv=None):
         for a in agents.plan():
             print(f"  {'ALLOWED' if a['allowed'] else 'locked '} L{a['needs_level']} {a['action']}: {a['target']} ({a['why']})")
         return
+    if cmd == "fields":  # 12-11: every blocking field of a parked job (or --all) + what the filler would answer
+        from engine import shadow_fields
+        return shadow_fields.main(argv[1:])
     if cmd == "refresh":  # 11-27: re-run parked jobs whose question was saved cut at 90 chars (full text + options)
         n = int(argv[1]) if len(argv) > 1 and argv[1].isdigit() else 25
         print(f"Shadow refresh: {shadow.refresh_cut(n)} parked job(s) with cut question text sent back to the queue")
