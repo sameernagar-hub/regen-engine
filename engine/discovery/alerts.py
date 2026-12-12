@@ -9,7 +9,7 @@ Ashby / Lever / Workable board and matches the title there.
 Input is what engine/discovery/gmail_alerts.js writes into the Gmail page: rows split by '§', fields by '¦'
 (source ¦ title ¦ company ¦ location ¦ email date). Plain tab-separated lines work too.
 
-`python -m engine alerts --imap [days=2]` (v0.13) reads LinkedIn alert mail straight over IMAP with the same Gmail
+`python -m engine alerts --imap [days=2]` (v0.13) reads alert mail (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright; sender = From domain) straight over IMAP with the same Gmail
 app password the code watcher uses: no browser tab. Only the text/plain part is read; each card is the three lines
 (title, company, location) above its "View job:" link. Message ids already read are kept in
 workspace/alerts_imap_seen.json, so a pass fetches only new mail (1 search + 1 fetch per new message).
@@ -68,7 +68,8 @@ def leads_from(rows, dom=None):
             continue
         seen.add(k)
         leads.append(dict(company=r["company"], title=r["title"], location=r["location"], date=r["date"],
-                          via=r["source"], h1b=None, lead_url=None))
+                          via=r["source"], h1b=None, lead_url=None,
+                          **({"alert_link": r["link"]} if r.get("link") else {})))
     return leads, dropped
 
 
@@ -100,8 +101,168 @@ def linkedin_cards(text, date=""):
     return rows
 
 
+SENDER_DOMAINS = {"linkedin.com": "linkedin", "indeed.com": "indeed", "glassdoor.com": "glassdoor",
+                  "ziprecruiter.com": "ziprecruiter", "joinhandshake.com": "handshake", "jobright.ai": "jobright"}
+LOC = re.compile(r"(, [A-Z]{2}( \d{5})?$|^Remote$|United States|Bay Area|\(Remote\)|\(Hybrid\)|\(On-?site\)|, England)")
+JUNK = re.compile(r"^((Actively recruiting|Easy Apply|Apply now|Message|New|Recently posted|1-Click Apply|View Details)$|\$|"
+                  r"\d+ (school alum|connection)|\u2022)", re.I)
+URL = re.compile(r"^https?://\S+$")
+
+
+def sender_source(from_header):
+    """Alert source for a From header, by exact address domain or a subdomain of it (match.indeed.com); else None."""
+    from email.utils import parseaddr
+    dom = parseaddr(from_header or "")[1].lower().rpartition("@")[2]
+    for d, src in SENDER_DOMAINS.items():
+        if dom == d or dom.endswith("." + d):
+            return src
+    return None
+
+
+def html_lines(html):
+    """Visible text lines of an HTML mail plus {line index: href} for linked lines (stdlib parser, no network)."""
+    from html.parser import HTMLParser
+
+    class P(HTMLParser):
+        def __init__(s):
+            super().__init__(); s.lines, s.links, s.skip, s.href = [], {}, 0, None
+        def handle_starttag(s, tag, attrs):
+            if tag in ("style", "script", "head"):
+                s.skip += 1
+            elif tag == "a":
+                s.href = dict(attrs).get("href")
+        def handle_endtag(s, tag):
+            if tag in ("style", "script", "head"):
+                s.skip = max(0, s.skip - 1)
+            elif tag == "a":
+                s.href = None
+        def handle_data(s, data):
+            t = re.sub(r"[\u034f\u200b-\u200f\u00a0\u00ad\s]+", " ", data).strip()
+            if s.skip or not t or (s.lines and s.lines[-1] == t):
+                return
+            s.lines.append(t)
+            if s.href:
+                s.links[len(s.lines) - 1] = s.href
+    p = P(); p.feed(html)
+    return p.lines, p.links
+
+
+def _back(L, i):
+    j = i - 1
+    while j > 0 and JUNK.match(L[j]):
+        j -= 1
+    return j
+
+
+def _handshake(L, subject=""):
+    return [(L[i - 1], L[i - 2], L[i].split(" \u2022 ")[-1]) for i in range(2, len(L))
+            if " \u2022 " in L[i] and re.search(r"Full-Time|Part-Time|Internship|Contract", L[i])]
+
+
+def _glassdoor(L, subject=""):
+    r = []
+    for i in range(2, len(L)):
+        if "This message was sent" in L[i]:
+            break
+        if not re.search(r", [A-Z]{2}$|^Remote$", L[i]) or "$" in L[i - 1]:
+            continue
+        co = L[i - 3] if re.match(r"^\d\.\d \u2605$", L[i - 2]) and i >= 3 else L[i - 2]
+        if not NOT_COMPANY.match(co):
+            r.append((L[i - 1], co, L[i]))
+    return r
+
+
+def _ziprecruiter(L, subject=""):
+    r = []
+    for i in range(1, len(L)):
+        if L[i].startswith("View More Jobs"):
+            break
+        p = L[i].split(" \u2022 ")
+        if len(p) >= 2 and LOC.search(p[1]):
+            r.append((L[_back(L, i)], p[0], p[1]))
+    return r
+
+
+def _indeed(L, subject=""):
+    m = re.match(r"^(.+) @ (.+)$", subject or "")
+    if not m:
+        return []
+    try:
+        k = L.index(m.group(2), L.index("This is a bad match") if "This is a bad match" in L else 0)
+    except ValueError:
+        k = -1
+    return [(m.group(1), m.group(2), L[k + 1] if k >= 0 and k + 1 < len(L) and LOC.search(L[k + 1]) else "")]
+
+
+def jobright_cards(lines, links=None, subject=""):
+    """Jobright alert (jobright.ai): each job is a linked title line, then the company line, then a location line
+    within the next three lines. Plain-text mail has the same three lines above a bare jobright.ai URL line.
+    Rows carry title, company, location and link; anything else in the mail is ignored."""
+    rows, links = [], links or {}
+
+    def add(title, company, loc, link):
+        if title and company and not BADGE.match(title) and not URL.match(company):
+            rows.append(dict(source="jobright", title=title, company=company.strip(" ,"), location=loc, link=link))
+    for i, href in sorted(links.items()):
+        if re.match(r"https?://([\w-]+\.)*jobright\.ai/jobs?/", href or "") and i + 1 < len(lines):
+            loc = next((x for x in lines[i + 2:i + 5] if LOC.search(x)), "")
+            add(lines[i], lines[i + 1], loc, href)
+    if not links:
+        for i, l in enumerate(lines):
+            if URL.match(l) and re.match(r"https?://([\w-]+\.)*jobright\.ai/jobs?/", l) and i >= 3:
+                t, c, loc = lines[i - 3:i]
+                add(t, c, loc, l)
+    return rows
+
+
+PARSERS = {"handshake": _handshake, "glassdoor": _glassdoor, "ziprecruiter": _ziprecruiter, "indeed": _indeed}
+
+
+def cards_for(source, lines, links=None, subject="", date=""):
+    """Rows for one message of a known sender, from its text lines (the same layouts gmail_alerts.js reads)."""
+    if source == "jobright":
+        rows = jobright_cards(lines, links, subject)
+    elif source == "linkedin":
+        rows = linkedin_cards("\n".join(lines), date)
+    else:
+        rows = [dict(source=source, title=t, company=re.sub(r" (New|\+1)$", "", c).strip(" ,"), location=l, date=date)
+                for t, c, l in PARSERS[source](lines, subject)]
+    for r in rows:
+        r.setdefault("date", date)
+    return rows
+
+
+def message_rows(m, source, date=""):
+    """Rows from an email.message for `source`: the HTML part when there is one (the layouts the parsers were written
+    against), else text/plain. Only listing text is kept (plus the Jobright link)."""
+    from email.header import decode_header, make_header
+    subject = str(make_header(decode_header(m.get("Subject", ""))))
+    plain = html = None
+    for part in m.walk():
+        ct = part.get_content_type()
+        if ct in ("text/plain", "text/html"):
+            body = part.get_payload(decode=True)
+            if body is None:
+                continue
+            body = body.decode(part.get_content_charset() or "utf-8", "replace")
+            if ct == "text/plain" and plain is None:
+                plain = body
+            elif ct == "text/html" and html is None:
+                html = body
+    if source == "linkedin" and plain:                    # v0.13 path, unchanged
+        return linkedin_cards(plain, date)
+    if html:
+        lines, links = html_lines(html)
+    elif plain:
+        lines, links = [l.strip() for l in plain.splitlines() if l.strip()], {}
+    else:
+        return []
+    return cards_for(source, lines, links, subject, date)
+
+
 def imap_rows(days=2):
-    """LinkedIn alert cards from mail of the last `days` days that was not read before. Read-only mailbox."""
+    """Alert cards (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright) from mail of the last `days` days
+    that was not read before. Read-only mailbox (readonly select, BODY.PEEK): no flags, moves or deletes."""
     import email, imaplib
     from datetime import timedelta
     from engine.notify import _env
@@ -117,27 +278,29 @@ def imap_rows(days=2):
     M.login(e["REGEN_SMTP_USER"], e["REGEN_SMTP_APP_PASSWORD"])
     M.select('"[Gmail]/All Mail"', readonly=True)
     since = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%d-%b-%Y")
-    _, data = M.search(None, f'(SINCE {since} FROM "linkedin.com" BODY "View job:")')
-    rows, read = [], 0
+    frm = [f'FROM "{d}"' for d in SENDER_DOMAINS]
+    crit = frm[-1]
+    for f in reversed(frm[:-1]):
+        crit = f"OR {f} {crit}"
+    _, data = M.search(None, f"(SINCE {since} {crit})")
+    rows, read, by = [], 0, {}
     for i in data[0].split():
-        _, d = M.fetch(i, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE)])")
+        _, d = M.fetch(i, "(BODY.PEEK[HEADER.FIELDS (MESSAGE-ID DATE FROM)])")
         h = email.message_from_bytes(d[0][1])
+        src = sender_source(h.get("From", ""))
         mid = h.get("Message-ID", "").strip() or i.decode()
-        if mid in seen:
+        if not src or mid in seen:
             continue
         _, d = M.fetch(i, "(BODY.PEEK[])")
-        m = email.message_from_bytes(d[0][1])
-        for part in m.walk():
-            if part.get_content_type() == "text/plain":
-                text = part.get_payload(decode=True).decode(part.get_content_charset() or "utf-8", "replace")
-                rows += linkedin_cards(text, h.get("Date", "")[:16])
-                break
+        got = message_rows(email.message_from_bytes(d[0][1]), src, h.get("Date", "")[:16])
+        rows += got
+        by[src] = by.get(src, 0) + len(got)
         seen.add(mid); read += 1
     M.logout()
     tmp = seen_p + ".tmp"
     json.dump(sorted(seen)[-5000:], open(tmp, "w", encoding="utf-8"))
     os.replace(tmp, seen_p)
-    print(f"alerts --imap: {read} new alert emails, {len(rows)} listings")
+    print(f"alerts --imap: {read} new alert emails, {len(rows)} listings {by}")
     return rows
 
 
