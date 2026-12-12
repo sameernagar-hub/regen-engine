@@ -230,7 +230,7 @@ RULES = [
     # location boxes autocomplete worldwide: "San Jose" alone can resolve to San José, Costa Rica
     (r"current location|where are you located|^location", f"{P['city']}, {P['state']}"),
     (r"current,? \(?(or (most recent|previous|last|past))?\)?,? ?(employer|company)|most recent (employer|company)|^company", P["current_employer"]),
-    (r"address (from which|where) you (plan|will|intend)|where (will|do) you (plan to )?work from|work(ing)? location address", f"{P['city']}, {P['state']}"),
+    (r"address (from which|where) you (plan|will|intend)|where (will|do) you (plan to )?work from|work(ing)? location address|location you (intend|plan|will) (to )?work from", f"{P['city']}, {P['state']}"),
     (r"located in the united states|reside in the (united states|us)|currently live in the us|based in the (u\.?s\.?|united states|us)\b|(live|reside|located) in the (u\.?s\.?|us)\b", P.get("lives_in_us")),
     (r"(ever )?worked for .{0,40}(company|previously|before)|interviewed (at|with) .{0,30} before", P.get("previous_employer_of_company")),
     (r"related to|close personal relationship|relatives? (who |that )?(currently )?work|(personal|familial|family).{0,3}(/familial )?relationships?|(relatives?|friends?|family members?)( or (relatives?|friends?|family))? .{0,30}(work|employ)", P.get("relatives_at_company")),
@@ -929,7 +929,7 @@ def region_option(options, ans):
     cands = [(_norm_opt(t), h) for t, h in options if t and not re.search(r"no options|loading", t, re.I)]
     us = r"(?<![a-z])(united states( of america)?|usa|us|u\.s\.)(?![a-z])"
     for t, h in cands:  # "US - California", "California", "California, USA"
-        rest = re.sub(us, "", t).strip(" -,()")
+        rest = re.sub(us, "", re.sub(r"\s*\([a-z]{2}\)$", "", t)).strip(" -,()")  # "California (CA)" (Thumbtack)
         if st and rest in st: return h
     for t, h in cands:  # "USA (other than New York)" when the exclusion is not you
         m = re.search(us + r".{0,4}\((other than|outside( of)?|excluding|not in) (?P<ex>[^)]+)\)", t)
@@ -1040,7 +1040,11 @@ def ashby_fields(page, job, log, first=True):
     missing = []
     seen = {a[0] for a in job.get("_answers", [])}
     # 10-13: radio groups can sit outside a field entry (a required "How did you hear" was never seen)
-    for f in page.query_selector_all(".ashby-application-form-field-entry, fieldset.ashby-application-form-input-radio-group"):
+    # 12-11: Ashby's new markup renders checkbox groups ("select all that apply", acknowledgements) and value-select
+    # comboboxes ("How did you hear", "state of residence") as a bare <fieldset class="_fieldEntry_..."> with neither
+    # old class, so ~35 required fields were never visited ("Missing entry for required field")
+    for f in page.query_selector_all(".ashby-application-form-field-entry, fieldset.ashby-application-form-input-radio-group, "
+                                     "fieldset.ashby-application-form-input-checkbox-group, fieldset[class*=fieldEntry]"):
         if f.evaluate("e => e.tagName == 'FIELDSET' && !!e.parentElement.closest('.ashby-application-form-field-entry')"):
             continue  # the usual case: already visited through its field entry
         lab_el = f.query_selector("label, legend")
@@ -1094,6 +1098,18 @@ def date_answer(label, ans, today=None):
     return (today + _dt.timedelta(days=days)).strftime("%m/%d/%Y")
 
 
+def ashby_open_list(page, f):
+    """[(text, handle)] of an Ashby combobox's full option list, opened with its arrow button; [] for a remote place
+    search (it lists nothing until you type) or when the list does not open."""
+    btn = f.query_selector("button")
+    if not btn: return []
+    try:
+        btn.click(); time.sleep(0.7)
+    except Exception:
+        return []
+    return [(o.inner_text().strip(), o) for o in menu_options(page)]
+
+
 def set_field(page, f, label, ans):
     """Generator: `ok = yield from set_field(...)`. It yields once, before touching the field; inside a widget it
     never yields: switching tabs while a dropdown is open lets the other tab's clicks close it (seen 10-07: work
@@ -1144,6 +1160,8 @@ def set_field(page, f, label, ans):
             for h in hs:
                 if not h.is_checked(): h.check(force=True)
             return bool(hs)
+        if ans == "__DECLINE__" and len(opts) == 1 and re.match(r"\s*i\s+(acknowledge|have read|understand)", opts[0][0] or "", re.I):
+            ans = "__ACK__"  # 12-11 (Snowflake): an information-only notice ("you may redact age ...") whose one box is "I Acknowledge"; the age word made it a decline
         h = pick_option(opts, ans)
         if not h and ans == "Company careers page":  # no careers option: "Other", then the same answer in its box
             h = pick_option(opts, "Careers page") or next((c for t, c in opts if re.match(r"\s*other\b", t or "", re.I)), None)
@@ -1158,10 +1176,26 @@ def set_field(page, f, label, ans):
         if ans.startswith("__"): return False
         cur = combo.input_value()
         if cur and (cur == ans or cur.lower().startswith(ans.lower())): return True
+        # 12-11: a value-select combobox ("How did you hear about X?", "state of residence") filters its fixed list by
+        # what is typed, so typing "Company careers page" left an empty list and a typed-but-unpicked box. Open the
+        # list first; a fixed list is picked from as it is, only a remote place search (empty list) is typed into.
+        fixed = ashby_open_list(page, f)
+        if fixed:
+            h = pick_option(fixed, ans) or region_option(fixed, ans) or (region_option(fixed, spell_state(ans)) if spell_state(ans) != ans else None)
+            if h:
+                h.click(); time.sleep(0.5)
+                if combo.input_value(): return True
+            page.keyboard.press("Escape"); return False
         combo.click(); combo.fill(""); combo.type(ans); time.sleep(1.5)  # location boxes search remotely
         opts = menu_options(page)
         names = [o.inner_text().strip() for o in opts]
         h = pick_option(list(zip(names, opts)), ans) or (pick_option(list(zip(names, opts)), spell_state(ans)) if spell_state(ans) != ans else None)
+        if not h and "," in ans and re.search(r"location|city|where .{0,20}(based|located|live)", label, re.I):
+            # 12-11: the search knows the bare city but not "<City>, <ST>, United States": type the city alone, take the
+            # suggestion in the home state (location_option never takes another city or country)
+            combo.click(); combo.fill(""); combo.type(ans.split(",")[0].strip()); time.sleep(1.5)
+            opts = menu_options(page); names = [o.inner_text().strip() for o in opts]
+            h = location_option(list(zip(names, opts)), spell_state(ans))
         if not h and re.search(r"location|city|where .{0,20}(based|located|live)", label, re.I) and "," in ans:
             # 10-13: one board's place search knows regions, not cities ("San Jose, California" -> Costa Rica,
             # Uruguay, "California, United States"): take the user's own state, then the country; never another city
