@@ -5,6 +5,20 @@ Status: ACTIVE since 2026-11-07 (added by the user). Followed strictly. (The v2.
 Read this at the start of every session, before docs/HANDOFF.md. It overrides the HANDOFF "NEXT SESSION" order
 until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
+## 12-11 queue (TOP priority next session; wrong answers the gate caught on 12-11 replays, none submitted)
+
+1. **Years-of-experience in a non-software domain** (e.g. "years of insurance brokerage experience") was answered 3 from the
+   years_experience preset: domain-specific experience must come from the Fact Bank only, else 0 / None.
+2. **Location-restricted eligibility** ("open to candidates based in <state>") answered Yes for a San Jose applicant; a
+   country field got a city. Answer No unless the Fact Bank location matches; country fields get the country.
+3. **"Can you currently commute to <non-Bay-Area office>"** answered Yes from the relocation preset: current commute = No;
+   relocation questions stay Yes.
+4. **Checkbox acknowledgements / contact-me consents** still get drafted essays (the 12-11 yes/no fix does not cover
+   checkbox-style consents); a saved __ACK__ did not land on one form.
+5. **"Please do not use AI" forms**: route their free-text questions to the user, never draft.
+6. Why replayed parked jobs end NEEDS YOU even with all fields filled: inspect a proof, fix, then requeue (FAILED rows too).
+7. Optional (user declined for now to save usage): per-company approvals file (arbitration approved: Anthropic, Coinbase, OpenAI).
+
 ## 12-09 queue (TOP priority next session, user-approved 12-09; do these BEFORE igniting)
 
 1. **Land options capture**: committed locally as 6e2ee7e (12-09, not pushed). Review its diff (`engine/apply/runner.py`,

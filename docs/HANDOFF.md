@@ -1,3 +1,14 @@
+# Handoff: 12-11 CLEAN STOP ~23:20 PST (user asked; usage ~64% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 34 submitted today (885 -> 919).
+#   Run: gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host RAM ~1-2 GB free vs 1.5 GB reserve; user chose 1 applier).
+#   Shipped (local commits, NOT pushed): a9c640c/7ff245a engine requeue; cef4b89 truthfulness (non-US work eligibility -> No, yes/no never drafted,
+#     Italian cities non-US); a57de13 engine shadow fields + requeue --help safe; fcdd4ca Ashby filler (fieldset-only fields, open value-selects);
+#     f0b246b alerts --imap reads Indeed/Glassdoor/ZipRecruiter/Handshake/Jobright (Jobright layout is a guess). Images rebuilt at stop (cold build).
+#   Filters: DMC Engineering added to exclude_companies (school-specific campus postings, email-code timeouts, ~20 min wasted).
+#   Docker build cache pruned to 0 at the user's request.
+#   Supply end of run: selectable 2 of 78 (parked 38, blocked 30, dup 8); ~138 parked jobs are human steps (CAPTCHA/hCaptcha) for the user's desk.
+#   Requeue of parked jobs did NOT convert: all 13 replays came back NEEDS YOU, and the gate held wrong answers (see NEXT_STEPS 12-11 queue).
+#   alerts --imap only works in deploy-supervisor-1 (pipeline has no REGEN_SMTP_* env).
+
 # Handoff: 12-06 CLEAN STOP ~16:20 PST (usage ~76% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 28 submitted today.
 #   Run: gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier most of the run (host RAM ~0.9 GB free vs 1.5 GB reserve).
 #   Shipped (local commits, not pushed): 3e2e46c MCP stdio bridge strips 2026-07-28 envelope (regen-engine MCP works again in new sessions);
