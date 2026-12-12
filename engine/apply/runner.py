@@ -71,6 +71,15 @@ LONG_TERM = (r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|f
 # right-to-work rule answered "...without sponsorship, now or in the future?" with Yes. False for a candidate who
 # needs sponsorship later, and a knockout either way. This guard runs before the bank and every rule.
 LONG_TERM_Q = re.compile(LONG_TERM, re.I)
+# 12-11: work eligibility in a named non-US country. Runs before the bank and rules (the broad "eligible to work" rule
+# answers for the US). The citizenship country is exempt: that answer stays with the presets / you.
+FOREIGN_WORK_Q = re.compile(
+    r"(eligib\w*|authori[sz]ed|permitted|allowed|entitled|legal right|right|permit|visa)\b.{0,30}\bwork\w*\b.{0,20}\b(in|within|for)\s+(the\s+)?"
+    r"(?P<c>italy|united kingdom|uk|england|ireland|germany|france|spain|portugal|netherlands|belgium|switzerland|austria|"
+    r"sweden|norway|denmark|finland|poland|czech republic|romania|greece|european union|eu|eea|europe|canada|mexico|"
+    r"brazil|argentina|colombia|chile|australia|new zealand|singapore|japan|china|hong kong|taiwan|korea|south korea|"
+    r"israel|united arab emirates|uae|india|philippines|vietnam|indonesia|malaysia|south africa|nigeria|kenya|egypt|turkey)\b",
+    re.I)
 
 
 def edu_dates(path=None):
@@ -307,7 +316,8 @@ ALIASES = {k: [v for v in vs if v] for k, vs in ALIASES.items()}
 LOCATION_Q = re.compile(r"^\W*((current|your|home) )?(location|city)\b|where .{0,30}(currently )?(located|based|live|reside)|(current|home) (city|location|address)", re.I)
 MAX_Q = 300  # longest question label kept in a NEEDS YOU line (11-25: 90 cut real questions in half for the cord / Shadow)
 MAX_OPTION = 80  # longest answer we will try to match against dropdown / choice options
-YESNO_Q = re.compile(r"^\s*(are|do|does|did|will|would|have|has|had|is|was|can|could|should|may|any)\b", re.I)
+YESNO_Q = re.compile(r"^\s*(are|do|does|did|will|would|have|has|had|is|was|can|could|should|may|any)\b"
+                     r"|\(\s*yes\s*(or|/)\s*no\s*\)|\byes or no\b", re.I)  # 12-11 prowork: "Please confirm (yes or no)..." got an essay
 
 
 # Address boxes the presets have nothing for: apartment/suite line, or a box only another country fills ("CEP (Brazil Only)")
@@ -492,6 +502,9 @@ def answer_for(label, extra):
     l = " ".join(label.split()).lower()
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
         return P["authorized_without_sponsorship_long_term"]  # 12-10: beats broad saved answers, see LONG_TERM_Q
+    fc = FOREIGN_WORK_Q.search(l)
+    if fc and fc.group("c").lower() != (P.get("citizenship_country") or "").strip().lower():
+        return "No"  # 12-11 musixmatch: "eligible to work in Italy?" got Yes from the US rule; OPT is US-only
     sy = skill_years(label)
     if sy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return sy
@@ -739,10 +752,11 @@ def answer(label, job, field=None):
                 drafts.log_review(WORKSPACE, job, label, ans, fids)
                 return ans
     if ans is None and DRAFT:
-        d = drafts.draft(label, job, fact_bank(), WORKSPACE, P)
+        # 12-11: a yes/no question never gets a drafted paragraph; the yes/no autofill (or you) answers it
+        d = None if YESNO_Q.search(label) else drafts.draft(label, job, fact_bank(), WORKSPACE, P)
         if d is None and AUTOFILL and not STATUS_Q.search(label):
             ans = autofill_yesno(label)
-            if ans is None:
+            if ans is None and not YESNO_Q.search(label):
                 d = drafts.draft(label, job, fact_bank(), WORKSPACE, P, force=True)
         if d:
             ans, fids = d

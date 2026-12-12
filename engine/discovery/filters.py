@@ -21,7 +21,13 @@ NON_US = re.compile(r"\bUK\b|united kingdom|england|london|canada|toronto|vancou
                     r"bulgaria|\bsofia\b|hungary|budapest|croatia|zagreb|slovakia|bratislava|slovenia|ljubljana|latvia|\briga\b|cyprus|\bmalta\b|"
                     r"iceland|luxembourg|scotland|edinburgh|glasgow|belgrade|bucharest|\bcluj\b|\bkyiv\b|\bkiev\b|\blviv\b|armenia|yerevan|"
                     r"kazakhstan|morocco|\bghana\b|\bperu\b|\blima\b|uruguay|montevideo|ecuador|guatemala|sri lanka|\bnepal\b|"
-                    r"bogota|medellin|buenos aires|santiago, chile", re.I)
+                    r"bogota|medellin|buenos aires|santiago, chile|"
+                    # 12-11: musixmatch "Bologna Or Remote" (Italy) was queued and got "eligible to work in Italy? Yes"
+                    r"bologna|\brome\b|\broma\b|turin|torino|naples|napoli|florence|firenze|genoa|genova|venice|verona|padova|"
+                    r"hamburg|frankfurt|cologne|stuttgart|lyon|marseille|valencia|seville|porto|rotterdam|utrecht|eindhoven|"
+                    r"antwerp|brussels|geneva|lausanne|basel|gothenburg|oslo|helsinki|tallinn|vilnius|wroclaw|gdansk|"
+                    r"manchester|cambridge, uk|oxford|bristol|belfast|cork|galway|ottawa|calgary|waterloo|"
+                    r"bangkok|jakarta|manila|ho chi minh|hanoi|karachi|lahore|dhaka|cairo|lagos|nairobi|cape town|johannesburg", re.I)
 
 
 # Non-software engineering disciplines. Broad title words ("engineering lead", "programmer", "developer") only count
