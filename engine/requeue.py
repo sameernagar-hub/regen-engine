@@ -18,6 +18,19 @@ SKIP_DETAIL = re.compile(r"captcha|bot[- ]?check|human[- ]?(only|check|click)|ti
                          r"airbag|sensitive data|asks for payment|daily cap|cap reached|submissions to .* today", re.I)
 
 
+def _queued_ashby():
+    """Ashby jobs already in batches/inbox or claimed/: a second run must not stack another per-pass quota on them."""
+    import glob, json, os
+    from engine.feedback.answer_queue import BOX
+    n = 0
+    for f in glob.glob(os.path.join(BOX, "inbox", "*.json")) + glob.glob(os.path.join(BOX, "claimed", "*.json")):
+        try:
+            n += sum("ashbyhq" in str(j.get("url")) for j in json.load(open(f, encoding="utf-8")))
+        except (OSError, ValueError, AttributeError):
+            pass
+    return n
+
+
 def plan():
     """-> (rows, skipped): rows = [{job, url, company, role, questions}] to requeue, skipped = {reason: [job]}."""
     from engine import override, pipeline, targeting
@@ -42,6 +55,7 @@ def plan():
         walled.add("ashby")
     room = max(0, targeting.room_today() - len(queued_roles))
     per, rows = collections.Counter(), []
+    per["__ashby__"] = _queued_ashby()  # Ashby already waiting in batches counts against its per-pass cap
     for url, e in latest.items():
         status, detail, job = (e.get("status") or "").split(":")[0], e.get("detail") or "", e["job"]
         if status != "NEEDS YOU":

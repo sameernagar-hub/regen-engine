@@ -111,3 +111,14 @@ def test_spread_caps_and_claimed(world, monkeypatch):
     assert r["skipped"]["spread cap (per company)"] == 2 and r["skipped"]["already queued or claimed"] == 1
     monkeypatch.setattr(targeting, "room_today", lambda events=None: 0)
     assert requeue.run(dry=True)["found"] == 0
+
+
+def test_ashby_per_pass_cap_counts_what_is_already_queued(world, monkeypatch):
+    from engine import pipeline, requeue
+    events, park, tmp = world
+    monkeypatch.setattr(pipeline, "ASHBY_PER_PASS", 1)
+    for co in ("a", "b", "c"):
+        park(co, "SWE", "NEEDS YOU: Ideal start date", f"https://jobs.ashbyhq.com/{co}/1")
+    assert requeue.run()["requeued"] == 1
+    again = requeue.run()                                  # the second run must not add a fresh Ashby quota
+    assert again["found"] == 0 and again["skipped"]["spread cap (Ashby per pass)"] == 2
