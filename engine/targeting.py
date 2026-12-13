@@ -25,7 +25,7 @@ from engine.config import PROFILE
 DEFAULTS = {"cap_levels": [15, 25, 50, 100, 150], "cap_level": 0, "daily_cap": 15, "tier_first": True, "skip_unsure": True, "keywords_ab": False, "ab_per_arm": 150,
             "unsure_min_terms": 5, "unsure_min_share": 0.4,
             "open_only": True,  # 11-15 user: only sources that take an application without an account
-            "accounts": []}     # 12-06 user: ATSs the engine may make an account on (vault: engine/vault.py), e.g. ["workday"]
+            "accounts": ["workday"]}  # 12-06 user: ATSs the engine may make an account on (vault: engine/vault.py); 12-12 user: Workday on by default
 _C = {"mtime": None, "cfg": dict(DEFAULTS)}
 
 
@@ -52,7 +52,7 @@ def open_only():
 
 def accounts():
     """ATSs the engine may create / sign in to an account on (12-06, user approval): profile/targeting.json
-    "accounts": ["workday"]. Empty by default: nothing account-gated is attempted until the user's switch is on."""
+    "accounts": ["workday"]. Workday is on by default (12-12 user); "accounts": [] in the profile turns it off."""
     return tuple(str(a).lower() for a in (load().get("accounts") or []))
 
 
