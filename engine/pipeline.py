@@ -83,7 +83,20 @@ def latest_status():
             elif st == "NEEDS YOU" and answerable_now(e.get("detail") or ""):
                 st = "RETRY"
             out[e["url"]] = st
+    for u in dropped_urls():  # 12-12 (user): CAPTCHA-walled jobs deleted from the log for good; never try them again
+        out[u] = "SKIPPED"
     return out
+
+
+DROPPED = os.path.join(WORKSPACE, "dropped_urls.txt")
+
+
+def dropped_urls():
+    """URLs the user deleted from the backlog (one per line in workspace/dropped_urls.txt): read as done. O(lines)."""
+    try:
+        return {l.strip() for l in open(DROPPED, encoding="utf-8") if l.strip()}
+    except OSError:
+        return set()
 
 
 def answerable_now(detail):
