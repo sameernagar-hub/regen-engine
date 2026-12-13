@@ -178,21 +178,36 @@ def settle(page, timeout=10000):
     page.wait_for_timeout(1200)
 
 
+def _dump_empty(page, log):
+    """12-12 evidence for the ringcentral / tp gap: log the automation id, name, type and label of every visible text input
+    still empty after the fill rules ran, so the next failure shows the real ids. Never raises."""
+    try:
+        for el in page.query_selector_all("input:visible"):
+            if el.get_attribute("type") in ("radio", "checkbox", "file", "hidden") or (el.input_value() or "").strip():
+                continue
+            log("   ? empty input: aid=%s name=%s type=%s id=%s label=%s" % (
+                el.get_attribute("data-automation-id"), el.get_attribute("name"), el.get_attribute("type"),
+                (el.get_attribute("id") or "")[:40], _label(page, el)[:40]))
+    except Exception:
+        pass
+
+
 def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
     from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
     missing = []
     for aid, key in FIXED.items():
-        el = page.query_selector(AID(aid))
+        el = page.query_selector(f"{AID(aid)}, [id='{aid}']")  # 12-12: ringcentral / tp carry the id on the input, no automation id
         if el and P.get(key) and not (el.input_value() or "").strip():
             el.fill(str(P[key]).replace("+1 ", "") if key == "phone" else str(P[key]))
+            log(f"   . fixed {aid} -> {key}")
     if job.get("resume"):
         f = page.query_selector(FILE)
         if f and not page.query_selector(AID("file-upload-successful")) and not job.get("_uploaded"):
             f.set_input_files(job["resume"])
             job["_uploaded"] = True
             page.wait_for_timeout(3000)  # Workday parses the resume into the experience sections
-    fixed = {AID(a) for a in FIXED}
+    fixed = {AID(a) for a in FIXED} | {f"[id='{a}']" for a in FIXED}
     for el in page.query_selector_all("input[type=text]:visible, input:not([type]):visible, textarea:visible, input[type=number]:visible, "
                                      "input[type=email]:visible, input[type=tel]:visible, input[type=url]:visible"):
         if any(el.evaluate(f"e => e.matches(\"{s}\")") for s in fixed) or (el.input_value() or "").strip():
@@ -226,6 +241,7 @@ def fill_page(page, job, log):
         if not h and _required(btn):
             missing.append(label[:MAX_Q])
     missing += fill_prompts(page, job, log)
+    _dump_empty(page, log)
     for grp in page.query_selector_all("fieldset:visible"):
         radios = grp.query_selector_all("input[type=radio]")
         if not radios or any(r.is_checked() for r in radios):
