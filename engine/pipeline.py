@@ -448,7 +448,8 @@ def supply(q, ashby_ok=True):
     blocked |= capped()
     seen = {role_key(e.get("job")) for e in read("application")
             if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED")} | busy
-    out = starve.classify(q, latest_status(), walled, blocked, seen, SKIP_ATS, REACH, ashby_ok)
+    out = starve.classify(q, latest_status(), walled, blocked, seen, SKIP_ATS, REACH, ashby_ok,
+                          desk=tuple(a for a in targeting.accounts() if a in REACH))
     out["room"] = targeting.room_today() - len(busy)
     return out
 

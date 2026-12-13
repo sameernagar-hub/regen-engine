@@ -27,9 +27,11 @@ PROBLEM = "starved: the queue has no selectable job and the daily cap has room (
 WAKE = os.path.join(WORKSPACE, "scout_wake.json")
 
 
-def classify(queue, st, walled=(), blocked=(), seen=(), skip_ats=(), reach=(), ashby_ok=True, per_company=3):
+def classify(queue, st, walled=(), blocked=(), seen=(), skip_ats=(), reach=(), ashby_ok=True, per_company=3, desk=()):
     """Counts of what select() could take from `queue` and why the rest is out. Mirrors select()'s rules (final status,
     gate skip, skipped / walled / account-gated ATS, blocked company, per-company cap, one role listed once).
+    desk: ATSs in targeting.accounts() (12-12): their reach jobs go to the desk and are real supply, counted under "desk"
+    AND "selectable" so the guard does not call the queue starved; ATSs still gated stay "reach".
     O(Q) with set lookups."""
     from engine.names import company_slug, role_key
     c, per, keys = collections.Counter(), collections.Counter(), set(seen)
@@ -43,6 +45,9 @@ def classify(queue, st, walled=(), blocked=(), seen=(), skip_ats=(), reach=(), a
             c["gated"] += 1
         elif j.get("ats") in skip_ats or j.get("ats") in walled:
             c["walled"] += 1
+        elif j.get("ats") in desk:
+            c["desk"] += 1
+            c["selectable"] += 1
         elif j.get("ats") in reach:
             c["reach"] += 1
         elif not ashby_ok and j.get("ats") == "ashby":
@@ -75,7 +80,7 @@ def unscanned(boards, activity, ats, tried=()):
 
 def describe(sup):
     """'select 0 of 74 (parked 58, blocked 10, ...)' from a classify() dict."""
-    parts = [f"{k} {sup[k]}" for k in ("parked", "blocked", "final", "gated", "walled", "reach", "cooling", "dup") if sup.get(k)]
+    parts = [f"{k} {sup[k]}" for k in ("parked", "blocked", "final", "gated", "walled", "desk", "reach", "cooling", "dup") if sup.get(k)]
     return f"selectable {sup.get('selectable', 0)} of {sup.get('queued', 0)} queued" + (f" ({', '.join(parts)})" if parts else "")
 
 
