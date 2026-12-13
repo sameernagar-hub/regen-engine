@@ -85,7 +85,7 @@ WD_ANSWERS = [(re.compile(r"phone device type", re.I), "Mobile"),
 HEAR_OK = re.compile(r"(company|corporate|career|employer).{0,14}(web ?site|site|page|portal)|job ?board|web ?site|online|internet|"
                      r"search engine|job posting|advertis", re.I)
 HEAR_NO = re.compile(r"refer|employee|friend|recruit|agency|campus|university|event|fair|referral|social|linkedin", re.I)
-SOCIAL_MEDIA = re.compile(r"facebook|twitter|instagram|youtube|tiktok|reddit|snapchat|whatsapp|glassdoor", re.I)
+SOCIAL_MEDIA = re.compile(r"facebook|twitter|instagram|youtube|tiktok|snapchat|whatsapp|glassdoor", re.I)
 HEAR_Q = re.compile(r"hear about|how did you (find|learn)|learned about|source", re.I)
 
 

@@ -1,12 +1,12 @@
 from engine.apply.workday import preset_for_label
 
-P = {"first_name": "F", "last_name": "L", "phone": "+1 555-000-1111", "state": "California"}
+P = {"first_name": "F", "last_name": "L", "phone": "+1 000-000-0000", "state": "California"}
 
 
 def test_label_fallback():
     assert preset_for_label("First Name*", P) == "F"
     assert preset_for_label("Last Name", P) == "L"
-    assert preset_for_label("Phone Number *", P) == "555-000-1111"
+    assert preset_for_label("Phone Number *", P) == "000-000-0000"
     assert preset_for_label("State", P) == "California"
     assert preset_for_label("Phone Device Type", P) is None
     assert preset_for_label("First Name", {}) is None

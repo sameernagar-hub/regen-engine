@@ -17,7 +17,7 @@ until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
    checkbox-style consents); a saved __ACK__ did not land on one form.
 5. **"Please do not use AI" forms**: route their free-text questions to the user, never draft.
 6. Why replayed parked jobs end NEEDS YOU even with all fields filled: inspect a proof, fix, then requeue (FAILED rows too).
-7. Optional (user declined for now to save usage): per-company approvals file (arbitration approved: Anthropic, Coinbase, OpenAI).
+7. Optional (user declined for now to save usage): per-company approvals file (arbitration approvals live in the private profile).
 
 ## 12-09 queue (TOP priority next session, user-approved 12-09; do these BEFORE igniting)
 

@@ -71,8 +71,10 @@ def _cfg(tmp_path, monkeypatch, **cfg):
     targeting._C.update(mtime=None)
 
 
-def test_gate_default_keeps_every_account_ats_out(tmp_path, monkeypatch):
+def test_gate_default_lets_workday_in_only(tmp_path, monkeypatch):  # 12-12 user: Workday on by default
     _cfg(tmp_path, monkeypatch)
+    assert set(targeting.gated_ats()) == {"icims", "smartrecruiters", "jazzhr"} and targeting.accounts() == ("workday",)
+    _cfg(tmp_path, monkeypatch, accounts=[])
     assert set(targeting.gated_ats()) == {"workday", "icims", "smartrecruiters", "jazzhr"} and targeting.accounts() == ()
 
 
@@ -101,7 +103,7 @@ def test_queue_for_desk_is_off_without_the_switch_and_airbagged_with_it(tmp_path
             {"ats": "workday", "company": "Acme", "title": "SWE II", "url": "https://acme.wd5.myworkdayjobs.com/en-US/c/job/2", "resume": "r2.pdf", "posted": "2026-12-04"},
             {"ats": "workday", "company": "Beta", "title": "SWE", "url": "https://beta.wd1.myworkdayjobs.com/en-US/c/job/3", "resume": "r3.pdf", "posted": "2026-12-03"},
             {"ats": "icims", "company": "Gamma", "title": "SWE", "url": "https://gamma.icims.com/jobs/4", "resume": "r4.pdf", "posted": "2026-12-06"}]
-    _cfg(tmp_path, monkeypatch)
+    _cfg(tmp_path, monkeypatch, accounts=[])
     assert reach.queue_for_desk(rows, today="2026-12-06") == [] and not sent
     _cfg(tmp_path, monkeypatch, accounts=["workday"])
     assert reach.queue_for_desk(rows, limit=5, today="2026-12-06") == [rows[0]["url"], rows[2]["url"]]  # one per company a day, no icims
@@ -403,7 +405,8 @@ def test_reset_row_goes_straight_to_create(monkeypatch):
 # ---- My Information on a new account ----
 def test_hear_about_us_never_picks_a_person_or_a_referral():
     opts = ["Employee Referral", "Friend", "LinkedIn", "Career Event", "Company Website", "Job Board"]
-    assert opts[W.pick_hear(opts)] == "Company Website"
+    assert opts[W.pick_hear(opts)] == "Job Board"  # 12-12: job board > company website > LinkedIn > other
+    assert W.pick_hear(["Employee Referral", "Company Website", "Facebook corporate page"]) == 1
     assert W.pick_hear(["Employee Referral", "Recruiter", "University"]) is None
     assert W.pick_hear(opts, want="Job Board") == 5
     assert W.pick_hear(["Careers page"], want="Company careers page") == 0  # HEAR_OK, no exact text
