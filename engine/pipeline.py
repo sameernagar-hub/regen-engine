@@ -458,6 +458,13 @@ def run(days=1, max_jobs=30, appliers=2, tabs=3, scan=True, dry=False, hot=False
     stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M")
     t0 = time.monotonic()
     LAST["supply"] = None
+    try:  # 12-12 (user): human-only blockers are dropped, not parked (engine/autodrop.py)
+        from engine import autodrop
+        dropped = autodrop.sweep()
+        if dropped:
+            print(f"autodrop: {len(dropped)} human-only job(s) added to dropped_urls.txt", flush=True)
+    except Exception as ex:
+        print(f"autodrop: {ex}", flush=True)
     if halted("scan"):
         return []
     with in_workspace():

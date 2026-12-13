@@ -134,11 +134,13 @@ def queue_for_desk(rows=None, limit=DESK_PER_PASS, today=None):
         sent = {}
     busy = {company_slug(v.get("company", "")) for v in sent.values() if (v.get("day") == today)}
     out = []
+    from engine.pipeline import dropped_urls  # 12-12: dropped jobs never reach the desk
+    gone = dropped_urls()
     for r in sorted(rows if rows is not None else load(), key=lambda r: r.get("posted") or "", reverse=True):
         if len(out) >= limit:
             break
         co = company_slug(r.get("company", ""))
-        if (r.get("ats") != "workday" or not r.get("resume") or r.get("skipped") or r["url"] in sent or internal(r["url"])
+        if (r["url"] in gone or r.get("ats") != "workday" or not r.get("resume") or r.get("skipped") or r["url"] in sent or internal(r["url"])
                 or co in busy):
             continue
         request(r["url"], f"{r['company']} - {r['title']}", r["resume"])

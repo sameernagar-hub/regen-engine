@@ -149,8 +149,10 @@ def human():
 def _human():
     apps, _ = fold()
     out = []
+    from engine.pipeline import dropped_urls  # 12-12: auto-dropped / user-dropped jobs leave the NEEDS YOU lists
+    gone = dropped_urls()
     for a in apps:
-        if a.status in WAITING:
+        if a.status in WAITING and a.url not in gone:
             n = narrate({"kind": "application", "job": a.job, "status": "NEEDS YOU", "detail": a.detail or ""})
             out.append(HumanItem(job=a.job, status=a.status, text=n["text"] if n else a.job, url=a.url, resume=a.resume,
                                  missing=A.missing_questions(a.detail)))

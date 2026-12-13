@@ -17,3 +17,19 @@ def test_starve_counts_desk_supply():
     q = [{"url": "u1", "ats": "workday", "company": "A", "title": "x"}, {"url": "u2", "ats": "icims", "company": "B", "title": "y"}]
     out = starve.classify(q, {}, reach=("workday", "icims"), desk=("workday",))
     assert out["desk"] == 1 and out["reach"] == 1 and out["selectable"] == 1
+
+
+def test_autodrop_rules(tmp_path, monkeypatch):
+    from engine import autodrop, pipeline
+    assert autodrop.human_only("EMAIL CODE REQUIRED (timed out).")
+    assert autodrop.human_only("no Next or Submit button on step 3")
+    assert autodrop.human_only("filled in the desk; tick the hCaptcha")
+    assert not autodrop.human_only("no adapter for workday yet")
+    assert not autodrop.human_only("FLAGGED: FLAG airbag: 3 submissions to X today already (captcha)")
+    assert not autodrop.human_only("Are you legally authorized to work in the United States?")
+    monkeypatch.setattr(pipeline, "DROPPED", str(tmp_path / "d.txt"))
+    ev = [{"url": "u1", "status": "FAILED", "detail": "EMAIL CODE REQUIRED (timed out)."},
+          {"url": "u2", "status": "NEEDS YOU", "detail": "Why us?"}]
+    assert autodrop.sweep({"u1": "FAILED", "u2": "NEEDS YOU"}, ev) == ["u1"]
+    assert autodrop.sweep({"u1": "SKIPPED"}, ev) == []
+    assert autodrop.sweep({"u1": "RETRY"}, ev) == []
