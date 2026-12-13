@@ -373,12 +373,28 @@ def screen_kind(page):
     return "direct-form" if page.query_selector(AID("email")) else "unknown"
 
 
-def _verify(page, host, since):
+_VERIFY_TRIED = set()  # 12-12: hosts whose mail link was opened this process (one try each, no RETRY loop)
+
+
+def _since(row, fallback):
+    """Epoch to search verification mail from: the account's creation (12-06 accounts were never verified), else fallback."""
+    import datetime
+    try:
+        return datetime.datetime.fromisoformat(str(row.get("created_at"))).timestamp() - 300
+    except (TypeError, ValueError):
+        return fallback
+
+
+def _verify(page, host, since, timeout=90):
     """Open the tenant's verification link from Gmail in a second tab. True when a link was found and opened."""
     from engine.apply import verify_mail
-    link = verify_mail.find_link(host, since, timeout=90)
+    if host in _VERIFY_TRIED:
+        return False
+    link = verify_mail.find_link(host, since, timeout=timeout)
     if not link:
         return False
+    _VERIFY_TRIED.add(host)
+    print(f"verify: opening the activation link on {host}", flush=True)  # the host only, never the link
     tab = page.context.new_page()
     try:
         tab.goto(link, wait_until="domcontentloaded", timeout=30000)
@@ -403,10 +419,12 @@ def _login(page, host, row, log):
         return f"NEEDS YOU: {host} shows a human check on sign-in in the desk (http://127.0.0.1:6080); solve it, then press Fill again"
     body = page.inner_text("body")
     if NEED_VERIFY.search(body) and not BAD_LOGIN.search(_visible_errors(page)):
-        if _verify(page, host, t0 - 3600) and row["status"] != "verified":
+        if row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=180):
             return "RETRY"
         return f"NEEDS YOU: {host} wants the email verified and no verification mail was found; open it from the inbox, then press Fill again"
     errs = _visible_errors(page)
+    if BAD_LOGIN.search(errs) and row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=20):
+        return "RETRY"  # 12-12: an unverified account reads as a bad sign-in; open its old activation mail once and retry
     if BAD_LOGIN.search(errs):
         vault.set_status(host, "needs_user", "sign-in rejected (wrong password or locked)")
         return f"NEEDS YOU: {host} rejected the stored sign-in (wrong password or locked); marked needs_user, sign in in the desk yourself"

@@ -42,3 +42,15 @@ def test_pick_hear_neutral():
     o2 = ["Facebook corporate page", "LinkedIn", "Other"]
     assert o2[pick_hear(o2)] == "LinkedIn"
     assert pick_hear(["Facebook corporate page", "Event"]) is None
+
+
+def test_activation_mail_searched_from_account_creation_and_tried_once(monkeypatch):
+    from engine.apply import workday as W, verify_mail
+    assert W._since({"created_at": "2026-12-06T23:03:56+00:00"}, 0) < 1797000000
+    assert W._since({"created_at": None}, 42) == 42
+    calls = []
+    monkeypatch.setattr(verify_mail, "find_link", lambda host, since, timeout=90: calls.append(host) or None)
+    W._VERIFY_TRIED.discard("t.wd1.myworkdayjobs.com")
+    assert W._verify(None, "t.wd1.myworkdayjobs.com", 0) is False and calls == ["t.wd1.myworkdayjobs.com"]
+    W._VERIFY_TRIED.add("t.wd1.myworkdayjobs.com")
+    assert W._verify(None, "t.wd1.myworkdayjobs.com", 0) is False and len(calls) == 1

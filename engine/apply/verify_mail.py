@@ -38,8 +38,14 @@ def find_link(host, since_ts, timeout=120, every=6, creds=None):
             M.select("INBOX", readonly=True)
             import datetime
             since = datetime.date.fromtimestamp(since_ts - 86400).strftime("%d-%b-%Y")
-            _, data = M.search(None, f'(SINCE "{since}")')
-            for num in reversed(data[0].split()[-25:]):
+            tenant = host.split(".")[0]
+            # 12-12: search by tenant name first (old 12-06 mail sits far below the 25 newest), then the newest 25
+            _, data = M.search(None, f'(SINCE "{since}" TEXT "{tenant}")')
+            nums = data[0].split()[-25:] if data and data[0] else []
+            if not nums:
+                _, data = M.search(None, f'(SINCE "{since}")')
+                nums = data[0].split()[-25:]
+            for num in reversed(nums):
                 _, md = M.fetch(num, "(BODY.PEEK[])")
                 raw = next((x[1] for x in md if isinstance(x, tuple)), b"")
                 msg = email.message_from_bytes(raw)
