@@ -1372,3 +1372,12 @@ willing to do a background check. All are listed inside `profile/presets.json`.
   with real-URL lookup; user has ~427 CAPTCHA/human-click jobs in the desk queue.
 - User to-dos: one platform-familiarity answer (5 jobs); check 21 flagged outcome rows (offers / interviews / scam / OA
   that read like acks); one export-answer job to resubmit by hand (company list in the private run report).
+
+## 12-12 clean stop (~22:05 PT, user asked, usage ~78%)
+- 21 submitted today (verified 919 -> 940). Gear N, cap 0, keywords off, stack stopped.
+- New: salesforce / fde / qa resume lanes (profile volume); Workday on by default (accounts ["workday"]); auto-drop of
+  human-only blockers to workspace/dropped_urls.txt; Workday filler finds fields by input id; How-did-you-hear neutral order;
+  unverified vault accounts open their old activation mail once and retry. All pushed (main 0030ac4).
+- Image NOT rebuilt: the running containers had files copied in. Rebuild before the next start (compose build) or the fixes vanish.
+- Next: rebuild image; confirm Workday desk submissions (RingCentral, tp, bah, micron) with the activation + id fixes;
+  starve guard still alerts while the desk works (select() 0): count desk throughput; requeue should honor exclude_companies.
