@@ -33,3 +33,12 @@ def test_autodrop_rules(tmp_path, monkeypatch):
     assert autodrop.sweep({"u1": "FAILED", "u2": "NEEDS YOU"}, ev) == ["u1"]
     assert autodrop.sweep({"u1": "SKIPPED"}, ev) == []
     assert autodrop.sweep({"u1": "RETRY"}, ev) == []
+
+
+def test_pick_hear_neutral():
+    from engine.apply.workday import pick_hear
+    o = ["Facebook corporate page", "Employee Referral", "LinkedIn", "Company Website", "Job Board", "Other"]
+    assert o[pick_hear(o)] == "Job Board"
+    o2 = ["Facebook corporate page", "LinkedIn", "Other"]
+    assert o2[pick_hear(o2)] == "LinkedIn"
+    assert pick_hear(["Facebook corporate page", "Event"]) is None

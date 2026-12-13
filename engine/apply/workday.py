@@ -85,6 +85,7 @@ WD_ANSWERS = [(re.compile(r"phone device type", re.I), "Mobile"),
 HEAR_OK = re.compile(r"(company|corporate|career|employer).{0,14}(web ?site|site|page|portal)|job ?board|web ?site|online|internet|"
                      r"search engine|job posting|advertis", re.I)
 HEAR_NO = re.compile(r"refer|employee|friend|recruit|agency|campus|university|event|fair|referral|social|linkedin", re.I)
+SOCIAL_MEDIA = re.compile(r"facebook|twitter|instagram|youtube|tiktok|reddit|snapchat|whatsapp|glassdoor", re.I)
 HEAR_Q = re.compile(r"hear about|how did you (find|learn)|learned about|source", re.I)
 
 
@@ -118,8 +119,14 @@ def pick_hear(texts, want=None):
         for i, t in enumerate(clean):
             if t.lower() == want.lower() or want.lower() in t.lower():
                 return i
+    # 12-12 (user): neutral order job board > company website > LinkedIn > other; never a person, an event or a social-media page
+    for rx in (r"job ?board|job site", r"(company|corporate|career|employer).{0,14}(web ?site|site|page|portal)|web ?site",
+               r"linkedin", r"^other$|other"):
+        for i, t in enumerate(clean):
+            if re.search(rx, t, re.I) and not (SOCIAL_MEDIA.search(t) or (HEAR_NO.search(t) and "linkedin" not in rx)):
+                return i
     for i, t in enumerate(clean):
-        if HEAR_OK.search(t) and not HEAR_NO.search(t):
+        if HEAR_OK.search(t) and not HEAR_NO.search(t) and not SOCIAL_MEDIA.search(t):
             return i
     return None
 
@@ -133,7 +140,10 @@ def fill_prompts(page, job, log):
         if box.query_selector(AID("selectedItem")) or box.query_selector(AID("promptOption") + "[aria-selected=true]"):
             continue
         label = _label(page, box)
+        if not label and (box.query_selector("[id='source--source']") or "source--source" in (box.get_attribute("id") or "")):
+            label = "How Did You Hear About Us?"  # 12-12 (ringcentral / tp): the widget has no label element, only id source--source
         if not label:
+            log("   ? prompt without a label: id=%s html=%s" % (box.get_attribute("id"), (box.evaluate("e => e.outerHTML") or "")[:160]))
             continue
         want = wd_answer(label) or (answer(label, job) if HEAR_Q.search(label) else None)
         job.setdefault("_answers", []).append([label[:200], want])
