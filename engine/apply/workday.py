@@ -88,6 +88,23 @@ HEAR_NO = re.compile(r"refer|employee|friend|recruit|agency|campus|university|ev
 HEAR_Q = re.compile(r"hear about|how did you (find|learn)|learned about|source", re.I)
 
 
+# 12-12 (tp): tenants whose My Information fields carry other automation ids left First/Last Name and Phone empty, so
+# the FIXED id table missed them. The label is the fallback: label -> preset key (values always come from presets).
+LABEL_FIXED = [(re.compile(r"^(legal )?first name$", re.I), "first_name"), (re.compile(r"^(legal )?last name$", re.I), "last_name"),
+               (re.compile(r"^phone number$", re.I), "phone"), (re.compile(r"^state( / province)?$", re.I), "state")]
+
+
+def preset_for_label(label, P):
+    """Preset value for a My Information field recognised by its label, else None. Phone loses its "+1 " (the country code
+    is a separate widget)."""
+    lab = re.sub(r"\s+", " ", (label or "").replace("*", "")).strip()
+    key = next((k for rx, k in LABEL_FIXED if rx.search(lab)), None)
+    val = P.get(key) if key else None
+    if not val:
+        return None
+    return str(val).replace("+1 ", "") if key == "phone" else str(val)
+
+
 def wd_answer(label):
     """Workday's own questions whose answer is fixed (never a person-specific fact)."""
     return next((a for rx, a in WD_ANSWERS if rx.search(label or "")), None)
@@ -183,7 +200,7 @@ def fill_page(page, job, log):
         label = _label(page, el)
         if not label:
             continue
-        ans = answer(label, job)
+        ans = preset_for_label(label, P) or answer(label, job)
         job.setdefault("_answers", []).append([label[:200], ans])
         if ans and not str(ans).startswith("__"):
             el.fill(str(ans)); log(f"   . {label[:60]} -> {str(ans)[:30]}")
@@ -194,7 +211,7 @@ def fill_page(page, job, log):
         if cur and not re.fullmatch(r"select one|select|choose", cur, re.I):
             continue
         label = _label(page, btn)
-        ans = wd_answer(label) or answer(label, job)
+        ans = wd_answer(label) or preset_for_label(label, P) or answer(label, job)
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
         if ans:
