@@ -432,6 +432,10 @@ def _login(page, host, row, log):
     if page.query_selector(SIGN_IN) and page.query_selector(SIGNIN_SUBMIT):
         # still on the sign-in form with no error shown. A never-verified account whose create did not complete does not
         # exist yet: create it once more (new password; the old one was never accepted anywhere). Otherwise park.
+        # 12-13 (wsfsbank): an unverified account shows exactly this screen (no "verify" text, no error), so its
+        # activation mail is opened first; the recreate / park below runs only when no mail is found.
+        if row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=90):
+            return "RETRY"
         if row["status"] == "created" and not (row.get("note") or "").startswith("recreated"):
             if page.query_selector(AID("createAccountLink")):
                 return _create(page, host, log, rearm=True)

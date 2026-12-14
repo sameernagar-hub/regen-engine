@@ -332,6 +332,7 @@ def test_silent_sign_in_of_a_never_verified_account_recreates_once(monkeypatch):
            "status": "created", "note": None}
     fv = FakeVault(row)
     _use(monkeypatch, fv)
+    monkeypatch.setattr(W, "_verify", lambda *a, **k: False)  # no activation mail on file: recreate path
     pg = Page({"signInSubmitButton", "createAccountLink", "password"}, signin_ok=False)
     assert W.account_step(pg, {}, print) is None
     assert getattr(fv, "rearmed", False) and pg.filled[W.AID("password")] == FAKE_PW + "2"
@@ -426,3 +427,15 @@ def test_settle_waits_for_the_form_before_filling():
         def wait_for_timeout(self, ms): seen.append(ms)
     W.settle(P2())
     assert "input:visible" in seen[0] and "multiSelectContainer" in seen[0] and seen[-1] == 1200
+
+
+def test_silent_sign_in_opens_the_activation_mail_first(monkeypatch):
+    """12-13 (wsfsbank): an unverified account's sign-in shows no verify text and no error; open its mail, then retry."""
+    row = {"host": "acme.wd5.myworkdayjobs.com", "ats": "workday", "email": "user@example.test", "password": FAKE_PW,
+           "status": "created", "note": None}
+    fv = FakeVault(row)
+    _use(monkeypatch, fv)
+    seen = []
+    monkeypatch.setattr(W, "_verify", lambda page, host, since, timeout=90: seen.append(host) or True)
+    st = W.account_step(Page({"signInSubmitButton", "createAccountLink", "password"}, signin_ok=False), {}, print)
+    assert st == "RETRY" and seen == ["acme.wd5.myworkdayjobs.com"] and not getattr(fv, "rearmed", False)
