@@ -1,3 +1,13 @@
+# Handoff: 12-13 CLEAN STOP ~00:15 PST 12-14 (user asked; usage ~35% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 7 submitted (940 -> 947).
+#   Run (~1 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~0.6 GB free vs 1.5 GB reserve).
+#   Shipped + PUSHED: ebc662f requeue URL pins + dead-park drops, verify-mail race, free-text kinds + sponsorship-type answer, docs/wiki refresh;
+#     5098a01 Workday silent sign-in opens the activation mail; 4255020 Workday Security Check bot wall -> 6 h cooldown (workspace/workday_cooldown).
+#   Desk split (user): desk2 + 8 jobs/pass drew Workday's edge "Security Check" on every tenant -> desk2 now opt-in (--profile desk2), feed back to 2.
+#     The cooldown file was written ~00:05 PST 12-14; Workday desk resumes after ~06:05 PST. Consider staying at 1 desk / 2 a pass.
+#   Supply: non-Workday queue ~40 (Ashby per-pass cap, fit gate); ~300 Workday jobs wait for the desk. Workable (~108 queued) is skipped by REGEN_SKIP_ATS.
+#   Code was docker-cp'd during the run: REBUILD IMAGES before the next start (compose build).
+#   User items: pending OA (re-extend offered 12-13, due Fri 12-18 10pm PT; details in local memory); claude-mem /login expired.
+
 # Handoff: 12-11 CLEAN STOP ~23:20 PST (user asked; usage ~64% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 34 submitted today (885 -> 919).
 #   Run: gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host RAM ~1-2 GB free vs 1.5 GB reserve; user chose 1 applier).
 #   Shipped (local commits, NOT pushed): a9c640c/7ff245a engine requeue; cef4b89 truthfulness (non-US work eligibility -> No, yes/no never drafted,
