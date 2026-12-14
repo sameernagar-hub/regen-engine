@@ -439,3 +439,13 @@ def test_silent_sign_in_opens_the_activation_mail_first(monkeypatch):
     monkeypatch.setattr(W, "_verify", lambda page, host, since, timeout=90: seen.append(host) or True)
     st = W.account_step(Page({"signInSubmitButton", "createAccountLink", "password"}, signin_ok=False), {}, print)
     assert st == "RETRY" and seen == ["acme.wd5.myworkdayjobs.com"] and not getattr(fv, "rearmed", False)
+
+
+def test_security_check_page_cools_workday_down(tmp_path, monkeypatch):
+    """12-13: Workday's edge answered every posting with "Security Check | Support ID": a bot wall, never solved."""
+    monkeypatch.setattr(W, "COOLDOWN", str(tmp_path / "workday_cooldown"))
+    assert not W.cooling()
+    assert W.SECURITY_CHECK.search("Security Check |  | Support ID: a69bb5bb8a213ec8 – Client IP: 1.2.3.4")
+    assert not W.SECURITY_CHECK.search("Senior Security Engineer | Apply")
+    W._cool_down()
+    assert W.cooling() and not W.cooling(hours=0.000001 / 3600)

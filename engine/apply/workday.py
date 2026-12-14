@@ -575,6 +575,25 @@ def account_step(page, job, log):
         _SECRETS.clear()
 
 
+COOLDOWN = os.path.join(WORKSPACE, "workday_cooldown")
+SECURITY_CHECK = re.compile(r"^\W*Security Check\b|Support ID: [0-9a-f]{8,}", re.I)
+
+
+def cooling(hours=None):
+    """12-13: True while Workday's edge is answering this IP with a "Security Check" page (a bot wall the engine
+    never works around). Every tenant shares the edge, so the whole desk feed pauses; REGEN_WORKDAY_COOL_H (6)."""
+    hours = float(hours or os.environ.get("REGEN_WORKDAY_COOL_H", "6"))
+    try:
+        return time.time() - float(open(COOLDOWN).read().strip()) < hours * 3600
+    except (OSError, ValueError):
+        return False
+
+
+def _cool_down():
+    with open(COOLDOWN, "w") as f:
+        f.write(str(time.time()))
+
+
 def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
@@ -582,6 +601,9 @@ def walk(page, job, log, submit=SUBMIT):
         page.wait_for_selector(", ".join((APPLY, MANUAL, NEXT, SIGN_IN)), timeout=20000)
     except Exception:
         pass
+    if SECURITY_CHECK.search((page.inner_text("body") or "")[:400]):  # 12-13: Workday's bot wall: back off, never solve it
+        _cool_down()
+        return "FAILED: Workday security check (bot wall); the desk pauses Workday and cools down"
     if page.query_selector(DECLINE_COOKIES):  # the most private cookie choice (functional cookies only)
         try:
             page.click(DECLINE_COOKIES, timeout=3000)
@@ -819,6 +841,10 @@ def loop(poll=3):
         last = "ready"
         while True:
             reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
+            if cooling():  # 12-13: requests wait in the inbox until Workday's bot wall has cooled down
+                beat("desk", state="cooling (Workday security check)", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
+                time.sleep(60)
+                continue
             beat("desk", state="filling" if reqs else "ready", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
             for f in reqs[:1]:
                 # 12-13 (user: split the desk in two): desk and desk2 share this inbox. The rename is the claim (atomic

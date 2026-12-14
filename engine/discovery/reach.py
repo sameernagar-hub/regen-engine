@@ -125,7 +125,9 @@ def queue_for_desk(rows=None, limit=DESK_PER_PASS, today=None):
     from engine import targeting
     if "workday" not in targeting.accounts():
         return []
-    from engine.apply.workday import request
+    from engine.apply.workday import cooling, request
+    if cooling():  # 12-13: Workday's edge showed a Security Check: send nothing until it cools down
+        return []
     from engine.names import company_slug
     today = today or datetime.date.today().isoformat()
     try:
