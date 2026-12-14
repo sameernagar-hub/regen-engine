@@ -19,6 +19,7 @@ It stops, with the tab left open for the user, when:
 Every result is an `application` event (status FILLED / NEEDS YOU / SUBMITTED / FAILED) plus the desk heartbeat.
 Selectors are Workday's own data-automation-id attributes, the stable part of its markup across tenants.
 """
+import socket
 import datetime, json, os, re, sys, time
 
 from engine.config import WORKSPACE
@@ -524,9 +525,9 @@ def _create(page, host, log, rearm=False):
         return f"NEEDS YOU: {host} create account was refused: {errs[:100]}"
     log(f"   . {host}: account created (stored in the vault)")
     if NEED_VERIFY.search(page.inner_text("body")):  # only a verification message counts, not the sign-in screen
-        if _verify(page, host, t0 - 60):
+        if _verify(page, host, t0 - 60, timeout=180):
             return "RETRY"
-        return f"NEEDS YOU: {host} account created but no verification mail arrived within 90 s; press Fill again once it does"
+        return f"NEEDS YOU: {host} account created but no verification mail arrived within 180 s; press Fill again once it does"
     if page.query_selector(SIGN_IN):  # back at sign-in, nothing to verify: sign in right here, same page
         row["status"], row["note"] = "created", ("recreated" if rearm else row.get("note"))
         return _login(page, host, row, log)
@@ -816,7 +817,13 @@ def loop(poll=3):
             reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
             beat("desk", state="filling" if reqs else "ready", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
             for f in reqs[:1]:
-                path = os.path.join(INBOX, f)
+                # 12-13 (user: split the desk in two): desk and desk2 share this inbox. The rename is the claim (atomic
+                # on one volume): the loser gets FileNotFoundError and moves on, so no job is ever filled twice.
+                path = os.path.join(INBOX, f".{f}.{socket.gethostname()}.taken")
+                try:
+                    os.rename(os.path.join(INBOX, f), path)
+                except OSError:
+                    continue
                 try:
                     req = json.load(open(path, encoding="utf-8"))
                 except (OSError, ValueError):

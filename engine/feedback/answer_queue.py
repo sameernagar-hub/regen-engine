@@ -92,14 +92,17 @@ def keep_for_job(job, question, answer):
     os.replace(tmp, os.path.join(QDIR, JOB_EXTRA))
 
 
-def find_entry(job):
-    """The newest batch entry for this job label, from any batch folder. None when the job was never batched."""
+def find_entry(job, url=None):
+    """The newest batch entry for this job label, from any batch folder. None when the job was never batched.
+    12-13: with `url`, only that posting counts. A label alone can hit a sibling posting of the same role (another
+    req id or location) that was already SUBMITTED, which made _retry drop the parked one silently."""
     files = []
     for sub in ("inbox", "claimed", "done", "stale", ""):
         files += [f for f in glob.glob(os.path.join(BOX, sub, "*.json")) if not os.path.basename(f).startswith(".")]
     for f in sorted(set(files), key=os.path.getmtime, reverse=True):
         try:
-            hit = next((j for j in json.load(open(f, encoding="utf-8")) if isinstance(j, dict) and j.get("name") == job), None)
+            hit = next((j for j in json.load(open(f, encoding="utf-8")) if isinstance(j, dict) and j.get("name") == job
+                        and (url is None or j.get("url") == url)), None)
         except (OSError, ValueError, TypeError):
             continue
         if hit:
@@ -107,7 +110,8 @@ def find_entry(job):
     # 10-15: batch files of older runs are cleaned, so 6 answered jobs were never retried. The ledger still has
     # the job's URL and resume: that is all the runner needs to fill it again.
     from engine.feedback.events import read
-    last = next((e for e in reversed(read("application")) if e.get("job") == job and e.get("url") and e.get("resume")), None)
+    last = next((e for e in reversed(read("application")) if e.get("job") == job and e.get("url") and e.get("resume")
+                 and (url is None or e.get("url") == url)), None)
     return {"name": job, "url": last["url"], "resume": last["resume"]} if last else None
 
 
@@ -147,9 +151,10 @@ def drain():
     return {"saved": saved, "refused": refused, "retry": retry}
 
 
-def _retry(jobs, placed=None):
+def _retry(jobs, placed=None, urls=None):
     """One batch in batches/inbox for the answered jobs that are not submitted yet (deduped by URL). `placed`, when a
-    list, receives the (job, url) of each job that went into the batch (engine/requeue.py logs them)."""
+    list, receives the (job, url) of each job that went into the batch (engine/requeue.py logs them). `urls`
+    ({job: url}, 12-13) pins each job to its parked posting instead of the newest entry with that label."""
     if not jobs:
         return 0
     from engine.pipeline import ats_of, history, latest_status
@@ -159,7 +164,8 @@ def _retry(jobs, placed=None):
     if ashby_cooling():
         walled.add("ashby")
     for job in dict.fromkeys(jobs):
-        e = find_entry(job)
+        u = (urls or {}).get(job)
+        e = find_entry(job, u) if u else find_entry(job)
         if not e or e.get("url") in seen or st.get(e.get("url")) == "SUBMITTED":
             continue
         if ats_of(e.get("url")) in walled:  # 11-28: never re-open a captcha-walled / cooling ATS (Ashby spam flag)

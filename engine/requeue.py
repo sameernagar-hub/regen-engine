@@ -9,6 +9,10 @@ Left alone: CAPTCHA / human-click / account / email-code / no-confirmation rows,
 questions without a preset, jobs already queued, claimed or submitted, and anything the spread caps refuse (one job per
 company per run, REGEN_CO_WEEK per 7 days, employer-limit and user-blocked companies, Ashby per pass, the daily cap).
 Idempotent: a `requeue` event marks the parking it served, so a second run finds nothing new.
+
+Dead parks (12-13, user: "drop and move, we need moving things"): a parked posting of a role already SUBMITTED at that
+company (another req id / location), a title the current filter drops, or one the batch builder still refuses is
+appended to workspace/dropped_urls.txt (autodrop's list) so it stops showing as stuck. Never on --dry-run.
 """
 import collections, re, sys
 
@@ -16,6 +20,21 @@ SKIP_DETAIL = re.compile(r"captcha|bot[- ]?check|human[- ]?(only|check|click)|ti
                          r"verify you are|not a robot|email code|file upload|resume upload|no confirmation|"
                          r"account|sign[- ]?in|log[- ]?in|password|"
                          r"airbag|sensitive data|asks for payment|daily cap|cap reached|submissions to .* today", re.I)
+
+
+DEAD_DUP, DEAD_TITLE, DEAD_REFUSED = "dropped: role already submitted (other posting)", "dropped: title filtered", \
+    "dropped: batch builder refused"
+DEAD = (DEAD_DUP, DEAD_TITLE)
+
+
+def _drop(urls):
+    """Append URLs to autodrop's dropped_urls.txt (latest_status reads them as SKIPPED). Returns the new ones."""
+    from engine import pipeline
+    new = [u for u in dict.fromkeys(urls) if u and u not in pipeline.dropped_urls()]
+    if new:
+        with open(pipeline.DROPPED, "a", encoding="utf-8") as f:
+            f.write("".join(u + "\n" for u in new))
+    return new
 
 
 USAGE = "usage: engine requeue [--dry-run]   (no other flags; -h/--help shows this and runs nothing)"
@@ -35,7 +54,8 @@ def _queued_ashby():
 
 
 def plan():
-    """-> (rows, skipped): rows = [{job, url, company, role, questions}] to requeue, skipped = {reason: [job]}."""
+    """-> (rows, skipped, dead): rows = [{job, url, company, role, questions}] to requeue, skipped = {reason: [job]},
+    dead = parked URLs that can never move (duplicate of a submitted role, title filtered)."""
     from engine import override, pipeline, targeting
     from engine.apply.runner import answer_for, ashby_cooling
     from engine.discovery.ats import REACH
@@ -44,7 +64,7 @@ def plan():
     from engine.feedback.events import read
     from engine.names import company_slug
     from engine.shadow import _queued_jobs
-    latest, served = {}, {}
+    latest, served, dead = {}, {}, []
     for e in read("application"):
         if e.get("url") and e.get("job") and not e.get("dry"):
             latest[e["url"]] = e
@@ -57,6 +77,9 @@ def plan():
     if ashby_cooling():
         walled.add("ashby")
     room = max(0, targeting.room_today() - len(queued_roles))
+    from engine.discovery.filters import keep, load_domain
+    st, domain = pipeline.latest_status(), load_domain()
+    done_roles = {pipeline.role_key(e["job"]) for u, e in latest.items() if st.get(u) == "SUBMITTED"}
     per, rows = collections.Counter(), []
     per["__ashby__"] = _queued_ashby()  # Ashby already waiting in batches counts against its per-pass cap
     for url, e in latest.items():
@@ -70,6 +93,10 @@ def plan():
             why = "human step / account / airbag"
         elif not qs:
             why = "no question to answer"
+        elif pipeline.role_key(job) in done_roles:
+            why = DEAD_DUP
+        elif keep(domain, job.split(" - ", 1)[-1], "United States", "") not in (None, "location", "non-US"):
+            why = DEAD_TITLE
         elif job in busy or pipeline.role_key(job) in queued_roles:
             why = "already queued or claimed"
         elif served.get(url, "") >= (e.get("ts") or ""):
@@ -90,30 +117,34 @@ def plan():
             why = "daily cap"
         if why:
             skipped[why].append(job)
+            if why in DEAD:
+                dead.append(url)
             continue
         per[co] += 1
         per["__ashby__"] += ats == "ashby"
         company, _, role = job.partition(" - ")
         rows.append({"job": job, "url": url, "company": company, "role": role, "questions": qs})
-    return rows, dict(skipped)
+    return rows, dict(skipped), dead
 
 
 def run(dry=False):
     """Requeue (or, dry, only list) the answered parked jobs. Returns {"found", "requeued", "skipped": {reason: n}}."""
-    rows, skipped = plan()
+    rows, skipped, dead = plan()
     placed = []
     if not dry and rows:
         from engine.feedback.answer_queue import _retry
         from engine.feedback.events import record
-        _retry([r["job"] for r in rows], placed)
+        _retry([r["job"] for r in rows], placed, urls={r["job"]: r["url"] for r in rows})
         got = dict(placed)
         for r in rows:
             if r["job"] in got:
                 record("requeue", job=r["job"], url=r["url"], questions=len(r["questions"]), by="engine requeue")
-            else:  # the batch builder refused it (no batch entry, title / location filter)
-                skipped.setdefault("no batch entry / filtered", []).append(r["job"])
+            else:  # the batch builder still refused it (no entry, walled ATS): dead, drop it and move on
+                skipped.setdefault(DEAD_REFUSED, []).append(r["job"])
+                dead.append(r["url"])
         rows = [r for r in rows if r["job"] in got]
-    return {"found": len(rows), "requeued": 0 if dry else len(rows), "rows": rows,
+    dropped = [] if dry else _drop(dead)
+    return {"found": len(rows), "requeued": 0 if dry else len(rows), "rows": rows, "dropped": len(dropped),
             "skipped": {k: len(v) for k, v in sorted(skipped.items(), key=lambda kv: -len(kv[1]))}}
 
 
@@ -126,7 +157,8 @@ def main(argv=None):
     r = run(dry)
     for x in r["rows"]:
         print(f"{'would requeue' if dry else 'requeued'}: {x['company']} | {x['role']} | {len(x['questions'])} question(s) matched")
-    print(f"{'dry run: ' if dry else ''}{r['found']} {'would go' if dry else 'went'} back to the queue; skipped: {r['skipped'] or 'none'}")
+    print(f"{'dry run: ' if dry else ''}{r['found']} {'would go' if dry else 'went'} back to the queue; dropped {r['dropped']}; "
+          f"skipped: {r['skipped'] or 'none'}")
     return r
 
 

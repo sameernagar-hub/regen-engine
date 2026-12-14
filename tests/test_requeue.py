@@ -19,7 +19,8 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(Q, "BOX", str(tmp_path))
     monkeypatch.setattr(Q, "QDIR", str(tmp_path / "answers"))
     os.makedirs(tmp_path / "answers", exist_ok=True)
-    monkeypatch.setattr(Q, "find_entry", lambda job: {"name": job, "url": next(e["url"] for e in events if e.get("job") == job), "resume": "r.pdf"})
+    monkeypatch.setattr(Q, "find_entry", lambda job, url=None: {"name": job, "url": url or next(e["url"] for e in events if e.get("job") == job), "resume": "r.pdf"})
+    monkeypatch.setattr(pipeline, "DROPPED", str(tmp_path / "dropped_urls.txt"))
     monkeypatch.setattr(shadow, "_queued_jobs", lambda: {n for f in (tmp_path / "inbox").glob("*.json") for n in [j["name"] for j in json.load(open(f))]}
                         if (tmp_path / "inbox").exists() else set())
     from engine.discovery import filters
@@ -122,3 +123,36 @@ def test_ashby_per_pass_cap_counts_what_is_already_queued(world, monkeypatch):
     assert requeue.run()["requeued"] == 1
     again = requeue.run()                                  # the second run must not add a fresh Ashby quota
     assert again["found"] == 0 and again["skipped"]["spread cap (Ashby per pass)"] == 2
+
+
+def test_dead_parks_are_dropped_not_left_stuck(world, monkeypatch):
+    """12-13: a parked sibling posting of a role already SUBMITTED, or a filtered title, is dropped (user: drop and move)."""
+    from engine import pipeline, requeue
+    from engine.discovery import filters
+    events, park, tmp = world
+    sub = "https://job-boards.greenhouse.io/acmeco/jobs/9"
+    events.append({"kind": "application", "ts": "2026-12-11T09:00:00", "job": "Acmeco - SWE I", "url": sub, "status": "SUBMITTED"})
+    park("Acmeco", "SWE I", "NEEDS YOU: Ideal start date")                      # same role, other posting
+    park("Betaco", "Sales Engineer", "NEEDS YOU: Ideal start date")
+    park("Stark", "SWE", "NEEDS YOU: Ideal start date")
+    monkeypatch.setattr(pipeline, "latest_status", lambda: {sub: "SUBMITTED"})
+    monkeypatch.setattr(filters, "keep", lambda d, title, *a, **k: "title" if "Sales" in title else None)
+    dry = requeue.run(dry=True)
+    assert [x["company"] for x in dry["rows"]] == ["Stark"] and dry["dropped"] == 0
+    assert not (tmp / "dropped_urls.txt").exists()
+    r = requeue.run()
+    assert r["requeued"] == 1 and r["dropped"] == 2
+    assert pipeline.dropped_urls() == {U.format("acmeco"), U.format("betaco")}
+    assert requeue.run()["dropped"] == 0                                         # idempotent
+
+
+def test_retry_pins_the_parked_posting(tmp_path, monkeypatch):
+    """12-13: find_entry(job, url) ignores a sibling batch entry with the same label but another URL."""
+    from engine.feedback import answer_queue as Q
+    monkeypatch.setattr(Q, "BOX", str(tmp_path))
+    (tmp_path / "done").mkdir()
+    json.dump([{"name": "Acmeco - SWE I", "url": "u-old", "resume": "r.pdf"}], open(tmp_path / "done" / "b.json", "w"))
+    assert Q.find_entry("Acmeco - SWE I")["url"] == "u-old"
+    monkeypatch.setattr("engine.feedback.events.read", lambda kind=None: [
+        {"kind": "application", "job": "Acmeco - SWE I", "url": "u-new", "resume": "r2.pdf"}])
+    assert Q.find_entry("Acmeco - SWE I", "u-new") == {"name": "Acmeco - SWE I", "url": "u-new", "resume": "r2.pdf"}

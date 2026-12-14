@@ -46,6 +46,7 @@ services:
       REGEN_APPLIERS: docker
       REGEN_SKIP_ATS: "${REGEN_SKIP_ATS:-workable}"
       REGEN_MAX_PER_DAY: "${REGEN_MAX_PER_DAY:-60}"
+      REGEN_DESK_PER_PASS: "${REGEN_DESK_PER_PASS:-8}"   # 12-13: Workday jobs sent to the desks per pass (was 2: desks sat idle)
       REGEN_ASHBY_PER_PASS: "${REGEN_ASHBY_PER_PASS:-1}"  # Ashby bot-checks bursts; a flag pauses Ashby 24 h on its own
       REGEN_SOURCES_EVERY: "${REGEN_SOURCES_EVERY:-6}"    # loop passes between new-grad + GitHub list pulls
     command: ["run", "--days", "${REGEN_DAYS:-1}", "--max", "${REGEN_MAX:-100}", "--appliers", "${REGEN_PARTS:-5}", "--loop", "${REGEN_LOOP_MIN:-5}"]
@@ -197,8 +198,25 @@ services:
       - regen-profile:/data/profile
       - regen-workspace:/data/workspace
       - regen-desk:/home/regen/desk-profile  # your tenant sign-ins survive a recreate
-    shm_size: "1gb"
-    deploy: { resources: { limits: { cpus: "1.5", memory: 2g, pids: 1024 } } }
+    shm_size: "512mb"
+    deploy: { resources: { limits: { cpus: "1.5", memory: 1g, pids: 1024 } } }  # 12-13: half of the old 2g; desk2 has the other half
+
+  desk2:  # 12-13 (user): the second half of the desk. Workday fills only, no noVNC (sign-ins come from the vault; a
+    # human-only blocker is auto-dropped). Shares desk/inbox with desk; each request is claimed by an atomic rename.
+    <<: *engine
+    entrypoint: ["sh", "-c", "rm -f /tmp/.X99-lock /home/regen/desk-profile/Singleton*; Xvfb :99 -screen 0 1366x900x24 -nolisten tcp >/dev/null 2>&1 & sleep 1; exec python -m engine desk"]
+    env_file:
+      - { path: ../.env, required: false }
+    environment:
+      REGEN_WORKDAY_SUBMIT: "${REGEN_WORKDAY_SUBMIT:-0}"
+      REGEN_DB_HOST: postgres
+    secrets: [pg_password]
+    volumes:
+      - regen-profile:/data/profile
+      - regen-workspace:/data/workspace
+      - regen-desk2:/home/regen/desk-profile
+    shm_size: "512mb"
+    deploy: { resources: { limits: { cpus: "1.5", memory: 1g, pids: 1024 } } }
 
 secrets:
   gh_token: { file: ../.gh_token }  # fine-grained PAT, this repo only (Contents + Pull requests: read/write)
@@ -210,3 +228,4 @@ volumes:
   regen-db: { name: regen-db }
   regen-repo: { name: regen-repo }
   regen-desk: { name: regen-desk }
+  regen-desk2: { name: regen-desk2 }

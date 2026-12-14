@@ -24,6 +24,11 @@ P = json.load(open(os.environ.get("REGEN_PRESETS") or profile_file("presets.json
 # whoever will need sponsorship in the future can't work long-term without it.
 if P.get("needs_sponsorship_now_or_future") in ("Yes", "No"):
     P.setdefault("authorized_without_sponsorship_long_term", "No" if P["needs_sponsorship_now_or_future"] == "Yes" else "Yes")
+# 12-13: the answer to "what type of sponsorship, and when?", from presets only; None (human queue) when not on file
+SPONSOR_TYPE = (P.get("sponsorship_type") or (
+    f"I am currently on {P['work_auth_status']} and can work now without sponsorship; I will need H-1B sponsorship "
+    "in the future, before my OPT work authorization ends." if P.get("needs_sponsorship_now_or_future") == "Yes"
+    and "opt" in str(P.get("work_auth_status", "")).lower() else None))
 # 11-12: "do you need sponsorship NOW" is the inverse of "authorized without sponsorship (today)", derived the same way
 if P.get("authorized_without_sponsorship") in ("Yes", "No"):
     P.setdefault("needs_sponsorship_now", "No" if P["authorized_without_sponsorship"] == "Yes" else "Yes")
@@ -123,6 +128,10 @@ RULES = [
     (r"vaccinat", P.get("covid_vaccinated")),
     # 10-20 parked: "If sponsorship is needed, please explain your current visa type and status" (before the sponsor rule)
     (r"explain .{0,40}visa|visa (type|status) and (status|type)", P.get("work_auth_status")),
+    # 12-13 (Kingdom): "what type of sponsorship will you need, and by approximately when?" got the catch-all "Yes".
+    # Built from presets only (status + future need); no date is claimed.
+    (r"(what|which) (type|kind) of (visa |work |employment )?sponsorship|type of (visa )?sponsorship .{0,40}(need|require)|sponsorship .{0,30}by (approximately |about )?when",
+     SPONSOR_TYPE),
     # 11-22: "U.S. Work Authorization Status" is a status picker (citizen / green card / visa...), not a yes/no: got "Yes"
     (r"^\W*(u\.?s\.? )?(current )?(work|employment) authori[sz]ation status\W*$|^\W*(current )?(visa|immigration) status\W*$", P.get("work_auth_status")),
     # no securities / brokerage license is on file; a preset can override

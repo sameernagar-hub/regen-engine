@@ -4,6 +4,16 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-13 - Requeue pins, verification-mail race, free-text matching, two desks, docs refresh
+
+- `engine requeue` (714835b): an answered job is pinned to its parked URL, so the replay hits the same posting. Dead parks (role already submitted under another posting, title filtered, refused by the batch builder) are dropped to `workspace/dropped_urls.txt` instead of lingering.
+- `engine/apply/verify_mail.py` (81be6d5): every poll checks the newest mail, each message is fetched once, and a new Workday account waits 180 s for its verification mail (the race that made fresh accounts report "no mail").
+- `engine/apply/drafts.py`, `runner.py` (49690cd): "built" matches whole words (a "what is the company building" question is a why question); incident, root-cause and debug questions are the persist kind; an unrecognised question gets plain facts; "what type of sponsorship, by when?" is answered from presets (status plus future H-1B need) instead of a bare "Yes".
+- Two desks (user 12-13: split the desk in half): `desk` (noVNC, 1g) and `desk2` (background Workday filler, 1g, own profile volume `regen-desk2`) share `workspace/desk/inbox`; each request is claimed by an atomic rename, so no job is filled twice. `REGEN_DESK_PER_PASS` default 2 -> 8: the single desk sat idle while ~330 Workday jobs waited. The supervisor declares `desk2`.
+- Docs: README status block, counts (946 verified, 17 OAs, 463 rejections, 8,654 boards, 609 tests) and crew row; wiki Home, Crew (Spreader), Apply-Engine (Workday desk, vault, auto-drop, requeue, free-text), Roadmap, FAQ and Technical-Reference; the retired ALIVE roadmap row and the stale "you create the Workday account" notes are removed.
+- Why: parked jobs were replaying against the wrong URL or never leaving the park list; Workday accounts were created but the code mail was missed; two essays and a sponsorship-type question got the wrong answers.
+- Verify: `python -m pytest -q tests/test_freetext_match_1213.py tests/test_requeue*.py`; `python -m engine requeue --dry-run`; `git grep -i "web-alive" -- README.md` is empty.
+
 ## [Unreleased] - 2026-12-10 - Knockout answers, outcome matching, employer spread, Shadow less cautious
 
 - `engine alerts --imap` reads Indeed, Glassdoor, ZipRecruiter, Handshake and Jobright alert mail as well as LinkedIn (12-11): sender picked by exact From domain, the gmail_alerts.js layouts ported to Python (`message_rows`), new Jobright parser (title, company, location, link); same read-only mailbox, seen-set, US filter, dedupe and resolve-to-ATS step; the supervisor's hourly run covers all senders. Verify: `python -m pytest tests/test_alerts_senders_1211.py`.

@@ -23,10 +23,13 @@ NEVER = re.compile(r"sponsor|authori[sz]|visa|citizen|immigration|arbitrat|salar
 
 KINDS = [  # (kind, label regex) first match wins
     ("built", r"examples? of|provide (some |a few )?examples|experience (with|in)"),  # before "learn": "Machine Learning"
-    ("persist", r"kept pushing|persist|challenge|difficult|obstacle|setback|fail|hard problem|stuck|gave up|stopped"),
+    # 12-13: "Describe a vulnerability or incident you fixed / root cause" fell to the "why this role" default
+    ("persist", r"kept pushing|persist|challenge|difficult|obstacle|setback|fail|hard problem|stuck|gave up|stopped|"
+                r"incident|root cause|vulnerabilit|outage|\bbug\b|debug|troubleshoot|post-?mortem|went wrong|you fixed"),
     ("learn", r"learn|one month|no obligations|curious|outside of work|free time|spend (it|a month)"),
     ("ai", r"\bai\b|llm|chatgpt|claude|copilot|cursor"),
-    ("built", r"built|build|proud|project|accomplish|achievement|shipped|created|impact|examples? of|experience with"),
+    # 12-13: \b so "what ChipAgents is building" (a why question) is no longer a "what did you build" question
+    ("built", r"\bbuilt\b|\bbuild\b|proud|project|accomplish|achievement|shipped|\bcreated\b|impact|examples? of|experience with"),
     ("why", r"why|excit|interest|motivat|draw|attract|cover letter|join"),
 ]
 PERSIST_FACT = re.compile(r"rebuil|failing|failure|incident|silent|root cause|outage", re.I)
@@ -120,7 +123,7 @@ def kind_of(label):
     for k, rx in KINDS:
         if re.search(rx, label, re.I):
             return k
-    return "why"
+    return "facts"  # 12-13: an unrecognised question gets plain facts, never the "role lines up" pitch
 
 
 def draft(label, job, fb, workspace, presets=None, force=False):
