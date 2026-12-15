@@ -265,7 +265,7 @@ def fill_page(page, job, log):
         note_options(job, label, opts)
         h = pick_option(opts, str(ans)) if ans else None
         if h:
-            h.check(); log(f"   . {label[:60]} -> {str(ans)[:30]}")
+            _tick(h); log(f"   . {label[:60]} -> {str(ans)[:30]}")
         elif _required(grp):
             missing.append(label[:MAX_Q])
     for box in page.query_selector_all("input[type=checkbox]:visible"):  # terms / consent boxes
@@ -274,7 +274,7 @@ def fill_page(page, job, log):
         label = _label(page, box)
         ans = answer(label, job)
         if ans == "__ACK__" or ans == "Yes":
-            box.check(); job.setdefault("_answers", []).append([label[:200], "checked"])
+            _tick(box); job.setdefault("_answers", []).append([label[:200], "checked"])
         elif _required(box):
             missing.append(label[:MAX_Q])
     return missing
@@ -573,6 +573,15 @@ def account_step(page, job, log):
         return f"FAILED: account step {type(e).__name__}: {msg[:80]}"
     finally:
         _SECRETS.clear()
+
+
+def _tick(h):
+    """12-14: Workday draws its own radio/checkbox over the real <input>, so a plain check() waits 15 s for an element
+    that never becomes 'actionable' and the whole job failed (salesforce, healthfirst). Try briefly, then force it."""
+    try:
+        h.check(timeout=3000)
+    except Exception:
+        h.check(force=True)
 
 
 COOLDOWN = os.path.join(WORKSPACE, "workday_cooldown")

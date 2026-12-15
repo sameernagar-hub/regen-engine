@@ -1,3 +1,23 @@
+# Handoff: 12-14 CLEAN STOP ~21:45 PST (80% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 19 submitted today (947 -> 966).
+#   Run (~1 h 10 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~1.4 GB free vs 1.5 GB reserve).
+#   Shipped: dd20416 OA-sender priority (oa_weight 4) + `engine requeue --drop-human` (dry by default; NOT applied: needs the user);
+#     9fd31a5 answers: sponsorship-aware work auth ("without restriction/any employer/indefinite" -> No, airbag on Yes),
+#     domain-limited years -> 0, no resume summary in list/license/rating fields, "meet all requirements" -> Yes;
+#     this commit: Workday radio/checkbox _tick (check 3 s, then force) for the "My Information" click timeouts. NOT in the image:
+#     REBUILD IMAGES before the next start (compose build). The image already holds dd20416 + 9fd31a5.
+#   Supply: board scan lifted the queue 354 -> 710 (309 non-Workday); Scout/OA-hunter/Spreader found GH/Ashby names saturated.
+#   Workday: 0 for 7 after the 6 h cooldown (sign-ins rejected/locked, verify mail missing, click timeouts; no Security Check page).
+#     Cooldown set by hand, then LIFTED for the user's live desk session (the desk parks its whole inbox while cooling; no per-tenant bypass).
+#   Inbox (Lookout): all confirmations, no OA/interview/offer; some rejections still unattached (no submitted application to match).
+#   Tests: 630 passed, 1 flaky (test_orchestrator::test_command_is_a_request_the_tick_applies failed in the full run, passes alone).
+#   Next (company names + job IDs in workspace/next_session.md, local only):
+#     (1) The user is signed in to one big Workday tenant on the desk (saved in the regen-desk profile). Its first fill FAILED on the
+#         My Information click timeout (3rd such timeout): rebuild with the _tick fix and confirm, else Mechanic first. Then queue its
+#         ~20 fit-passing postings, best first (list in workspace/next_session.md).
+#     (2) User approved a per-company cap of 10/day for that tenant: `git stash pop`, then write workspace/company_caps.json (see the file).
+#     (3) Workday cooldown is OFF (manual lift); re-set it if other tenants keep failing.
+#     (4) User to-dos: two references for one form, one Workday password reset, pending OA due Fri 12-18 10pm PT, claude-mem /login.
+
 # Handoff: 12-13 CLEAN STOP ~00:15 PST 12-14 (user asked; usage ~35% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 7 submitted (940 -> 947).
 #   Run (~1 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~0.6 GB free vs 1.5 GB reserve).
 #   Shipped + PUSHED: ebc662f requeue URL pins + dead-park drops, verify-mail race, free-text kinds + sponsorship-type answer, docs/wiki refresh;
