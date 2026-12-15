@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-14 - Answer fixes from today's submissions
+
+- `engine/apply/runner.py`, `engine/safety.py`, `engine/apply/drafts.py`: (1) authorization questions worded "for any employer / without restriction / indefinite basis / do not offer sponsorship / without current or future sponsorship" take the sponsorship-aware answer (No on OPT) and the airbag FLAGs a Yes; (2) "how many years" limited to a field or industry the Fact Bank does not show (Information Security Engineering, fintech/exchange SRE, insurance brokerage) answers 0, not total years; (3) a license-list box answers None, a self-rating answers the most positive option, and neither (nor a list field) is ever drafted from a resume summary; an experience question needs a third of its topics in one fact (or an adjacent one: hallucinations -> evaluation/guardrails); (4) "able to meet all job requirements ... with or without reasonable accommodations" answers Yes (presets onsite). Verify: `python -m pytest -q tests/test_answers_1214.py`.
+
 ## [Unreleased] - 2026-12-14 - OA-sender priority from real outcomes, `requeue --drop-human`
 
 - `engine/discovery/priority.py`: the OA factor now also covers companies whose past applications brought an OA (outcome events kind `oa`) and the names in `workspace/oa_companies.txt` (regen-oa-hunter's list), besides the `oa` regex and `oa` lead tag. Weight is `oa_weight` in `profile/priority.json` (default 4, 0 = off; was a fixed 6). It only reorders inside a freshness band; cap, spread and fit gates run after. Verify: `priority_explain` shows `oa` in the parts; `pytest tests/test_priority_oa.py`.

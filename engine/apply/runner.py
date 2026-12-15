@@ -71,7 +71,8 @@ NOW_ONLY = (r"^(?!.*(future|long.?term|later|eventually|next \d|\d+ years|h-?1b|
 LONG_TERM = (r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|future|foreseeable|indefinitely|duration)"
              r"|(next \d+ years|long.?term|indefinitely|(now|currently),? (and|or) (in the )?future).{0,60}without .{0,40}sponsorship"
              # 12-10: "without Visa Sponsorship or EAD" - a work-permit (EAD) holder answers it like the long-term one
-             r"|without .{0,40}sponsorship,? (or|and/or|nor) (an )?ead\b")
+             r"|without .{0,40}sponsorship,? (or|and/or|nor) (an )?ead\b"
+             "|" + safety.SPONSOR_AWARE)  # 12-14: "for any employer / without restriction / indefinite basis"
 # 12-10 knockout audit: a broad saved answer ("are you legally authorized to work in the united states" -> Yes) or the
 # right-to-work rule answered "...without sponsorship, now or in the future?" with Yes. False for a candidate who
 # needs sponsorship later, and a knockout either way. This guard runs before the bank and every rule.
@@ -242,6 +243,12 @@ RULES = [
     (r"address (from which|where) you (plan|will|intend)|where (will|do) you (plan to )?work from|work(ing)? location address|location you (intend|plan|will) (to )?work from", f"{P['city']}, {P['state']}"),
     (r"located in the united states|reside in the (united states|us)|currently live in the us|based in the (u\.?s\.?|united states|us)\b|(live|reside|located) in the (u\.?s\.?|us)\b", P.get("lives_in_us")),
     (r"(ever )?worked for .{0,40}(company|previously|before)|interviewed (at|with) .{0,30} before", P.get("previous_employer_of_company")),
+    # 12-14 (Appian): "able to meet all job requirements and perform all functions ... in-person attendance, with or without
+    # reasonable accommodations" matched "related to" below and answered No: a disqualifying answer. Presets: you work onsite.
+    (r"(able|ability) to (meet|perform|satisfy)\b.{0,60}(requirements|functions|duties)|(perform|meet).{0,40}essential (job )?functions"
+     r"|with or without (a )?reasonable accommodations?", P.get("open_to_onsite_or_relocation")),
+    # 12-14: a rating of yourself is an opinion: the most positive answer (options: see option_fallback)
+    (r"how (do you |would you )?rate your|rate your (level|skills?|proficiency|ability|abilities|communication)|rate yourself", "Excellent"),
     (r"related to|close personal relationship|relatives? (who |that )?(currently )?work|(personal|familial|family).{0,3}(/familial )?relationships?|(relatives?|friends?|family members?)( or (relatives?|friends?|family))? .{0,30}(work|employ)", P.get("relatives_at_company")),
     (r"(willing|consent|agree)[^?.]{0,30}background (check|screen|investigation)", P.get("willing_background_check")),
     # 11-23: "I understand that as permitted by law, <co> will conduct a background check" got "No" (presets: Yes)
@@ -507,6 +514,59 @@ def skill_years(label):
     return P["years_experience"] if experience_answer(f"Do you have experience with {m.group(4)}?") == "Yes" else "0"
 
 
+# 12-14: "How many years of Information Security Engineering experience?" / "... in SRE within a fintech, electronic
+# exchange, trading firm" got the flat total ("3"). Years limited to a field or industry the Fact Bank does not show are 0.
+INDUSTRY_QUAL = re.compile(r"\b(?:within|in|at|inside|for)\s+(?:a|an|the)\s+[a-z ,/&-]{0,80}?\b(fintech|financial services|electronic exchange|"
+                           r"exchange|trading firm|hedge fund|bank|banking|brokerage|insurance|healthcare|health care|pharma|biotech|"
+                           r"e-?commerce|telecom|defen[cs]e|automotive)\b", re.I)
+INDUSTRY_WORDS = re.compile(r"\b(fintech|financial services|electronic exchange|exchange|trading firm|trading|hedge fund|bank|banking|"
+                            r"brokerage|insurance|healthcare|health care|pharma|biotech|e-?commerce|telecom|defen[cs]e|automotive)\b", re.I)
+FIELD_YEARS_Q = re.compile(r"^\W*how many years\b(?: of)?\s+(?P<x>[a-z][a-z0-9 ,&/+#.'-]{2,80}?)\s+experience\b", re.I)
+GENERIC_YEARS = re.compile(r"^(hands.?on|professional|relevant|work(ing)?|industry|total|full.?time|technical|prior|related|practical|overall|"
+                           r"software|combined|direct|applicable|similar|paid|real.world|engineering|development|programming|coding|"
+                           r"(software )?(engineering|development)|tech(nology)?|it|your|of|and|the|a|an)$", re.I)
+
+
+def domain_years(label):
+    """"0" for a "how many years" question limited to a field or industry your Fact Bank does not show, else None
+    (the total-years rules answer). Never claims years it cannot back."""
+    l = " ".join(label.split())
+    if not re.match(r"\W*how many years\b", l, re.I) or not str(P.get("years_experience", "")).isdigit():
+        return None
+    text = _fact_text()
+    q = INDUSTRY_QUAL.search(l)
+    if q:
+        words = {w.lower() for w in INDUSTRY_WORDS.findall(l[q.start():])}
+        if words and not any(re.search(r"\b" + re.escape(w) + r"\b", text) for w in words):
+            return "0"
+    f = FIELD_YEARS_Q.search(l)
+    if f:
+        alts = [a.strip() for a in re.split(r",|/|\bor\b|\band\b", f.group("x")) if a.strip()]
+        kept = []
+        for a in alts:
+            core = " ".join(w for w in a.split() if not GENERIC_YEARS.match(w))
+            if not core:
+                return None  # one alternative is plain "technical" / "professional" experience: the total stands
+            kept.append(core)
+        if kept and not any(experience_answer(f"Do you have experience with {c}?") == "Yes" or c.lower() in text for c in kept):
+            return "0"
+    return None
+
+
+LICENSE_LIST_Q = re.compile(r"list of .{0,40}licen[sc]es|licen[sc]es .{0,60}(currently )?(hold|held)|(hold|held) .{0,30}licen[sc]es", re.I)
+
+
+def license_list(label):
+    """12-14 (Clear Street): "provide a list of licenses ... If you do not have any, please say None" got a resume summary.
+    "None" when the Fact Bank names no license; else None (a person answers). Only for a list/say-none box, not a yes/no."""
+    l = " ".join(label.split())
+    if YESNO_Q.search(l) and not re.search(r"list|please (provide|say)", l, re.I):
+        return None
+    if LICENSE_LIST_Q.search(l) and not re.search(r"licen[sc]e", _fact_text()):
+        return "None"
+    return None
+
+
 def answer_for(label, extra):
     l = " ".join(label.split()).lower()
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
@@ -514,6 +574,12 @@ def answer_for(label, extra):
     fc = FOREIGN_WORK_Q.search(l)
     if fc and fc.group("c").lower() != (P.get("citizenship_country") or "").strip().lower():
         return "No"  # 12-11 musixmatch: "eligible to work in Italy?" got Yes from the US rule; OPT is US-only
+    dy = domain_years(label)
+    if dy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        return dy
+    lic = license_list(label)
+    if lic is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        return lic
     sy = skill_years(label)
     if sy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return sy
@@ -959,6 +1025,12 @@ def option_fallback(options, a):
     """Last-chance matches for answers phrased differently from the options (10-11: 12 of 12 jobs in one pass stopped
     on these). options are already normalized (lowercase). Each branch maps the same answer onto the option wording,
     never invents one. O(options) per branch."""
+    if a == "excellent":  # 12-14: a self-rating takes the most positive option; None when none reads as a rating
+        for rx in (r"excellent|outstanding|exceptional|expert|superior", r"very (good|strong|high)|advanced|strong|proficient|high"):
+            for t, h in options:
+                if re.search(rx, t) and not re.search(r"\bnot\b|\bno\b|\blow|\bpoor", t): return h
+        nums = [(int(m.group()), h) for t, h in options if (m := re.fullmatch(r"\s*\d+\b", t))]
+        if nums: return max(nums)[1]
     if re.search(r"careers? page|company (web)?site|careers? (web)?site", a):  # source: "<Co> Website", "<Co> Career Site"
         for rx in (r"careers? (web)?site|careers? page", r"\bwebsite\b|\bsite\b", r"^other\b"):
             for t, h in options:

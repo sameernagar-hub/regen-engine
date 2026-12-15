@@ -44,7 +44,9 @@ NOT_ESSAY = re.compile(r"twitter|^\W*x\W*(url|handle|profile)?\W*$|scholar|portf
                        r"(learn|find|found|know)(ed)? (out )?(about|of) (us|this)|\breferr|start date|notice period|"
                        r"when (are you|can you|could you) (be )?(available|start)|years of|how many|\bdegree|gpa|"
                        r"school|universit|\bmajor\b|graduat|accommodat|current (company|employer|title)|"
-                       r"preferred (first |last )?name|nickname|timezone|time zone", re.I)
+                       r"preferred (first |last )?name|nickname|timezone|time zone|"
+                       # 12-14: lists, licenses and self-ratings are never a resume summary (Clear Street, Appian)
+                       r"list of|licen[sc]es?|certifications? (you|that)|\brate\b|\brating\b|on a scale|how (well|strong)", re.I)
 # A yes/no-shaped question ("Are you...?", "Do you have...?") wants Yes/No, never a paragraph, unless it also asks
 # for an explanation ("Can you describe...?").
 YESNO_SHAPE = re.compile(r"^\W*(are|do|does|did|have|has|is|was|were|will|would|can|could|should|may)\b", re.I)
@@ -60,6 +62,10 @@ quality rate real role share should such systems system tell than that their the
 those through used using very want were what when where which while with within work worked working world would
 your yours you and the for are our its all has had was not but out any who why get got one two
 time data team teams tool tools code engineering software engineer engineers company""".split())
+
+
+# topic word prefix -> regex of Fact Bank wording that is the honest adjacent evidence for it
+ADJACENT = {"hallucinat": r"guardrails|evaluation frameworks"}
 
 
 def topics(label):
@@ -139,9 +145,17 @@ def draft(label, job, fb, workspace, presets=None, force=False):
     facts = ranked_facts(job, fb, workspace)
     if EXPERIENCE_Q.search(l):
         words = topics(l)
-        on_topic = [f for f in facts if _mentions(fb["facts"][f], words)]
+        # 12-14 (Appian): "troubleshooting hallucinations and building tooling ..." matched a teaching fact on one word.
+        # A long list of topics needs a third of them in one fact; a fact on an adjacent topic (ADJACENT) also counts.
+        need = max(1, (len(words) + 2) // 3)
+        adj = [rx for w in words for key, rx in ADJACENT.items() if w.startswith(key)]
+
+        def covers(f):
+            t = fb["facts"][f]
+            return sum(1 for w in words if _mentions(t, {w})) >= need or any(re.search(rx, t, re.I) for rx in adj)
+        on_topic = [f for f in facts if covers(f)]
         if not on_topic:  # the job's resume facts don't cover it: look in the whole bank before giving up
-            on_topic = [f for f in fb.get("facts", {}) if _mentions(fb["facts"][f], words)]
+            on_topic = [f for f in fb.get("facts", {}) if covers(f)]
         facts = on_topic
     facts = [f for f in facts if f not in used] + [f for f in facts if f in used]
     if not facts:

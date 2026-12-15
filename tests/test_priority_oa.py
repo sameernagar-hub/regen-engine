@@ -32,12 +32,12 @@ def test_oa_senders_from_outcomes_and_hunter_list(monkeypatch, tmp_path):
     from engine.feedback import events
     (tmp_path / "oa_companies.txt").write_text("# hunter\nAkuna Capital\n", encoding="utf-8")
     monkeypatch.setattr(config, "WORKSPACE", str(tmp_path))
-    monkeypatch.setattr(events, "read", lambda kind=None: [{"kind": "outcome", "outcome": "oa", "company": "Roblox, Inc."},
+    monkeypatch.setattr(events, "read", lambda kind=None: [{"kind": "outcome", "outcome": "oa", "company": "Initech, Inc."},
                                                           {"kind": "outcome", "outcome": "rejection", "company": "Nope"}])
     monkeypatch.setattr(priority, "tiers", lambda: {})
     monkeypatch.setitem(priority._OA, "at", 0.0)
-    assert priority.oa_senders() == {"roblox", "akunacapital"}
-    assert priority.score({"title": "SWE", "company": "Roblox"})[1]["oa"] == 4
+    assert priority.oa_senders() == {"initech", "akunacapital"}
+    assert priority.score({"title": "SWE", "company": "Initech"})[1]["oa"] == 4
     assert "oa" not in priority.score({"title": "SWE", "company": "Nope"})[1]
 
 
