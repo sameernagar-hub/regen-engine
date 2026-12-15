@@ -25,7 +25,10 @@ LANE_WORDS = {  # title words for the user's strongest lanes (Fact Bank depth), 
     "fullstack": (re.compile(r"full.?stack|product engineer|founding", re.I), 2),
     "general": (re.compile(r"software (engineer|developer)|\bswe\b|\bsde\b", re.I), 1),
 }
-_TIERS = {"mtime": None, "rx": {}}
+_TIERS = {"mtime": None, "rx": {}, "num": {}}
+OA_WEIGHT = 4.0  # default boost for a known OA sender (profile/priority.json "oa_weight" overrides; 0 turns it off)
+_OA = {"at": 0.0, "slugs": frozenset()}
+OA_TTL = 300  # seconds: the known-sender set is rebuilt from the ledger at most this often
 
 
 def tiers():
@@ -37,8 +40,45 @@ def tiers():
         return {}
     if _TIERS["mtime"] != m:
         raw = json.load(open(p, encoding="utf-8"))
-        _TIERS.update(mtime=m, rx={k: re.compile(v, re.I) for k, v in raw.items() if not k.startswith("_") and v})
+        _TIERS.update(mtime=m, rx={k: re.compile(v, re.I) for k, v in raw.items() if not k.startswith("_") and v and isinstance(v, str)},
+                      num={k: v for k, v in raw.items() if isinstance(v, (int, float)) and not isinstance(v, bool)})
     return _TIERS["rx"]
+
+
+def oa_weight():
+    """Boost for an OA-sending company: profile/priority.json "oa_weight" (0 = off), else OA_WEIGHT. Moderate on purpose:
+    it reorders a freshness band, it never lifts a job past the cap, spread or fit gates (those run after ordering)."""
+    tiers()
+    return float(_TIERS["num"].get("oa_weight", OA_WEIGHT))
+
+
+def oa_senders():
+    """Company slugs known to send an automated online assessment: companies of outcome events "oa" (what actually
+    happened, from the inbox) plus one name per line in workspace/oa_companies.txt (regen-oa-hunter's verified list).
+    Cached OA_TTL seconds, so scoring stays O(1) per job."""
+    import time
+    if time.time() - _OA["at"] < OA_TTL:
+        return _OA["slugs"]
+    from engine.names import company_slug
+    names = []
+    try:
+        from engine.feedback.events import read
+        names += [e.get("company") for e in read("outcome") if e.get("outcome") == "oa"]
+    except Exception:
+        pass
+    try:
+        from engine.config import WORKSPACE
+        with open(os.path.join(WORKSPACE, "oa_companies.txt"), encoding="utf-8") as f:
+            names += [l.strip() for l in f if l.strip() and not l.startswith("#")]
+    except (OSError, ImportError):
+        pass
+    _OA.update(at=time.time(), slugs=frozenset(x for x in (company_slug(n) for n in names if n) if x))
+    return _OA["slugs"]
+
+
+def _slug(co):
+    from engine.names import company_slug
+    return company_slug(co)
 
 
 def _hours_old(posted):
@@ -81,8 +121,10 @@ def score(job, lane_rates=None):
         parts["sponsor"] = 2
     # user 12-09: OA-first. Companies that send an automated online assessment after applying (profile/priority.json
     # "oa", or a lead tagged oa) lead their freshness band; bands stay strict, so a fresher job still goes first.
-    if (t.get("oa") and t["oa"].search(co)) or job.get("oa") is True:
-        parts["oa"] = 6
+    # 12-14: also companies whose past applications really brought an OA (outcome events) or that regen-oa-hunter listed.
+    w = oa_weight()
+    if w and ((t.get("oa") and t["oa"].search(co)) or job.get("oa") is True or _slug(co) in oa_senders()):
+        parts["oa"] = w
     if (job.get("source") or "").startswith("vc:"):
         parts["startup"] = 1  # user 11-01: YC and fund-portfolio startups too
     # user, 2026-10-10: onsite roles land more often than remote ones; prefer them (Bay Area most), remote still applied

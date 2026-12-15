@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-14 - OA-sender priority from real outcomes, `requeue --drop-human`
+
+- `engine/discovery/priority.py`: the OA factor now also covers companies whose past applications brought an OA (outcome events kind `oa`) and the names in `workspace/oa_companies.txt` (regen-oa-hunter's list), besides the `oa` regex and `oa` lead tag. Weight is `oa_weight` in `profile/priority.json` (default 4, 0 = off; was a fixed 6). It only reorders inside a freshness band; cap, spread and fit gates run after. Verify: `priority_explain` shows `oa` in the parts; `pytest tests/test_priority_oa.py`.
+- `engine/requeue.py`: `engine requeue --drop-human [--apply]` lists (dry by default) or closes parked NEEDS YOU jobs only a human can clear (CAPTCHA, Workday sign-in or account-create failed, video/voice recording, references with nothing on file, label-less field, email-verify/SSO) into `dropped_urls.txt`, one `supervisor` audit event (`drop_human`, with reason) each. Jobs that need a Fact Bank answer and the FLAG airbag are never touched. Verify: `pytest tests/test_requeue.py`.
+
 ## [Unreleased] - 2026-12-13 - Requeue pins, verification-mail race, free-text matching, two desks, docs refresh
 
 - `engine requeue` (714835b): an answered job is pinned to its parked URL, so the replay hits the same posting. Dead parks (role already submitted under another posting, title filtered, refused by the batch builder) are dropped to `workspace/dropped_urls.txt` instead of lingering.

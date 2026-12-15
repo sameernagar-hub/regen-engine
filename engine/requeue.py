@@ -37,7 +37,72 @@ def _drop(urls):
     return new
 
 
-USAGE = "usage: engine requeue [--dry-run]   (no other flags; -h/--help shows this and runs nothing)"
+USAGE = ("usage: engine requeue [--dry-run]\n       engine requeue --drop-human [--apply]   (list, or with --apply close, parked jobs only a human can "
+         "unblock)\n       (no other flags; -h/--help shows this and runs nothing)")
+
+# 12-14 `--drop-human`: parked jobs whose blocker only the human clears are closed as dropped (dropped_urls.txt, like the
+# other dead parks), with a supervisor audit event naming the reason. A job that just needs a Fact Bank answer never matches.
+VIDEO_RX = re.compile(r"video|voice|audio|record(ing)? (a|your|yourself)|record yourself|loom", re.I)
+REFERENCE_RX = re.compile(r"\breferences?\b|\breferee", re.I)
+HUMAN_REASONS = (  # (reason, regex on the park detail)
+    ("captcha / bot check", re.compile(r"captcha|hcaptcha|bot[- ]?check|tick the h|human (check|click)|not a robot", re.I)),
+    ("workday sign-in / account create failed", re.compile(
+        r"sign-?in (was )?(rejected|locked|failed)|account (create|creation) failed|account step", re.I)),
+    ("other human-only (email verify / SSO / no confirmation)", None),  # autodrop.HUMAN_ONLY_RX
+)
+
+
+def human_reason(detail, qs, extras=None, answered=None):
+    """Why this parked job can only be cleared by the human, or None (a question the Fact Bank / presets can answer is
+    never one). `answered(q, extras)` is runner.answer_for; qs = the park's question labels. O(len(detail) + qs)."""
+    from engine.autodrop import HUMAN_ONLY_RX, human_only
+    d = detail or ""
+    if "FLAG airbag" in d:
+        return None
+    for reason, rx in HUMAN_REASONS[:2]:
+        if rx.search(d):
+            return reason
+    have = (lambda q: answered(q, extras or {}) not in (None, "")) if answered else (lambda q: False)
+    for q in qs:
+        if not re.search(r"[A-Za-z0-9]", q or ""):
+            return "label-less field"
+        if VIDEO_RX.search(q) and not have(q):
+            return "video / voice recording"
+        if REFERENCE_RX.search(q) and not have(q):
+            return "references (nothing on file)"
+    if human_only(d):
+        return HUMAN_REASONS[2][0]
+    return None
+
+
+def drop_human(apply=False):
+    """-> {"found", "dropped", "by_reason": {reason: n}, "rows": [{job, url, reason}]}. Dry unless apply. Parked = the
+    latest application event is NEEDS YOU and the URL is not already dropped / requeued after it."""
+    from engine import pipeline
+    from engine.apply.runner import answer_for
+    from engine.feedback.answer_queue import job_extras
+    from engine.feedback.answers import missing_questions
+    from engine.feedback.events import read, record
+    latest = {}
+    for e in read("application"):
+        if e.get("url") and e.get("job") and not e.get("dry"):
+            latest[e["url"]] = e
+    served = {e.get("url"): e.get("ts") or "" for e in read("requeue")}
+    gone, extras, rows = pipeline.dropped_urls(), job_extras(), []
+    for url, e in latest.items():
+        if url in gone or (e.get("status") or "").split(":")[0] != "NEEDS YOU" or served.get(url, "") >= (e.get("ts") or ""):
+            continue
+        detail = e.get("detail") or ""
+        why = human_reason(detail, missing_questions(detail), extras.get(e["job"]), answer_for)
+        if why:
+            rows.append({"job": e["job"], "url": url, "reason": why})
+    by = collections.Counter(r["reason"] for r in rows)
+    done = _drop([r["url"] for r in rows]) if apply and rows else []
+    if apply:
+        for r in rows:
+            if r["url"] in done:
+                record("supervisor", action="drop_human", target=r["job"][:120], reason=r["reason"], url=r["url"])
+    return {"found": len(rows), "dropped": len(done), "by_reason": dict(by.most_common()), "rows": rows}
 
 
 def _queued_ashby():
@@ -150,6 +215,15 @@ def run(dry=False):
 
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    if "--drop-human" in argv:
+        if any(a not in ("--drop-human", "--apply") for a in argv):
+            print(USAGE)
+            return None
+        r = drop_human("--apply" in argv)
+        for x in r["rows"]:
+            print(f"{'dropped' if r['dropped'] else 'would drop'}: {x['job']} | {x['reason']}")
+        print(f"{'applied: ' if '--apply' in argv else 'dry run: '}{r['found']} human-only parked, dropped {r['dropped']}; by reason: {r['by_reason'] or 'none'}")
+        return r
     if "-h" in argv or "--help" in argv or any(a != "--dry-run" for a in argv):  # 12-11: a stray flag never runs
         print(USAGE)
         return None

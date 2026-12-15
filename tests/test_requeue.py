@@ -156,3 +156,33 @@ def test_retry_pins_the_parked_posting(tmp_path, monkeypatch):
     monkeypatch.setattr("engine.feedback.events.read", lambda kind=None: [
         {"kind": "application", "job": "Acmeco - SWE I", "url": "u-new", "resume": "r2.pdf"}])
     assert Q.find_entry("Acmeco - SWE I", "u-new") == {"name": "Acmeco - SWE I", "url": "u-new", "resume": "r2.pdf"}
+
+
+def test_drop_human_dry_then_apply(world):
+    """12-14 --drop-human: human-only parks are listed (dry) and closed with an audit event (--apply); a job that
+    only needs a Fact Bank answer is never touched."""
+    from engine import requeue
+    events, park, tmp = world
+    park("Acme", "SWE", "hCaptcha challenge", url=U.format("acme"))
+    park("Beta", "SWE", "Workday account creation failed", url=U.format("beta"))
+    park("Gamma", "SWE", "NEEDS YOU: unsaved: Record a video introduction", url=U.format("gamma"))
+    park("Delta", "SWE", "NEEDS YOU: Why us? | Years of Python", url=U.format("delta"))
+    r = requeue.drop_human()
+    assert r["found"] == 3 and r["dropped"] == 0 and not (tmp / "dropped_urls.txt").exists()
+    assert set(r["by_reason"]) == {"captcha / bot check", "workday sign-in / account create failed", "video / voice recording"}
+    r = requeue.drop_human(apply=True)
+    assert r["dropped"] == 3
+    assert len((tmp / "dropped_urls.txt").read_text().split()) == 3 and "delta" not in (tmp / "dropped_urls.txt").read_text()
+    aud = [e for e in events if e["kind"] == "supervisor" and e["action"] == "drop_human"]
+    assert len(aud) == 3 and all(a["reason"] for a in aud)
+    assert requeue.drop_human()["found"] == 0  # idempotent
+
+
+def test_human_reason_rules():
+    from engine import requeue
+    no = lambda q, x: ""
+    assert requeue.human_reason("x", ["Provide 2 references"], answered=no) == "references (nothing on file)"
+    assert requeue.human_reason("x", ["Provide 2 references"], answered=lambda q, x: "on file") is None
+    assert requeue.human_reason("x", ["  ?? "], answered=no) == "label-less field"
+    assert requeue.human_reason("FLAG airbag captcha", [], answered=no) is None
+    assert requeue.human_reason("NEEDS YOU: Why us?", ["Why us?"], answered=no) is None
