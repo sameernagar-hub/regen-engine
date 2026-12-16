@@ -7,12 +7,24 @@ until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
 ## 12-15 queue (TOP priority next session, user)
 
-1. **Fuel gauge must feel alive, not a dashboard of numbers** (user 12-15: "it isn't moving, looks like images; we need
-   animations and responsiveness"). Redesign /fuel (apps/web/app/fuel) as a living instrument: liquid in the tanks that
-   sloshes and drains at the real burn rate, needles that sweep, a fuel line from tank to each crew agent that pulses
-   while a run is live, overrun rows that flash, numbers that count up, hover/tap detail, live polling, mobile layout,
-   prefers-reduced-motion respected. Match the fuel rail / gearbox motion language. Budget class M, Captain designs,
-   Mechanic builds; verify in a browser on Render and locally before calling it done.
+1. **Replace /fuel with "Engine stats"** (user 12-15). Not fuel: the site already has the fuel pump / fuel rail
+   animations. Not another dashboard of numbers: the current page "isn't moving, looks like images".
+   - **Concept:** the engine's spec sheet + live diagnostic readout, like a car engine's specifications. Rename the
+     route and nav item (e.g. /stats "Engine stats"), with a redirect from /fuel.
+   - **Detail level:** as detailed as Claude's own context panel (user pasted it as the reference): every part broken
+     down with tokens and % of the whole, e.g. per session/agent: messages, system tools, MCP tools, system prompt,
+     MCP server instructions, deferred tools, autocompact buffer, free space; counts of MCP tools, memory files,
+     custom agents, skills; plus 5-hour and weekly window %, crew runs vs budget class (soft/hard), overruns,
+     tokens per submission / per OA, engine tokens per application = 0. Source: get_usage already returns the context
+     categories, so spend_window should record them with each usage reading.
+   - **Animation:** "running software through the engine and getting all the data": a diagnostic/telemetry run,
+     e.g. a scan line sweeping the spec sheet, rows filling as readings arrive, segmented bars assembling by category,
+     values counting up, a live trace while a crew run is active, overruns flagged as faults. Responsive (hover/tap
+     detail, mobile layout), live polling, prefers-reduced-motion respected.
+   - **How to read this page:** a built-in guide on the page (what each row and color means, soft vs hard limit,
+     budget classes, why engine tokens are 0), not only in the wiki.
+   - Budget class M. Captain designs, Mechanic builds; verify in a browser on Render and locally. Update wiki
+     Token-Budget page and sidebar.
 2. Rebuild images at start (compound-answer fix 8970670, spend tools 58d1186, crew tools allowlist to verify).
 3. Start recording crew spend: parent calls spend_record after every crew run, spend_window at each usage read.
 
