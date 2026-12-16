@@ -1,3 +1,17 @@
+# Handoff: 12-15 CLEAN STOP ~23:30 PST (user asked; 5h usage 71%). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 16 submitted today (966 -> 982).
+#   Run (~1 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~0.9-1.0 GB free vs 1.5 GB reserve; user kept the reserve).
+#   Submitted 16: Greenhouse 12, Ashby 4; answered by engine 7, Shadow 9. Final statuses: 16 SUBMITTED, 15 NEEDS YOU, 58 SKIPPED, 7 FAILED, 1 ERROR.
+#   Shipped + PUSHED: 080e804 per-company caps (one tenant 10/day); 8970670 compound "X and Y" skill questions need every tech in the Fact Bank;
+#     e40e45f docs/TOKEN_BUDGET.md (soft/hard limits, budget classes XS-L) + wiki page; 58d1186 /fuel page + spend_record/spend_window MCP + /api/spend;
+#     51b167a sample spend.json dates; 4758d01/53ced92 NEXT_STEPS 12-15 queue. Live on Render: /fuel (to be replaced by "Engine stats").
+#   NOT in the image: 8970670, 58d1186 -> REBUILD IMAGES before the next start. Crew agents got a tools: allowlist (verify it applies in the new session).
+#   Budget: 5h 20% -> 71% (51 pp), weekly 45% -> 52%. Crew subagent_tokens: Captain cycle 134k, Captain review 140k (resumed: reloads its transcript,
+#     over S hard), Captain design 85k, Treasurer 72k, Mechanic fix 83k, Mechanic build 80k, Scout smoke test 66k = ~660k, ~41k per submission.
+#     Engine token cost per application: 0. Lesson: start a fresh agent instead of resuming a long one.
+#   Inbox: 18 rejections, 12 confirmations, 2 scams; the 1 "offer" is a volunteer-org relieving-letter mail (misclassified; exclude that sender domain).
+#   Next: docs/NEXT_STEPS.md 12-15 queue: (1) Engine stats page (replaces /fuel), (2) rebuild images, (3) start recording crew spend.
+#     User to-dos: pending OA due Fri 12-18 10pm PT (check: the same company rejected a different req); claude-mem /login.
+
 # Handoff: 12-14 CLEAN STOP ~21:45 PST (80% of 5h). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 19 submitted today (947 -> 966).
 #   Run (~1 h 10 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~1.4 GB free vs 1.5 GB reserve).
 #   Shipped: dd20416 OA-sender priority (oa_weight 4) + `engine requeue --drop-human` (dry by default; NOT applied: needs the user);
