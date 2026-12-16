@@ -91,6 +91,7 @@ export default function FuelRail() {
         <p>Gold is firing. Amber means the valve is shut, and hovering tells you why: Shadow hasn't earned that rung yet,
           today's budget is spent, or you paused it. A job that fails three times drops into the sump instead of looping
           forever. Hit any injector to fire it by hand. Nothing gets past the ladder or the kill switch.</p>
+        <p className="dim small">Claude fuel: see <a href="/fuel">/fuel</a> (runs per day here are not tokens).</p>
       </header>
       {msg && <p className="note" role="status">{msg}</p>}
 

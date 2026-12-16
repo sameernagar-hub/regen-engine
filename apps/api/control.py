@@ -500,6 +500,13 @@ def shadow_agents():
     return {"graph": g, "counts": agents.count(g), "plan": agents.plan()}
 
 
+@router.get("/spend")
+def spend_get():
+    """The fuel gauge (engine/spend.py): Claude 5-hour / weekly usage, burn rate, per-run token spend vs budget class."""
+    from engine import spend
+    return spend.status()
+
+
 @router.get("/control/orchestrator")
 def orchestrator_get():
     """The agent orchestrator (engine/orchestrator.py): every agent with its schedule, ladder level, budget and pause

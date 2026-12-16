@@ -25,7 +25,7 @@ const load = (name: string) => {
 const getManifest = () => (manifest ??= load("manifest.json"));
 
 // Move every timestamp by (now - generated), so "3 min ago" stays 3 min ago on every visit.
-const TIME_KEYS = new Set(["t", "ts", "updated", "created", "started", "finished", "last_poll", "last_post", "marked"]);
+const TIME_KEYS = new Set(["t", "ts", "updated", "created", "started", "finished", "last_poll", "last_post", "marked", "dry_at", "h5_resets"]);
 const ISO = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})/;
 const pad = (n: number) => String(n).padStart(2, "0");
 const isoLocal = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;

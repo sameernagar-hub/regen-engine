@@ -26,7 +26,8 @@
   "/api/control/mcp": "control_mcp.json",
   "/api/rules": "rules.json",
   "/api/control/bigtech": "control_bigtech.json",
-  "/api/control/discover": "control_discover.json"
+  "/api/control/discover": "control_discover.json",
+  "/api/spend": "spend.json"
  },
  "jobs": {
   "https://boards.example.com/greenhouse/lumenfold/jobs/4001000": "178303a4343e.json",

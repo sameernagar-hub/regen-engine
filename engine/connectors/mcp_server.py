@@ -252,6 +252,30 @@ def inbox_record(messages: list[dict], kind: str = "") -> dict:
 
 
 
+@mcp.tool(description="Record one finished crew run's Claude token cost (the PARENT agent calls this from subagent_tokens, never "
+                      "the agent itself): agent, model, cls (XS/S/M/L), tokens, tools, dur_s, h5_start/h5_end (5-hour %), cycle. "
+                      "Fills the soft/hard limits from the class and marks the overrun. Counts only, never prompt text. "
+                      "Needs REGEN_MCP_WRITE=1.")
+def spend_record(agent: str, model: str, cls: str, tokens: int, tools: int = 0, dur_s: int = 0,
+                 h5_start: float | None = None, h5_end: float | None = None, cycle: int | None = None) -> dict:
+    if not WRITE:
+        return {"error": "writes are disabled for this MCP server (set REGEN_MCP_WRITE=1)"}
+    from engine import spend
+    try:
+        return spend.record(agent, model, cls, tokens, tools, dur_s, h5_start, h5_end, cycle)
+    except ValueError as e:
+        return {"error": str(e)}
+
+
+@mcp.tool(description="Record one Claude usage reading (5-hour %, weekly %, when the 5-hour window resets) so the fuel gauge "
+                      "can show the burn rate in pp/h. Needs REGEN_MCP_WRITE=1.")
+def spend_window(h5_pct: float, week_pct: float, h5_resets: str | None = None) -> dict:
+    if not WRITE:
+        return {"error": "writes are disabled for this MCP server (set REGEN_MCP_WRITE=1)"}
+    from engine import spend
+    return spend.window(h5_pct, week_pct, h5_resets)
+
+
 @mcp.tool(description="Outreach drafts for recent submissions at tier companies and startups: subject, body (template "
                       "lines + Fact Bank entries that application's resume used), and a Gmail compose link. Nothing is "
                       "sent; the user adds the recipient. rebuild=True regenerates them (needs REGEN_MCP_WRITE=1).")

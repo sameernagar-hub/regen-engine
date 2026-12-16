@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-15 - Fuel gauge (Claude token spend page)
+
+- `engine/spend.py`, `GET /api/spend`, MCP `spend_record` / `spend_window`, `apps/web/app/fuel/page.tsx`, `scripts/proxy_dataset.py` (`public/proxy/spend.json`, synthetic), `docs/wiki/Token-Budget.md`: a "Fuel gauge" page after "Fuel rail": 5-hour / weekly / cycle tanks with dry-at from the burn rate, tokens per submission and OA, engine tokens (0), a budget-vs-actual bar per crew run (over-budget rows red), crew leaderboard, overrun log; the Fuel rail page links to it. Why: user 12-15, see where Claude tokens go against the class budgets. Counts only (agent, model, class, tokens), never prompt text; recorded by the parent agent, not the measured agent. Verify: `python -m pytest -q tests/test_spend_1215.py`, `cd apps/web && npx tsc --noEmit`, open `/fuel`. Not done: Postgres view for the ledger copy (data is JSONL under `workspace/spend/`), per-agent `yield` is empty on live data.
+
 ## [Unreleased] - 2026-12-15 - Token budget policy, compound skill answers
 
 - `docs/TOKEN_BUDGET.md`: every task (main, Captain, crew) gets a token budget with a soft and a hard limit by budget class (XS/S/M/L), metered by the parent agent from `subagent_tokens`, with a global quota guard at 70%/80% of the 5-hour window and a glossary of the terms. Why: user 12-15, keep Claude usage on applying. Verify: read the doc; the same rule is the first section of every REGEN skill and crew agent.

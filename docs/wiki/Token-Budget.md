@@ -52,3 +52,10 @@ start nothing new, report done + remaining. Hard: terminate immediately, report 
 - Defer image rebuilds to the next start when host memory is low (~8 pp saved).
 - Skip Scout unless the queue is under 150. (Lookout still runs once every run: user rule 12-14.)
 - Prefer `engine_status` over `fleet_status` for routine reads (~5k tokens per read).
+
+## Fuel gauge page
+
+The control room page `/fuel` ("Fuel gauge", after "Fuel rail" in the nav) shows Claude's own fuel: tanks for the 5-hour %, the weekly % and tokens this cycle (amber from 70%, red from 80%, "dry at ~HH:MM" from the burn rate), tokens per submission and per OA, engine tokens per application (always 0: the engine makes no LLM calls), overruns today, one budget-vs-actual bar per crew run (soft and hard ticks), a crew leaderboard and the overrun log.
+- Data: `GET /api/spend` (`engine/spend.py`, files `workspace/spend/runs.jsonl` and `window.jsonl`). Counts only: agent, model, class, tokens, tools, duration, 5-hour % at start and end. Never prompt text.
+- Written by the PARENT agent (main or Captain), never by the agent being measured: MCP `spend_record(agent, model, cls, tokens, tools, dur_s, h5_start, h5_end, cycle)` after each run, from `subagent_tokens` (soft/hard come from the class table, `overrun` is null, "soft" or "hard"), and `spend_window(h5_pct, week_pct, h5_resets)` after each `get_usage` reading (two readings give the burn rate in pp/h). Both need `REGEN_MCP_WRITE=1`.
+- Public site: `public/proxy/spend.json` is synthetic (banner "sample fuel log, live Claude usage is only on your machine"); with nothing recorded the tanks are grey ("no spend recorded yet").

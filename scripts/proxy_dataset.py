@@ -65,6 +65,33 @@ TERMS = ["python", "typescript", "react", "postgresql", "kafka", "aws", "docker"
          "rag", "airflow", "dbt", "graphql", "system design", "distributed systems", "observability"]
 
 
+def spend_sample(now):
+    """Synthetic fuel gauge (12-15): the shape of /api/spend with invented runs. Live Claude usage stays on the machine."""
+    from engine.spend import CLASSES, GUARD
+    iso = lambda t: time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t))
+    plan = [("regen-shadow", "sonnet", "S", 46000, 38, 410), ("regen-scout", "haiku", "S", 31000, 22, 300),
+            ("regen-mechanic", "sonnet", "XS", 23500, 12, 150), ("regen-captain", "opus", "M", 168000, 64, 1500),
+            ("regen-lookout", "haiku", "XS", 8200, 9, 90), ("regen-tailor", "sonnet", "S", 52000, 30, 520)]
+    runs, h5 = [], 36.0
+    for i, (a, m, c, tok, tools, dur) in enumerate(plan):
+        soft, hard = CLASSES[c]
+        end = h5 + tok / 40000
+        runs.append({"t": iso(now - (len(plan) - i) * 1500), "agent": a, "model": m, "class": c, "tokens": tok, "soft": soft,
+                     "hard": hard, "tools": tools, "dur_s": dur, "overrun": "hard" if tok > hard else "soft" if tok > soft else None,
+                     "h5_start": round(h5, 1), "h5_end": round(end, 1), "cycle": 7})
+        h5 = end
+    runs.reverse()
+    crew = [{"agent": a, "runs_7d": n, "avg_tokens": t, "yield": y} for a, n, t, y in
+            [("regen-scout", 5, 31000, {"boards": 24}), ("regen-shadow", 9, 44000, {"answers": 61}),
+             ("regen-mechanic", 3, 21000, {"fixes": 3}), ("regen-lookout", 7, 8500, {"mails": 42})]]
+    return {"ts": now, "synthetic": True,
+            "window": {"h5_pct": 41, "week_pct": 22, "h5_resets": iso(now + 7200), "burn_pp_per_h": 6.5,
+                       "dry_at": iso(now + 9.0 * 3600), "guard": dict(GUARD)},
+            "per": {"submissions_today": 19, "oas_today": 1, "tokens_today": sum(r["tokens"] for r in runs), "engine_tokens": 0,
+                    "tokens_per_submission": 16500, "tokens_per_oa": 329000},
+            "runs": runs, "crew": crew}
+
+
 def profile(d):
     """A complete fictional profile in the real file formats (profile.example shows the same keys)."""
     os.makedirs(d, exist_ok=True)
@@ -482,6 +509,8 @@ def main():
             body["servers"][0].pop("error", None)
         json.dump(body, open(os.path.join(OUT, name), "w", encoding="utf-8"), separators=(",", ":"))
         manifest["routes"][r.split("?")[0]] = name
+    json.dump(spend_sample(now), open(os.path.join(OUT, "spend.json"), "w", encoding="utf-8"), separators=(",", ":"))
+    manifest["routes"]["/api/spend"] = "spend.json"
     for j in jobs:
         res = c.get("/api/job", params={"url": j["url"]})
         if res.status_code == 200:
