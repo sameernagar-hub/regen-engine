@@ -5,7 +5,18 @@ Status: ACTIVE since 2026-11-07 (added by the user). Followed strictly. (The v2.
 Read this at the start of every session, before docs/HANDOFF.md. It overrides the HANDOFF "NEXT SESSION" order
 until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
-## 12-11 queue (TOP priority next session; wrong answers the gate caught on 12-11 replays, none submitted)
+## 12-15 queue (TOP priority next session, user)
+
+1. **Fuel gauge must feel alive, not a dashboard of numbers** (user 12-15: "it isn't moving, looks like images; we need
+   animations and responsiveness"). Redesign /fuel (apps/web/app/fuel) as a living instrument: liquid in the tanks that
+   sloshes and drains at the real burn rate, needles that sweep, a fuel line from tank to each crew agent that pulses
+   while a run is live, overrun rows that flash, numbers that count up, hover/tap detail, live polling, mobile layout,
+   prefers-reduced-motion respected. Match the fuel rail / gearbox motion language. Budget class M, Captain designs,
+   Mechanic builds; verify in a browser on Render and locally before calling it done.
+2. Rebuild images at start (compound-answer fix 8970670, spend tools 58d1186, crew tools allowlist to verify).
+3. Start recording crew spend: parent calls spend_record after every crew run, spend_window at each usage read.
+
+## 12-11 queue (wrong answers the gate caught on 12-11 replays, none submitted)
 
 1. **Years-of-experience in a non-software domain** (e.g. "years of insurance brokerage experience") was answered 3 from the
    years_experience preset: domain-specific experience must come from the Fact Bank only, else 0 / None.
