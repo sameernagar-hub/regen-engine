@@ -442,9 +442,27 @@ def experience_answer(label):
     b = None if m else BUILT_Q.search(" ".join(label.split()))
     if not m and not b:
         return None
+    raw = (m.group(6) if m else b.group(4))
+    parts = _named_techs(raw)
+    if len(parts) > 1:
+        # 12-15 (Fashion Nova): "experience with AWS and GCP" got Yes from AWS alone. Every named tech must pass.
+        return "Yes" if all(_experience_one(x, m, b) for x in parts) else None
+    return "Yes" if _experience_one(raw, m, b) else None
+
+
+def _named_techs(raw):
+    """Techs a question joins with and / & / commas / "as well as" (all required). "or" keeps any-match (returns []).
+    Only parts that name a tech (Capitalized / ALLCAPS / has + or #) count; descriptive verb phrases do not."""
+    if re.search(r"\bor\b|\band/or\b", raw, re.I):
+        return []
+    parts = [x.strip(" .") for x in re.split(r",|&|\band\b|\bas well as\b|\bplus\b", raw, flags=re.I) if x.strip(" .")]
+    return [x for x in parts if any(re.match(r"[A-Z]", w) or re.search(r"[+#]", w) for w in x.split())]
+
+
+def _experience_one(raw, m, b):
     from engine.tailoring.tailor import vocabulary, _hits
     vocab = vocabulary()
-    phrase = (m.group(6) if m else b.group(4)).lower()
+    phrase = raw.lower()
     if _hits(phrase, vocab):
         return "Yes"
     if re.search(r"\bgit(hub|lab)?\b", phrase) and str(P.get("github") or "").startswith("http"):
@@ -471,7 +489,11 @@ def years_yesno(label):
     if n > int(P["years_experience"]):
         return "No"
     rest = re.sub(r"^(professional |relevant |hands.on |industry )*experience\s*", "", m.group(8).strip(), flags=re.I)
-    return experience_answer(f"Do you have experience with {rest}?")
+    ans = experience_answer(f"Do you have experience with {rest}?")
+    parts = _named_techs(rest)
+    if ans is None and len(parts) > 1 and any(experience_answer(f"Do you have experience with {x}?") == "Yes" for x in parts):
+        return "No"  # 12-15: some named techs are on file, at least one is not -> the compound claim is false
+    return ans
 
 
 # "Do you live in one of the following states ...? Arizona, California, ..." -> your state is in the list or not
