@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-15 - Token budget policy, compound skill answers
+
+- `docs/TOKEN_BUDGET.md`: every task (main, Captain, crew) gets a token budget with a soft and a hard limit by budget class (XS/S/M/L), metered by the parent agent from `subagent_tokens`, with a global quota guard at 70%/80% of the 5-hour window and a glossary of the terms. Why: user 12-15, keep Claude usage on applying. Verify: read the doc; the same rule is the first section of every REGEN skill and crew agent.
+- `engine/apply/runner.py` (8970670): "X and Y" experience questions answer Yes only if every named tech is in the Fact Bank ("or" keeps any-match). Why: Fashion Nova "AWS and GCP" got Yes with no GCP on file. Verify: `python -m pytest -q tests/test_compound_skills.py`.
+
 ## [Unreleased] - 2026-12-14 - Answer fixes from today's submissions
 
 - `engine/apply/runner.py`, `engine/safety.py`, `engine/apply/drafts.py`: (1) authorization questions worded "for any employer / without restriction / indefinite basis / do not offer sponsorship / without current or future sponsorship" take the sponsorship-aware answer (No on OPT) and the airbag FLAGs a Yes; (2) "how many years" limited to a field or industry the Fact Bank does not show (Information Security Engineering, fintech/exchange SRE, insurance brokerage) answers 0, not total years; (3) a license-list box answers None, a self-rating answers the most positive option, and neither (nor a list field) is ever drafted from a resume summary; an experience question needs a third of its topics in one fact (or an adjacent one: hallucinations -> evaluation/guardrails); (4) "able to meet all job requirements ... with or without reasonable accommodations" answers Yes (presets onsite). Verify: `python -m pytest -q tests/test_answers_1214.py`.
