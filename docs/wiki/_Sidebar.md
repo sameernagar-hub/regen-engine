@@ -32,6 +32,7 @@
 - [Running the engine](Running)
 - [Configuration](Configuration)
 - [Truthfulness and safety](Truthfulness-and-Safety)
+- [Token budget](Token-Budget)
 - [Algorithms](Algorithms)
 - [Testing](Testing)
 - [Coding standards](https://github.com/sameernagar-hub/regen-engine/blob/main/docs/CODING_STANDARDS.md)
