@@ -83,6 +83,14 @@ def check_rate(company, max_per_day=None, max_per_company=3):
         out.append(f"daily cap reached ({len(subs)}/{max_per_day}); raise REGEN_MAX_PER_DAY if intended")
     from engine.names import company_slug
     same = [e for e in subs if company_slug(e.get("job", "").split(" - ")[0]) == company_slug(company)]
+    # 12-14 user: per-company daily caps, the user's own call per company: workspace/company_caps.json {"salesforce": 10}
+    try:
+        with open(os.path.join(WORKSPACE, "company_caps.json"), encoding="utf-8") as fh:
+            caps = {company_slug(k): int(v) for k, v in json.load(fh).items()}
+        if company:
+            max_per_company = caps.get(company_slug(company), max_per_company)
+    except (OSError, ValueError, AttributeError, TypeError):
+        pass
     if company and len(same) >= max_per_company:
         out.append(f"{len(same)} submissions to {company} today already")
     return out
