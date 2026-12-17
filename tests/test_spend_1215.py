@@ -67,3 +67,49 @@ def test_mcp_write_gate(ws, monkeypatch):
     assert "error" in M.spend_record("a", "m", "S", 1)
     monkeypatch.setattr(M, "WRITE", True)
     assert M.spend_record("a", "m", "S", 60_000)["overrun"] == "soft"
+
+
+CTX = {"tokensUsed": 174471, "contextWindow": 400000, "percentUsed": 44, "autoCompactsAtPercent": 92,
+       "categories": [{"name": "Messages", "tokens": 93762, "percent": 23}, {"name": "System tools", "tokens": 24834, "percent": 6},
+                      {"name": "x" * 90, "tokens": 5, "percent": 0.1, "text": "never stored"}, {"name": "bad", "tokens": "n/a"}],
+       "counts": {"MCP tools": 61, "junk": "x"}, "prompt": "never stored"}
+
+
+def test_window_context_categories(ws):
+    now = time.time()
+    spend.window(40, 20, now=now - 3600)                 # an old-style row without context stays valid
+    row = spend.window(46, 21, "2026-12-16T20:00:00", now=now, context=CTX)
+    c = row["context"]
+    assert c["tokens_used"] == 174471 and c["window"] == 400000 and c["autocompact_pct"] == 92
+    assert [x["name"][:8] for x in c["categories"]] == ["Messages", "System t", "x" * 8]  # bad row dropped, name capped
+    assert len(c["categories"][2]["name"]) == 40 and set(c["categories"][0]) == {"name", "tokens", "percent"}
+    assert c["counts"] == {"MCP tools": 61} and "prompt" not in c and "text" not in c["categories"][2]
+    s = spend.status(now)
+    assert s["context"]["categories"][0]["tokens"] == 93762 and s["context_trace"][-1]["used"] == 174471
+    assert s["window"]["burn_pp_per_h"] == 6.0 and s["window"]["h5_pct"] == 46.0
+
+
+def test_status_without_context_is_backward_compatible(ws):
+    spend.window(10, 5, now=time.time())
+    s = spend.status()
+    assert s["context"] is None and s["context_trace"] == [] and s["window"]["h5_pct"] == 10.0
+
+
+def test_crew_overruns_counted(ws):
+    spend.record("regen-mechanic", "sonnet", "XS", 23_500)
+    spend.record("regen-mechanic", "sonnet", "XS", 5_000)
+    assert spend.status()["crew"][0]["overruns"] == 1
+
+
+def test_proxy_context_sample():
+    p = os.path.join(os.path.dirname(__file__), "..", "apps", "web", "public", "proxy", "spend.json")
+    d = json.load(open(p))
+    c = d["context"]
+    assert len(c["categories"]) >= 6 and c["window"] and sum(x["tokens"] for x in c["categories"]) == c["tokens_used"]
+    assert len(d["context_trace"]) >= 2
+
+
+def test_mcp_spend_window_context(ws, monkeypatch):
+    from engine.connectors import mcp_server as M
+    monkeypatch.setattr(M, "WRITE", True)
+    assert M.spend_window(30, 10, None, CTX)["context"]["categories"][0]["name"] == "Messages"

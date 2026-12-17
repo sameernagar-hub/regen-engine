@@ -268,12 +268,13 @@ def spend_record(agent: str, model: str, cls: str, tokens: int, tools: int = 0, 
 
 
 @mcp.tool(description="Record one Claude usage reading (5-hour %, weekly %, when the 5-hour window resets) so the fuel gauge "
-                      "can show the burn rate in pp/h. Needs REGEN_MCP_WRITE=1.")
-def spend_window(h5_pct: float, week_pct: float, h5_resets: str | None = None) -> dict:
+                      "can show the burn rate in pp/h. Optional context = the get_usage `context` object (tokensUsed, contextWindow, "
+                      "percentUsed, categories[name,tokens,percent]) for the Engine stats breakdown; counts only. Needs REGEN_MCP_WRITE=1.")
+def spend_window(h5_pct: float, week_pct: float, h5_resets: str | None = None, context: dict | None = None) -> dict:
     if not WRITE:
         return {"error": "writes are disabled for this MCP server (set REGEN_MCP_WRITE=1)"}
     from engine import spend
-    return spend.window(h5_pct, week_pct, h5_resets)
+    return spend.window(h5_pct, week_pct, h5_resets, context=context)
 
 
 @mcp.tool(description="Outreach drafts for recent submissions at tier companies and startups: subject, body (template "

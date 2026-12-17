@@ -1,4 +1,4 @@
-"""Fuel gauge data (12-15): what each crew run cost in Claude tokens, against its budget class, plus the 5-hour /
+"""Engine stats data (12-15): what each crew run cost in Claude tokens, against its budget class, plus the 5-hour /
 weekly window readings. Counts only: agent, model, class, token count, tool count, duration. Never prompt text.
 
   workspace/spend/runs.jsonl     one line per finished crew run (written by the PARENT agent from subagent_tokens)
@@ -56,8 +56,33 @@ def record(agent, model, cls, tokens, tools=0, dur_s=0, h5_start=None, h5_end=No
     return row
 
 
-def window(h5_pct, week_pct, h5_resets=None, now=None):
+def clean_context(ctx):
+    """Context panel counts as get_usage returns them: {tokensUsed|tokens_used, contextWindow|window, percentUsed|percent,
+    autoCompactsAtPercent|autocompact_pct, categories:[{name, tokens, percent}]}. Numbers and short names only, never text."""
+    if not isinstance(ctx, dict):
+        return None
+    g = lambda *ks: next((ctx[k] for k in ks if ctx.get(k) is not None), None)
+    num = lambda v: int(v) if isinstance(v, (int, float)) and not isinstance(v, bool) and v >= 0 else None
+    cats = []
+    for c in (ctx.get("categories") or [])[:24]:
+        if isinstance(c, dict) and num(c.get("tokens")) is not None:
+            pc = c.get("percent")
+            cats.append({"name": str(c.get("name", ""))[:40], "tokens": num(c["tokens"]),
+                         "percent": round(float(pc), 1) if isinstance(pc, (int, float)) and not isinstance(pc, bool) else None})
+    out = {"tokens_used": num(g("tokensUsed", "tokens_used")), "window": num(g("contextWindow", "window")),
+           "percent": num(g("percentUsed", "percent")), "autocompact_pct": num(g("autoCompactsAtPercent", "autocompact_pct")),
+           "categories": cats}
+    counts = ctx.get("counts")  # optional: {"MCP tools": 61, "Skills": 12, ...} how many of each part is loaded
+    if isinstance(counts, dict):
+        out["counts"] = {str(k)[:40]: num(v) for k, v in list(counts.items())[:16] if num(v) is not None}
+    return out if cats or out["tokens_used"] is not None else None
+
+
+def window(h5_pct, week_pct, h5_resets=None, now=None, context=None):
     row = {"t": now or time.time(), "h5_pct": float(h5_pct), "week_pct": float(week_pct), "h5_resets": h5_resets}
+    ctx = clean_context(context)
+    if ctx:
+        row["context"] = ctx  # optional: older rows have none
     append_line(os.path.join(_dir(), "window.jsonl"), row)
     return row
 
@@ -99,7 +124,13 @@ def status(now=None):
     for r in runs:
         if r["t"] >= now - 7 * 86400:
             crew.setdefault(r["agent"], []).append(r["tokens"])
-    return {"ts": now, "synthetic": False,
+    cs = [r for r in snaps if r.get("context")]
+    context = None
+    if cs:
+        c = max(cs, key=lambda r: r["t"])
+        context = {**c["context"], "t": _iso(c["t"])}
+    trace = [{"t": _iso(r["t"]), "used": r["context"].get("tokens_used"), "h5": r["h5_pct"]} for r in sorted(cs, key=lambda r: r["t"])[-30:]]
+    return {"ts": now, "synthetic": False, "context": context, "context_trace": trace,
             "window": {"h5_pct": last["h5_pct"] if last else None, "week_pct": last["week_pct"] if last else None,
                        "h5_resets": last.get("h5_resets") if last else None, "burn_pp_per_h": rate, "dry_at": dry,
                        "guard": dict(GUARD)},
@@ -107,5 +138,5 @@ def status(now=None):
                     "tokens_per_submission": round(toks / sub) if sub else None,
                     "tokens_per_oa": round(toks / oas) if oas else None},
             "runs": [{**r, "t": _iso(r["t"])} for r in sorted(runs, key=lambda r: -r["t"])[:40]],
-            "crew": [{"agent": a, "runs_7d": len(v), "avg_tokens": round(sum(v) / len(v)), "yield": {}}
+            "crew": [{"agent": a, "runs_7d": len(v), "avg_tokens": round(sum(v) / len(v)), "yield": {}, "overruns": sum(1 for x in runs if x["agent"] == a and x["t"] >= now - 7 * 86400 and x.get("overrun"))}
                      for a, v in sorted(crew.items())]}

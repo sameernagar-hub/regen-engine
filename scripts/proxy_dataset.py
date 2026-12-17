@@ -84,7 +84,16 @@ def spend_sample(now):
     crew = [{"agent": a, "runs_7d": n, "avg_tokens": t, "yield": y} for a, n, t, y in
             [("regen-scout", 5, 31000, {"boards": 24}), ("regen-shadow", 9, 44000, {"answers": 61}),
              ("regen-mechanic", 3, 21000, {"fixes": 3}), ("regen-lookout", 7, 8500, {"mails": 42})]]
-    return {"ts": now, "synthetic": True,
+    cats = [("Messages", 93762), ("System tools", 24834), ("MCP tools", 23997), ("System prompt", 11720), ("Skills", 9967),
+            ("MCP server instructions", 6153), ("Deferred tools", 4210), ("Memory files", 3180)]
+    used = sum(t for _, t in cats)
+    context = {"tokens_used": used, "window": 400000, "percent": round(used / 4000), "autocompact_pct": 92,
+               "counts": {"MCP tools": 61, "Memory files": 9, "Custom agents": 10, "Skills": 14}, "t": iso(now - 120),
+               "categories": [{"name": n, "tokens": t, "percent": round(t / 4000, 1)} for n, t in cats]}
+    trace = [{"t": iso(now - (24 - i) * 600), "used": int(used * (0.35 + 0.65 * i / 23)), "h5": round(32 + 9 * i / 23, 1)} for i in range(24)]
+    for c in crew:
+        c["overruns"] = {"regen-mechanic": 1}.get(c["agent"], 0)
+    return {"ts": now, "synthetic": True, "context": context, "context_trace": trace,
             "window": {"h5_pct": 41, "week_pct": 22, "h5_resets": iso(now + 7200), "burn_pp_per_h": 6.5,
                        "dry_at": iso(now + 9.0 * 3600), "guard": dict(GUARD)},
             "per": {"submissions_today": 19, "oas_today": 1, "tokens_today": sum(r["tokens"] for r in runs), "engine_tokens": 0,

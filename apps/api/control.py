@@ -502,7 +502,7 @@ def shadow_agents():
 
 @router.get("/spend")
 def spend_get():
-    """The fuel gauge (engine/spend.py): Claude 5-hour / weekly usage, burn rate, per-run token spend vs budget class."""
+    """Engine stats (engine/spend.py): Claude 5-hour / weekly usage, burn rate, per-run token spend vs budget class."""
     from engine import spend
     return spend.status()
 

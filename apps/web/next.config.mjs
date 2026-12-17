@@ -7,6 +7,9 @@ const DESK = process.env.NEXT_PUBLIC_REGEN_DESK || "http://127.0.0.1:6080";
 export default {
   output: "standalone",
   poweredByHeader: false,
+  async redirects() {
+    return [{ source: "/fuel", destination: "/stats", permanent: true }];
+  },
   async headers() {
     const local = process.env.NEXT_PUBLIC_REGEN_MODE !== "public";
     const api = local ? ` ${API}` : "";

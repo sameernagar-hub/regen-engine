@@ -7,7 +7,7 @@ until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
 ## 12-15 queue (TOP priority next session, user)
 
-1. **Replace /fuel with "Engine stats"** (user 12-15). Not fuel: the site already has the fuel pump / fuel rail
+1. **DONE 12-16 (local commit, not pushed): Replace /fuel with "Engine stats"** (user 12-15). Not fuel: the site already has the fuel pump / fuel rail
    animations. Not another dashboard of numbers: the current page "isn't moving, looks like images".
    - **Concept:** the engine's spec sheet + live diagnostic readout, like a car engine's specifications. Rename the
      route and nav item (e.g. /stats "Engine stats"), with a redirect from /fuel.
