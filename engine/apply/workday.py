@@ -75,6 +75,13 @@ def not_a_question(label):
     return bool(NOT_A_QUESTION.search((label or "").strip()))
 
 
+def page_errors(page):
+    """Visible error / alert texts after Next. [role=alert] also carries the upload widget's success banner, which is
+    not an error (12-16: a finished upload parked Travelers as NEEDS YOU)."""
+    errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
+    return [e for e in errs if e and not not_a_question(e)]
+
+
 def _label(page, el):
     """The question text for one control: its formField container's label/legend, else aria-label."""
     return (el.evaluate("""e => { const w = e.closest("[data-automation-id^='formField-'], fieldset, li, div");
@@ -722,7 +729,7 @@ def walk(page, job, log, submit=SUBMIT):
         if not nxt:
             return "FAILED: no Next or Submit button on step " + str(step + 1)
         nxt.click(); page.wait_for_timeout(2500)
-        errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
+        errs = page_errors(page)
         if errs and any("required" in e.lower() for e in errs) and not job.get("_refilled_" + str(step)):
             job["_refilled_" + str(step)] = True  # a field rendered late or a widget missed: one more pass over this page
             settle(page, 4000)
@@ -731,7 +738,7 @@ def walk(page, job, log, submit=SUBMIT):
                 nxt = page.query_selector(NEXT)
                 if nxt:
                     nxt.click(); page.wait_for_timeout(2500)
-                    errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
+                    errs = page_errors(page)
         if errs:
             return "NEEDS YOU: " + " | ".join(errs[:5])
     return "FAILED: more than %d wizard steps" % MAX_STEPS

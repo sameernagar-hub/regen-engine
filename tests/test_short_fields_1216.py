@@ -53,3 +53,18 @@ def test_upload_status_is_not_a_question():
     assert not not_a_question("Year")
     assert not not_a_question("Why do you want to work here?")
     assert not not_a_question("Please upload your resume (PDF)")
+
+
+def test_page_errors_skip_upload_banner():
+    from engine.apply.workday import page_errors
+
+    class El:
+        def __init__(self, t): self.t = t
+        def inner_text(self): return self.t
+        def is_visible(self): return True
+
+    class Page:
+        def query_selector_all(self, sel):
+            return [El("Resume_acme_R-1_x.pdf: Successfully Uploaded!"), El("Error: Phone Number is required")]
+
+    assert page_errors(Page()) == ["Error: Phone Number is required"]
