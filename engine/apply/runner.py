@@ -798,7 +798,24 @@ HUMAN_ONLY_Q = re.compile(r"if you('| a)re (a )?human,? (please )?leave (this|it
                           r"leave (this|it)( line| field)? (blank|empty) if you('| a)re (a )?human|\bhoneypot\b", re.I)
 
 
+MEMBERSHIP_Q = re.compile(r"member(ship)?s? (of|in)\b.{0,60}(organi[sz]ations?|associations?|societ|bod(y|ies))|"
+                          r"(national|professional|international|industry|trade) (organi[sz]ations?|associations?|societ(y|ies))", re.I)
+
+
 def answer(label, job, field=None):
+    """12-16: the guard around _answer(). A short-value field (username, ID, year, month, number, membership list; or an
+    input whose type / maxlength / pattern says so) never receives prose: no truthful value -> None (empty / NEEDS YOU).
+    A membership question with nothing on file answers "None"."""
+    ans = _answer(label, job, field)
+    if ans is None and MEMBERSHIP_Q.search(label or "") and not drafts.NEVER.search(label or ""):
+        return "None"
+    if ans is not None and not str(ans).startswith("__") and drafts.is_prose(ans) and drafts.is_short_field(label, field):
+        job.setdefault("_drafted", [])
+        return "None" if MEMBERSHIP_Q.search(label or "") else None
+    return ans
+
+
+def _answer(label, job, field=None):
     """Presets / approved answers / rules, the job's note for "why us", derived facts, a Fact Bank draft for open
     questions, then (autofill) yes/no defaults and drafts for any remaining non-sensitive text box."""
     if HUMAN_ONLY_Q.search(label):

@@ -47,6 +47,38 @@ NOT_ESSAY = re.compile(r"twitter|^\W*x\W*(url|handle|profile)?\W*$|scholar|portf
                        r"preferred (first |last )?name|nickname|timezone|time zone|"
                        # 12-14: lists, licenses and self-ratings are never a resume summary (Clear Street, Appian)
                        r"list of|licen[sc]es?|certifications? (you|that)|\brate\b|\brating\b|on a scale|how (well|strong)", re.I)
+# 12-16: short-value fields never get prose (a "<Company> Username" box and "member of national organizations" got the resume
+# summary; Workday "Month" / "Year" got "At <employer>, I developed ..."). A label that wants a handle, ID, date part,
+# number or a membership list is answered by presets / Fact Bank / "None", or stays empty: never drafted.
+SHORT_FIELD = re.compile(
+    r"user ?name|screen ?name|\bhandle\b|\bnickname\b|\b(user|employee|candidate|student|badge|passport|application|account|"
+    r"confirmation|tax|member|driver'?s? licen[sc]e|clearance|reference)\W{0,3}(id|number|no\.?|#)\b|\bid\b|"
+    r"^\W*(year|month|day|date|from|to|mm|yyyy|dd|age|number|zip|extension)\W*(\(.*\))?\W*$|\b(mm|yy|yyyy)\b|"
+    r"\b(date|year|month|day)s?\b.{0,12}\b(from|to|started|ended|of birth|attended|graduat)|"
+    r"member(ship)?s? (of|in)\b|\bmemberships?\b|\b(national|professional|international|industry|trade|student) "
+    r"(organi[sz]ations?|associations?|societ(y|ies)|bod(y|ies))|organi[sz]ations? (you|that you)|affiliations?|"
+    r"\b(phone|fax|ext(ension)?|pin|code|percent(age)?|count|quantity|gpa|score)\b\W*$", re.I)
+
+
+def is_short_field(label, field=None):
+    """True when the label (or the input's type / maxlength / pattern, a dict) implies a short structured value."""
+    l = " ".join((label or "").split())
+    if SHORT_FIELD.search(l):
+        return True
+    f = field or {}
+    try:
+        ml = int(f.get("maxlength") or 0)
+    except (TypeError, ValueError):
+        ml = 0
+    return bool((f.get("type") or "").lower() in ("number", "date", "month", "week", "time", "tel", "email", "url", "password")
+                or (0 < ml <= 80) or f.get("pattern"))
+
+
+def is_prose(ans):
+    a = str(ans or "").strip()
+    return len(a) > 80 or len(re.findall(r"[.!?](\s|$)", a)) >= 2 or bool(re.match(r"(At|In|As a) [A-Z][^,]{2,50}, I ", a))
+
+
 # A yes/no-shaped question ("Are you...?", "Do you have...?") wants Yes/No, never a paragraph, unless it also asks
 # for an explanation ("Can you describe...?").
 YESNO_SHAPE = re.compile(r"^\W*(are|do|does|did|have|has|is|was|were|will|would|can|could|should|may)\b", re.I)
@@ -137,7 +169,7 @@ def draft(label, job, fb, workspace, presets=None, force=False):
     force=True (autofill policy): any non-sensitive text box gets a draft, even a terse label ("Second example:").
     Facts already used in this job's earlier drafts are skipped first, so answers don't repeat each other."""
     l = " ".join((label or "").split())
-    if not l or NEVER.search(l) or NOT_ESSAY.search(l) or not (force or is_open(l)):
+    if not l or NEVER.search(l) or NOT_ESSAY.search(l) or SHORT_FIELD.search(l) or not (force or is_open(l)):
         return None
     if YESNO_SHAPE.search(l) and not ASKS_STORY.search(l):
         return None

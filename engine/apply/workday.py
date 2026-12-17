@@ -203,6 +203,46 @@ def _dump_empty(page, log):
         pass
 
 
+MONTHS = {m: i for i, m in enumerate("jan feb mar apr may jun jul aug sep oct nov dec".split(), 1)}
+
+
+def role_dates(company, roles=None):
+    """((start_month, start_year), (end_month, end_year) or None for Present) from the Fact Bank role whose employer matches
+    `company`, else None. "Nov 2021 - May 2024" -> ((11, 2021), (5, 2024)). Never guessed: no match -> None."""
+    if roles is None:
+        from engine.apply.runner import fact_bank
+        roles = fact_bank().get("roles", {})
+    c = re.sub(r"[^a-z0-9]", "", (company or "").lower())
+    if not c:
+        return None
+    for v in roles.values():
+        n = re.sub(r"[^a-z0-9]", "", str(v[0]).lower())
+        if n and (n in c or c in n) and len(v) >= 4:
+            parts = [x.strip() for x in re.split(r"\s+[-\u2013\u2014]\s+", str(v[3]))]
+            def my(t):
+                m = re.match(r"([A-Za-z]{3})[a-z]*\.?\s+(\d{4})$", t)
+                return (MONTHS.get(m.group(1).lower()), int(m.group(2))) if m and m.group(1).lower() in MONTHS else None
+            st = my(parts[0]) if parts else None
+            if st:
+                return st, (my(parts[1]) if len(parts) > 1 else None)
+    return None
+
+
+def date_part_value(el_id, company, roles=None):
+    """Workday date part (id like workExperience-3--startDate-dateSectionMonth-input): the month / year of that role from
+    the Fact Bank, else None (left empty / NEEDS YOU, never prose)."""
+    m = re.search(r"(start|end|from|to)\w*date\w*?(month|year)", (el_id or "").replace("-", ""), re.I)
+    if not m:
+        return None
+    d = role_dates(company, roles)
+    if not d:
+        return None
+    which = d[0] if m.group(1).lower() in ("start", "from") else d[1]
+    if not which:
+        return None
+    return str(which[0] if m.group(2).lower() == "month" else which[1])
+
+
 def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
     from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
@@ -226,7 +266,14 @@ def fill_page(page, job, log):
         label = _label(page, el)
         if not label:
             continue
-        ans = preset_for_label(label, P) or answer(label, job)
+        el_id = el.get_attribute("id") or el.get_attribute("data-automation-id") or ""
+        if re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|year|mm|yyyy)\W*", label, re.I):
+            # 12-16: date parts come from the Fact Bank role dates (the section's company box), never from an answer
+            company = el.evaluate("""e => { const s = e.closest("[data-automation-id^='workExperience'], [data-automation-id*='-section'], fieldset, section");
+                const c = s && s.querySelector("input[id*='company' i], input[id*='employer' i]"); return c ? c.value : ''; }""") or ""
+            ans = date_part_value(el_id, company)
+        else:
+            ans = preset_for_label(label, P) or answer(label, job, {"type": el.get_attribute("type"), "maxlength": el.get_attribute("maxlength"), "pattern": el.get_attribute("pattern")})
         job.setdefault("_answers", []).append([label[:200], ans])
         if ans and not str(ans).startswith("__"):
             el.fill(str(ans)); log(f"   . {label[:60]} -> {str(ans)[:30]}")
