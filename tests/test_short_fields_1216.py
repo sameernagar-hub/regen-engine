@@ -42,3 +42,14 @@ def test_workday_date_parts_from_fact_bank_roles():
     # a current role has no end date: left empty; an unknown employer: left empty, never prose
     assert W.date_part_value("workExperience-1--endDate-dateSectionYear-input", "Acme Labs", r) is None
     assert W.date_part_value("workExperience-1--startDate-dateSectionYear-input", "Nowhere Inc", r) is None
+
+
+def test_upload_status_is_not_a_question():
+    from engine.apply.workday import not_a_question
+    assert not_a_question("Resume_acme_JR1_x.pdf: Successfully Uploaded!")
+    assert not_a_question("Successfully Uploaded!")
+    assert not_a_question("Uploading...")
+    assert not_a_question("my_resume.docx")
+    assert not not_a_question("Year")
+    assert not not_a_question("Why do you want to work here?")
+    assert not not_a_question("Please upload your resume (PDF)")

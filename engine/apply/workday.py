@@ -66,6 +66,15 @@ def request(url, name=None, resume=None, kind="fill", note=None):
     return path
 
 
+# 12-16: page status text is not a question: the upload widget's "<file>.pdf: Successfully Uploaded!" was asked on the cord
+NOT_A_QUESTION = re.compile(r"successfully uploaded|upload(ed|ing)?\s*(complete|successful|failed)|^uploading\b|"
+                            r"^[\w\s().-]+\.(pdf|docx?|rtf|txt)\s*:?\s*$|^[\w\s().-]+\.(pdf|docx?|rtf|txt)\s*:", re.I)
+
+
+def not_a_question(label):
+    return bool(NOT_A_QUESTION.search((label or "").strip()))
+
+
 def _label(page, el):
     """The question text for one control: its formField container's label/legend, else aria-label."""
     return (el.evaluate("""e => { const w = e.closest("[data-automation-id^='formField-'], fieldset, li, div");
@@ -264,7 +273,7 @@ def fill_page(page, job, log):
         if any(el.evaluate(f"e => e.matches(\"{s}\")") for s in fixed) or (el.input_value() or "").strip():
             continue
         label = _label(page, el)
-        if not label:
+        if not label or not_a_question(label):
             continue
         el_id = el.get_attribute("id") or el.get_attribute("data-automation-id") or ""
         if re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|year|mm|yyyy)\W*", label, re.I):
@@ -324,7 +333,7 @@ def fill_page(page, job, log):
             _tick(box); job.setdefault("_answers", []).append([label[:200], "checked"])
         elif _required(box):
             missing.append(label[:MAX_Q])
-    return missing
+    return [m for m in missing if not not_a_question(m)]
 
 
 # ---------------- candidate accounts (12-06, user approval) ----------------
