@@ -3,7 +3,7 @@ import json
 from engine.apply import drafts, runner as R, workday as W
 
 FB = {"facts": {"acme_a": "Developed a GenAI platform for volunteers", "beta_a": "Built backend services"},
-      "roles": {"acme": ["Acme Labs", "GenAI Lead", "San Jose, CA", "July 2026 - Present"],
+      "roles": {"acme": ["Acme Labs", "GenAI Lead", "Springfield, IL", "July 2026 - Present"],
                 "beta": ["Beta Works", "Software Engineer", "Gurugram, India", "Nov 2021 - May 2024"]}}
 JOB = {"name": "Acme - Engineer", "resume": ""}
 SUMMARY = "At Acme Labs, I developed a GenAI platform for volunteers. At Beta Works, I built backend services."
