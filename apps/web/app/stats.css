@@ -1,5 +1,5 @@
 /* Engine stats (12-16): spec sheet + diagnostic run. CSS only animation; prefers-reduced-motion turns it all off. */
-.stats .hero { position: relative; }
+.engine-stats .hero { position: relative; }
 .st-rerun { margin-top: 10px; background: #0c1017; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; font: inherit; font-size: 13px; }
 .st-rerun:hover, .st-rerun:focus-visible { border-color: var(--gold); }
 .st-live { margin-left: 12px; font-size: 12px; color: var(--dim); }
@@ -18,7 +18,7 @@
 .st-rail u { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--amber); } .st-rail u.stop { background: var(--alarm); }
 .st-gauge small, .st-runs small { color: var(--dim); font-size: 12px; }
 .st-burn { display: flex; gap: 10px; align-items: baseline; margin-top: 12px; font-size: 14px; color: var(--dim); } .st-burn b { color: var(--ink); font-size: 18px; font-variant-numeric: tabular-nums; }
-.stats h2 small { font-size: 12px; font-weight: 400; color: var(--dim); margin-left: 8px; }
+.engine-stats h2 small { font-size: 12px; font-weight: 400; color: var(--dim); margin-left: 8px; }
 .st-seg { display: flex; height: 30px; border-radius: 8px; overflow: hidden; background: #0c1017; border: 1px solid var(--faint); margin: 10px 0 6px; }
 .st-seg button { all: unset; box-sizing: border-box; height: 100%; min-width: 2px; cursor: pointer; border-right: 1px solid #07090d; transform-origin: left; animation: st-seg .7s ease-out both; animation-delay: calc(var(--d) + 500ms); transition: filter .15s; }
 .st-seg button.grey { opacity: .8; } .st-seg button:hover, .st-seg button.sel, .st-seg button:focus-visible { filter: brightness(1.35); outline: 2px solid #ffffff55; outline-offset: -2px; }
@@ -58,7 +58,7 @@
 @keyframes st-draw { from { stroke-dashoffset: 1200; } to { stroke-dashoffset: 0; } }
 @keyframes st-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
 @keyframes st-blink { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
-.stats { max-width: 100%; overflow-x: hidden; } .stats .card, .st-sheet > * { min-width: 0; }
+.engine-stats { max-width: 100%; overflow-x: hidden; } .engine-stats .card, .st-sheet > * { min-width: 0; }
 .st-table td.bar span { min-width: 60px; }
 @media (max-width: 900px) { .st-gauges { grid-template-columns: repeat(2, minmax(0, 1fr)); } .st-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {

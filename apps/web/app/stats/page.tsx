@@ -100,7 +100,7 @@ export default function Stats() {
   const toggle = (n: string) => setSel(n);  // tap = same detail as hover (touch fires hover first, so no toggling)
 
   return (
-    <main className="page stats">
+    <main className="page engine-stats">
       <Nav />
       <header className="hero">
         <h1>Engine stats</h1>
