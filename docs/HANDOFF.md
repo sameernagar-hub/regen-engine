@@ -1,3 +1,15 @@
+# Handoff: 12-16 CLEAN STOP ~22:00 PST (80% rule: 5h usage 85%). gear N, cap 0, Role Keywords OFF, stack stopped. 24 submitted today (1015 -> 1039 tracked SUBMITTED).
+#   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; host reserve 300 MB (run env only), Ashby per pass 8 (run env only; compose default 1).
+#   Submitted 24: Ashby 14, Greenhouse 9, Workday 1; answered by engine 12, Shadow 9, user 2. Final statuses: 24 SUBMITTED, 31 NEEDS YOU, 107 SKIPPED, 20 FAILED.
+#   Shipped + PUSHED (all in the image): 20639ca/fb8a4b7 Engine stats page (/fuel -> /stats, .engine-stats class), 70b6e4b front-page stats tachometer + link lines,
+#     a2a1f94/cac13b8 short-field guard (no resume prose in short fields, Workday dates from role dates), 97434ff upload-status text is never a question,
+#     c864fcf the upload success banner ([role=alert]) is not a page error after Next (it parked Travelers).
+#   Supply: appliers starved late (553 of 562 selectable were Workday desk jobs); Workday converts ~1/63: email verification + sign-in walls, all dropped per drop-and-move.
+#   Removed over-broad cord drop answers for bare "month"/"year" from answers.json (never save global answers for one-word labels; reply "skip").
+#   Crew tokens (recorded): Treasurer 36.7k (XS hard overrun), Lookout 98.8k (S soft overrun), Scout 52.9k (soft overrun), Shadow aide 48.5k; Captain cycle 1 + Mechanic runs earlier.
+#   Open: Akuna OPT-expiry question needs the user's OPT end date. Watch Workday date parts filling from role dates (Lennar came back empty).
+#   Next: docs/NEXT_STEPS.md; Workday account walls (email verification mail not found) are the biggest throughput leak.
+
 # Handoff: 12-15 CLEAN STOP ~23:30 PST (user asked; 5h usage 71%). gear N, cap 0, Role Keywords OFF, stack stopped (0 containers). 16 submitted today (966 -> 982).
 #   Run (~1 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~0.9-1.0 GB free vs 1.5 GB reserve; user kept the reserve).
 #   Submitted 16: Greenhouse 12, Ashby 4; answered by engine 7, Shadow 9. Final statuses: 16 SUBMITTED, 15 NEEDS YOU, 58 SKIPPED, 7 FAILED, 1 ERROR.
