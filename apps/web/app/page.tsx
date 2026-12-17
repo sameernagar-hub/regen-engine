@@ -32,12 +32,13 @@ const SHADOW: Part = { key: "shadow", href: "/shadow", label: "Shadow", about: "
 const TEST: Part = { key: "test-drive", href: "/test-drive", label: "Test drive", about: "Paste a resume and watch it run through every station: the 10 roles the engine would pick for you, in about 15 seconds.", tone: "#f2c14e" };
 const RAIL: Part = { key: "orchestrator", href: "/orchestrator", label: "Fuel rail", about: "The crew that works while you sleep: the supervisor pumps work to every background agent, from 7 a.m. outreach to Shadow's retries, and nothing fires past the ladder.", tone: "#ff9f43" };
 const KEY: Part = { key: "cord", href: "/cord", label: "Claude cord", about: "Ignition and the line to your Claude chat: one key turn starts the engine your way, and the agents ask Claude when they are stuck.", tone: "#f2c14e" };
-const ALL = [...CYL, CORE, GEARBOX, FUEL, WIRES, CORD, OIL, SHADOW, TEST, RAIL, KEY];
+const STATS: Part = { key: "stats", href: "/stats", label: "Engine stats", about: "The spec sheet and a live diagnostic readout: where the crew's Claude tokens go, part by part, against each budget class. The engine itself burns none.", tone: "#5ad6a2" };
+const ALL = [...CYL, CORE, GEARBOX, FUEL, WIRES, CORD, OIL, SHADOW, TEST, RAIL, KEY, STATS];
 const FIRING = [0, 7, 3, 2, 5, 4, 6, 1];  // eight cylinders since Desk joined (11-02): the classic V8 order 1-8-4-3-6-5-7-2
 
 const ang = (i: number) => -90 + (i * 360) / CYL.length;
 const at = (deg: number, r: number) => [CX + Math.cos((deg * Math.PI) / 180) * r, CY + Math.sin((deg * Math.PI) / 180) * r];
-const HARNESS = { x: 1010, y: 640 }, TANK = { x: 150, y: 470 }, GBX = { x: 600, y: 696 }, PLUG = { x: 150, y: 150 }, FLT = { x: W - 150, y: 150 }, RL = { x: W - 150, y: 400 }, IGN = { x: 150, y: 290 };
+const HARNESS = { x: 1010, y: 640 }, TANK = { x: 150, y: 470 }, GBX = { x: 600, y: 696 }, PLUG = { x: 150, y: 150 }, FLT = { x: W - 150, y: 150 }, RL = { x: W - 150, y: 400 }, IGN = { x: 150, y: 290 }, DIAG = { x: 150, y: 668 };
 
 export default function Home() {
   return <EngineHome />;
@@ -72,6 +73,7 @@ function EngineHome() {
     get<any>("/api/control/fleet").then((x) => put("control", `${x.members.filter((m: any) => m.role === "applier" && m.up).length} appliers running`)).catch(() => {});
     get<any>("/api/control/reach?limit=1").then((x) => put("reach", `${x.listed} resumes ready`)).catch(() => {});
     get<any[]>("/api/outreach").then((x) => put("outreach", `${x.length} drafts`)).catch(() => {});
+    get<any>("/api/spend").then((x) => put("stats", x.window?.h5_pct != null ? `${Math.round(x.window.h5_pct)}% of the 5-hour window · engine tokens 0` : "engine tokens per application: 0")).catch(() => {});
     get<any>("/api/control/evals?n=60").then((x) => put("evals", `${x.runs.length} benchmark runs`)).catch(() => {});
     get<any>("/api/control/gearbox").then((x) => put("gearbox", `gear ${x.gear.gear}, ${x.feedback.stats.rejected ?? 0} rejections read`)).catch(() => {});
     get<any>("/api/control/oilchange").then((x) => { setOilLife(x.life ?? 100); put("oilchange", x.running ? `cleaning up: ${x.stage}` : `health ${Math.round(x.life ?? 100)}%`); }).catch(() => {});
@@ -93,7 +95,7 @@ function EngineHome() {
     if (!launch) return null;
     const i = CYL.findIndex((c) => c.key === launch);
     if (i >= 0) { const [x, y] = at(ang(i), 190); return { x, y }; }
-    return launch === "facts" ? TANK : launch === "graph" ? HARNESS : launch === "gearbox" ? GBX : launch === "mcp" ? PLUG : launch === "oilchange" ? FLT : launch === "orchestrator" ? RL : launch === "cord" ? IGN : { x: CX, y: CY };
+    return launch === "facts" ? TANK : launch === "graph" ? HARNESS : launch === "gearbox" ? GBX : launch === "mcp" ? PLUG : launch === "oilchange" ? FLT : launch === "orchestrator" ? RL : launch === "cord" ? IGN : launch === "stats" ? DIAG : { x: CX, y: CY };
   }, [launch]);
   const part = (p: Part) => ({
     role: "link" as const, tabIndex: 0, "aria-label": `${p.label}: ${p.about}`,
@@ -186,6 +188,7 @@ function EngineHome() {
 
           {/* ignition: the Claude cord's key switch; the blade turns to ON while the part is hot */}
           <g {...part(KEY)}>
+            <path className="link-line" d={`M ${IGN.x + 26} ${IGN.y + 4} C ${IGN.x + 170} ${IGN.y + 10} ${CX - 230} ${CY + 10} ${CX - 92} ${CY + 14}`} />
             <g transform={`translate(${IGN.x} ${IGN.y})`}>
               <circle className="ign-bezel" r={26} />
               <g className="ign-blade"><rect x={-4} y={-20} width={8} height={40} rx={3} /><circle r={5} /></g>
@@ -193,9 +196,22 @@ function EngineHome() {
             <rect className="hit" x={IGN.x - 60} y={IGN.y - 36} width={120} height={84} />
             <text className="part-label" x={IGN.x} y={IGN.y + 46}>Claude cord</text>
           </g>
+          {/* engine stats: a tachometer on the dash; the needle sweeps up the dial while the part is hot */}
+          <g {...part(STATS)}>
+            <path className="link-line" d={`M ${DIAG.x + 28} ${DIAG.y} C ${DIAG.x + 200} ${DIAG.y} ${CX - 200} ${CY + 170} ${CX - 80} ${CY + 70}`} />
+            <g transform={`translate(${DIAG.x} ${DIAG.y})`}>
+              <circle className="diag-bezel" r={28} />
+              <path className="diag-dial" d="M -19.8 19.8 A 28 28 0 1 1 19.8 19.8" transform="scale(.78)" />
+              <path className="diag-red" d="M 16.6 -11.1 A 20 20 0 0 1 15.4 12.8" />
+              <g className="diag-needle"><line x1={0} y1={0} x2={0} y2={-18} /><circle r={3.5} /></g>
+            </g>
+            <rect className="hit" x={DIAG.x - 60} y={DIAG.y - 36} width={120} height={84} />
+            <text className="part-label" x={DIAG.x} y={DIAG.y + 46}>Engine stats</text>
+          </g>
           {/* gearbox under the crankcase: the crank drives it down the shaft, feedback climbs back up the dashed line */}
           {/* fuel rail: the agent orchestrator; the pump feeds four injectors, droplets run down the rail */}
           <g {...part(RAIL)}>
+            <path className="link-line" d={`M ${RL.x - 78} ${RL.y} C ${RL.x - 190} ${RL.y - 4} ${CX + 220} ${CY + 30} ${CX + 92} ${CY + 24}`} />
             <g transform={`translate(${RL.x} ${RL.y})`}>
               <rect className="rl-pump" x={-78} y={-22} width={26} height={44} rx={6} />
               <line className="rl-line" x1={-52} y1={0} x2={74} y2={0} />

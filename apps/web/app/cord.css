@@ -56,3 +56,18 @@
 .ign-blade { fill: #6a778a; transform: rotate(-35deg); transition: transform .5s cubic-bezier(.3, 0, .2, 1), fill .3s; }
 .part.hot .ign-blade { transform: rotate(90deg); fill: var(--tone, #f2c14e); }
 @media (prefers-reduced-motion: reduce) { .ign-blade { transition: none; } }
+
+/* front page: Engine stats tachometer (12-16) */
+.diag-bezel { fill: #121922; stroke: var(--tone, #5ad6a2); stroke-width: 2; }
+.diag-dial { fill: none; stroke: #2a3644; stroke-width: 4; stroke-linecap: round; }
+.diag-red { fill: none; stroke: #ff5a5f; stroke-width: 3; opacity: .8; }
+.diag-needle line { stroke: #6a778a; stroke-width: 3; stroke-linecap: round; }
+.diag-needle circle { fill: #6a778a; }
+.diag-needle { transform: rotate(-130deg); transition: transform .7s cubic-bezier(.3, 0, .2, 1); }
+.part.hot .diag-needle { transform: rotate(95deg); }
+.part.hot .diag-needle line { stroke: var(--tone, #5ad6a2); } .part.hot .diag-needle circle { fill: var(--tone, #5ad6a2); }
+@media (prefers-reduced-motion: reduce) { .diag-needle { transition: none; } }
+/* 12-16: every part is wired to the crankcase (ignition lead, fuel-rail feed, stats sensor lead) */
+.link-line { fill: none; stroke: var(--tone, #6fb7ff); stroke-opacity: .35; stroke-width: 3; stroke-dasharray: 10 8; animation: fuel-flow 1s linear infinite; }
+.part.hot .link-line { stroke-opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .link-line { animation: none; } }
