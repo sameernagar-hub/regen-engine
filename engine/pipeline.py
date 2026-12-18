@@ -42,6 +42,11 @@ def _arg(argv, name, default, cast=int):
 RETRYABLE = ("EMAIL CODE REQUIRED (timed out)", "no confirmation seen", "Select a country")  # transient: worth one more attempt (11-30: phone-country widget, a fresh form fills it)
 
 
+def _dead_after_retry(detail):
+    from engine.autodrop import dead_after_retry  # 12-17: timeout / missing resume gets one retry, then autodrop
+    return dead_after_retry(detail)
+
+
 def latest_status():
     """url -> latest status; a FAILED that was only a code timeout / missing confirmation (first time) reads as
     RETRY so the selector gives it one more pass while someone is watching the inbox. O(E)."""
@@ -78,7 +83,7 @@ def latest_status():
             if st == "FAILED":
                 fails[e["url"]] += 1
                 # never Ashby: it reads a second submit of the same form as spam (10-17: one retry -> 24 h cooldown)
-                if fails[e["url"]] == 1 and "ashbyhq" not in e["url"] and any(r in (e.get("detail") or "") for r in RETRYABLE):
+                if fails[e["url"]] == 1 and "ashbyhq" not in e["url"] and (any(r in (e.get("detail") or "") for r in RETRYABLE) or _dead_after_retry(e.get("detail"))):
                     st = "RETRY"
             elif st == "NEEDS YOU" and answerable_now(e.get("detail") or ""):
                 st = "RETRY"
