@@ -1,3 +1,19 @@
+# Handoff: 12-17 CLEAN STOP ~22:15 PST (user asked; 5h usage 65%). gear N, cap 0, Role Keywords OFF, stack stopped. 20 submitted today (1039 -> 1059 tracked SUBMITTED; verified 1006 -> 1026).
+#   Run (~1 h 30 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1-2 appliers all run (host ~1.0-1.2 GB free vs 1.5 GB reserve); desk2 restarted for Workday.
+#   Submitted 20: Ashby 12, Greenhouse 7, Workday 1; answered by engine 15, Shadow 5. Final statuses: 20 SUBMITTED, 44 NEEDS YOU, 88 SKIPPED, 38 FAILED, 2 ERROR.
+#   Shipped + PUSHED (both in the image): 9858360 autodrop timeouts + missing resumes after one retry (never retried on Ashby);
+#     86f5b3c desk2 beats as its own role (REGEN_DESK_ROLE), so fleet_status shows it.
+#   Ops: 60 dead parks (54 Playwright timeouts, 6 missing resumes) dropped by hand; 36 Workday parks queued to the desks (most FAILED: no Next/Submit on step 1,
+#     checkbox did not change, target crashed). Removed 4 general Mistral drop-text answers (a drop note must never match a form field).
+#   Bug: Workday jobs dropped on 12-16 (ASML, KLA) came back after the manual desk requeue: workday.request() does not check dropped_urls.txt.
+#   Supply: appliers starved late (591 of 600 selectable were Workday desk jobs); Scout added 1 job, the watch list is saturated (companies_probe 0/82).
+#   Crew tokens: Captain 158k (cycle 1 + 5 resumes, class M), Treasurer 37k (XS hard overrun), Shadow 53k (S soft overrun), Lookout 72k (S soft overrun),
+#     Scout 57k (S soft overrun) = ~377k, ~19k per submission. Engine token cost per application: 0. Budget: 5h 19% -> 65%, weekly 72% -> 78%.
+#   Inbox: 30 confirmations, 8 rejections; the 1 "interview" is a layoffs mail and 1 "scam" an experience-letter reply (both misclassified).
+#   Open: OPT end date not in the Fact Bank (Akuna dropped); Northwestern Mutual + Citi Workday sign-ins rejected (wrong password or locked);
+#     "how did you hear" answer fuzzy-matches essay fields (Formic, NICE: 2 jobs, Mechanic at 3); user-only: kobie/Latitude/Nox checks, quartermaster/QuEra cover letters.
+#   Next: make workday.request() skip dropped_urls; new supply from ATS search results (not name guesses); per-company 3-per-30-days cap (Spreader).
+
 # Handoff: 12-16 CLEAN STOP ~22:00 PST (80% rule: 5h usage 85%). gear N, cap 0, Role Keywords OFF, stack stopped. 24 submitted today (1015 -> 1039 tracked SUBMITTED).
 #   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; host reserve 300 MB (run env only), Ashby per pass 8 (run env only; compose default 1).
 #   Submitted 24: Ashby 14, Greenhouse 9, Workday 1; answered by engine 12, Shadow 9, user 2. Final statuses: 24 SUBMITTED, 31 NEEDS YOU, 107 SKIPPED, 20 FAILED.
