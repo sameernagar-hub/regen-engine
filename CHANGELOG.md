@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-17 - desk2 reports its own heartbeat
+
+- `engine/apply/workday.py`, `deploy/bank.compose.yml`, `engine/agents.py`, `tests/test_desk2_beat_1217.py`: the desk beats under `REGEN_DESK_ROLE` (default `desk`); desk2 sets it to `desk2`. Why: both desks beat as `desk`, and `fleet()` keeps one row per non-applier role, so desk2 never showed in fleet_status (user 12-17). Verify: `python -m pytest -q tests/test_desk2_beat_1217.py`; fleet_status lists a `desk2` member.
+
 ## [Unreleased] - 2026-12-17 - Autodrop: timeouts and missing resumes after one retry
 
 - `engine/autodrop.py`, `engine/pipeline.py`, `tests/test_autodrop_dead_1217.py`: a park whose blocker is a Playwright timeout (`Timeout Nms exceeded` on click/fill/check/goto) or a missing resume file (`[Errno 2] ... out/Resume`) now gets one normal retry (`latest_status` reads the first one as RETRY, never on Ashby) and is auto-dropped to `dropped_urls.txt` when it fails again, instead of sitting in the parked pile. Real questions and FLAG airbags never match. Why: user 12-17, 60 such parks were dropped by hand. Verify: `python -m pytest -q tests/test_autodrop_dead_1217.py`.

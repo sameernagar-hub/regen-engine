@@ -76,7 +76,7 @@ def graph(fleet=None, lines=None, level=None):
     services = [{"id": f"service:{name}", "kind": "service", "label": name, "state": st, "owner": _owner(level, 4),
                  "children": []} for name, st in sorted((sup.get("services") or {}).items())]
     for m in fleet.get("members") or []:
-        if m.get("role") in ("pipeline", "answers", "desk", "feedback", "relay", "reposync") and \
+        if m.get("role") in ("pipeline", "answers", "desk", "desk2", "feedback", "relay", "reposync") and \
                 not any(s["label"] == m["role"] for s in services):
             services.append({"id": f"service:{m['role']}", "kind": "service", "label": m["role"],
                              "state": m.get("state") or ("up" if m.get("up") else "down"), "owner": _owner(level, 4), "children": []})

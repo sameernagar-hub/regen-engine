@@ -26,6 +26,7 @@ from engine.config import WORKSPACE
 
 DESK = os.path.join(WORKSPACE, "desk")
 INBOX = os.path.join(DESK, "inbox")
+DESK_ROLE = os.environ.get("REGEN_DESK_ROLE", "desk")  # 12-17: desk2 beats as "desk2"; fleet() keeps one row per role, so a shared "desk" hid it
 SUBMIT = os.environ.get("REGEN_WORKDAY_SUBMIT", "0") == "1"
 MAX_STEPS = 10  # one more than the wizard: the sign-in step can take a pass
 
@@ -914,10 +915,10 @@ def loop(poll=3):
         while True:
             reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
             if cooling():  # 12-13: requests wait in the inbox until Workday's bot wall has cooled down
-                beat("desk", state="cooling (Workday security check)", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
+                beat(DESK_ROLE, state="cooling (Workday security check)", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
                 time.sleep(60)
                 continue
-            beat("desk", state="filling" if reqs else "ready", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
+            beat(DESK_ROLE, state="filling" if reqs else "ready", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
             for f in reqs[:1]:
                 # 12-13 (user: split the desk in two): desk and desk2 share this inbox. The rename is the claim (atomic
                 # on one volume): the loser gets FileNotFoundError and moves on, so no job is ever filled twice.

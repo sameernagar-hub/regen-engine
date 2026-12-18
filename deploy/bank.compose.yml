@@ -210,6 +210,7 @@ services:
       - { path: ../.env, required: false }
     environment:
       REGEN_WORKDAY_SUBMIT: "${REGEN_WORKDAY_SUBMIT:-0}"
+      REGEN_DESK_ROLE: desk2  # 12-17: its own heartbeat row in fleet_status
       REGEN_DB_HOST: postgres
     secrets: [pg_password]
     volumes:
