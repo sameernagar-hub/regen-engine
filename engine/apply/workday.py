@@ -876,6 +876,9 @@ def handle(ctx, req, log=print):
            "note": req.get("note")}
     if job["resume"] and not os.path.isabs(job["resume"]):
         job["resume"] = os.path.join(WORKSPACE, job["resume"].replace("\\", "/"))
+    if job["resume"]:  # 12-18: walk() (Workday) never rebuilt a resume clean.py had dropped -> "[Errno 2] No such file"
+        from engine.apply import runner as R
+        R.ensure_resume(job)
     try:
         status = (walk_yc if "ycombinator.com/companies/" in job["url"] else
                   walk_sr if "smartrecruiters.com" in job["url"] else

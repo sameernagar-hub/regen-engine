@@ -2224,7 +2224,9 @@ def ensure_resume(job):
     if os.path.exists(path):
         return True
     stem = os.path.splitext(os.path.basename(path))[0]
-    spec_path = os.path.join("specs", (stem[len("Resume_"):] if stem.startswith("Resume_") else stem) + ".json")
+    # absolute: the desk's cwd is not always the workspace (specs/ sits next to out/)
+    spec_dir = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(path))), "specs") if os.path.isabs(path) else "specs"
+    spec_path = os.path.join(spec_dir, (stem[len("Resume_"):] if stem.startswith("Resume_") else stem) + ".json")
     if not os.path.exists(spec_path):
         print(f"   ! resume {path} is gone and has no spec to rebuild it from", flush=True)
         return False
