@@ -589,6 +589,11 @@ def license_list(label):
     return None
 
 
+# 12-18 (Akuna): a Shadow cord note ("Drop and move ...: no truthful answer on file") saved as a job answer was typed
+# into the work-authorization expiry field and submitted. Notes about a job are never answers to its questions.
+NOT_AN_ANSWER = re.compile(r"^\s*(drop and move|human-only|superseded)\b|no truthful answer", re.I)
+
+
 def answer_for(label, extra):
     l = " ".join(label.split()).lower()
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
@@ -627,8 +632,8 @@ def answer_for(label, extra):
                 continue
             if (pat, ans) in RULES and ans in ("Yes", "No") and OPEN_Q.search(l):
                 continue
-            if isinstance(ans, str) and ans.startswith("<"):
-                return None  # an unfilled "<placeholder>" from profile.example is never submitted
+            if isinstance(ans, str) and (ans.startswith("<") or NOT_AN_ANSWER.search(ans)):
+                return None  # an unfilled "<placeholder>" or a Shadow drop note is never submitted (12-18 Akuna)
             return ans  # None for rules that must come from the user (e.g. arbitration)
     return experience_answer(label)
 
