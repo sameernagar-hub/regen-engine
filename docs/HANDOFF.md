@@ -1,3 +1,22 @@
+# Handoff: 12-18 CLEAN STOP ~21:55 PST (user asked; desk in Workday bot-wall cooldown until ~02:31, applier starved; 5h usage 36%). gear N, cap 0, Role Keywords OFF, stack stopped. 19 submitted today (1059 -> 1078 tracked SUBMITTED; verified 1026 -> 1045).
+#   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~1.2-1.7 GB free vs 1.5 GB reserve; user kept ChatGPT/Slack open).
+#   Submitted 19: Ashby 12, Greenhouse 7; answered by engine 11, Shadow 6, user 2. Final statuses: 19 SUBMITTED, 18 NEEDS YOU, 97 SKIPPED, 6 FAILED, 1 ERROR, 1 FLAGGED.
+#   Shipped, LOCAL ONLY (not pushed at write time), all in the image: 7be5716 desk never queues a dropped Workday job; a37934e Shadow drop notes are never typed
+#     into a form (Akuna got a drop note in "work authorization expires" - submitted, cannot undo); cfd7b4b desk rebuilds a missing resume from specs/ before every
+#     Workday walk (7 jobs requeued: procore, nba, crowe, axos, analogdevices, raymondjames, canvasinc; 3 un-dropped, backup workspace/dropped_urls.txt.bak1218). 673 tests pass.
+#   Stall: Workday bot wall at 20:31 -> desk paused 6 h (REGEN_WORKDAY_COOL_H); ~664 Workday jobs wait. Non-Workday selectable ~0 (Ashby 42/GH 23/Lever 2 parked/dup/blocked).
+#   Supply: Scout x3 (Captain's, starvation pass, Workable sweep) added ~5 jobs; boards found by search are already watched; web search ignores site:. Search channels are dry.
+#   Answers: Shadow aide saved 20 (in-person Yes, careers-site source, referrals No, camunda/payward modest production picks, Peak FI No);
+#     requeue sent only 3 of ~26 back (not investigated). Saved preset spoken_languages from the user.
+#   Crew tokens: Captain 157k (M) + its crew Treasurer 37.5k (XS hard overrun), Shadow 65k, Scout 71k, Lookout 140k (S hard overrun), OA-hunter 53k, Spreader 66k;
+#     main-dispatched Shadow 57k, Scout 60k, Mechanic 74k, Scout-Workable 59k (all S soft overruns) = ~840k, ~44k per submission. Engine cost per application: 0.
+#     Budget: 5h 0% -> 36%, weekly 0% -> 5%.
+#   Inbox: 21 confirmations, 10 rejections, 1 OA (expires 12-18 22:00 PT, user only); the Akuna "OA" and the 1 "interview" ("Schedule your availability...") are unverified.
+#   Open (user): OPT end date in Fact Bank; Lennar/Crowe Workday work-history dates; camunda post code; essays (Nox, aevius, quartermaster, QuEra);
+#     sponsorship airbags (Navan, GitLab, PolyAI and 2 more); Workday sign-in walls (kla, relx, regions, frostbank, fiserv, sec, trinzic, cliftonlarsonallen, thomsonreuters).
+#   Next: start after ~02:31 so the desk can work the Workday backlog; supply = non-Workday "starved" metric + 3-per-company-per-30-days cap (pipeline.py);
+#     two applier resume-upload failures (Ashby, accenturefederal); why shadow requeue missed ~23 answered jobs.
+
 # Handoff: 12-17 CLEAN STOP ~22:15 PST (user asked; 5h usage 65%). gear N, cap 0, Role Keywords OFF, stack stopped. 20 submitted today (1039 -> 1059 tracked SUBMITTED; verified 1006 -> 1026).
 #   Run (~1 h 30 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1-2 appliers all run (host ~1.0-1.2 GB free vs 1.5 GB reserve); desk2 restarted for Workday.
 #   Submitted 20: Ashby 12, Greenhouse 7, Workday 1; answered by engine 15, Shadow 5. Final statuses: 20 SUBMITTED, 44 NEEDS YOU, 88 SKIPPED, 38 FAILED, 2 ERROR.
