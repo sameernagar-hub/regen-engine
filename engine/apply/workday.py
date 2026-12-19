@@ -54,9 +54,17 @@ FIXED = {"legalNameSection_firstName": "first_name", "legalNameSection_lastName"
          "phoneNumber--phoneNumber": "phone"}
 
 
+def _dropped(url):
+    from engine.pipeline import dropped_urls
+    return url in dropped_urls()
+
+
 def request(url, name=None, resume=None, kind="fill", note=None):
     """Queue one desk request (atomic write): kind "fill" (walk the form) or "open" (open a Workday employer's site
-    and press Sign In, for the user to sign in). Returns the request path."""
+    and press Sign In, for the user to sign in). Returns the request path, or None when a "fill" URL was dropped
+    (12-18: dropped ASML/KLA jobs came back through a caller that did not check workspace/dropped_urls.txt)."""
+    if kind == "fill" and _dropped(url):
+        return None
     os.makedirs(INBOX, exist_ok=True)
     key = re.sub(r"[^A-Za-z0-9]+", "_", url)[-80:]
     path = os.path.join(INBOX, key + ".json")
@@ -932,8 +940,8 @@ def loop(poll=3):
                 except (OSError, ValueError):
                     req = None
                 os.remove(path)
-                if req and req.get("url"):
-                    last = handle(ctx, req)
+                if req and req.get("url") and not (req.get("kind", "fill") == "fill" and _dropped(req["url"])):
+                    last = handle(ctx, req)  # 12-18: a request queued before its job was dropped is discarded
             for p in ctx.pages[1:][:-15]:  # keep the 15 newest tabs for the user (sign-ins, filled forms); older ones close
                 try:
                     p.close()
