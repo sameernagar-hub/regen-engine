@@ -1,3 +1,23 @@
+# Handoff: 12-19 CLEAN STOP ~18:20 PST (user asked; non-Workday supply dry, desk in Workday bot-wall cooldown until ~23:30; 5h usage 56%). gear N, cap 0, Role Keywords OFF, stack stopped. 1 submitted today (1078 -> 1079 tracked SUBMITTED; verified 1045 -> 1046).
+#   Run (~1 h 15 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; Docker Desktop had to be started first. 1 applier all run (host ~1.0-1.2 GB free vs 1.5 GB reserve).
+#   Submitted 1: Greenhouse 1, answered by engine. Final statuses today: 1 SUBMITTED, 17 NEEDS YOU, 29 SKIPPED, 13 FAILED.
+#   Shipped, LOCAL until this push: f200a9c per-company cap 3 per 30 days (REGEN_CO_DAYS) + desk jobs not counted as applier supply in the starvation check;
+#     f82a285 inbox ingest keeps voided outcome rows retracted (it read the void-hiding view, so the next poll re-recorded them);
+#     2e14060 needs_by_question new_only / since (Shadow sees only jobs parked since its last pass; mark in workspace/shadow_seen_mark.json). 676 tests pass.
+#     In the image: all three. Recreated on it: pipeline + supervisor + feedback (f82a285), mcp (2e14060). Pipeline's own copy of 2e14060 loads on next start.
+#   Corrections: voided 2 outcome rows (recruiter pitch logged as interview, marketing promo logged as scam); a simulated re-poll records nothing.
+#   Code relay: no change needed - the "unused" 04:00 codes were UTC (12-18 20:00 PST) and all 7 were used and submitted.
+#   Stall: Workday bot wall ~17:33 -> desk paused 6 h; ~645 Workday jobs wait. harvest_now found 0 new boards on all 9 ATSs; selectable non-Workday ~10.
+#     Desk restarted once at its 1 GiB memory limit.
+#   Answers: Shadow aide saved a licensure=None pattern and removed bare Year/Month answers that matched "years of experience" (no submitted form had it);
+#     cycle 2 answered 6 (18+, referral No, country) and requeued 8.
+#   Crew tokens: Captain 157k (M) + crew cycle 1 Treasurer 36.7k (XS hard overrun), Shadow 68.1k (S soft overrun), Lookout 105.8k (S hard overrun),
+#     OA-hunter 39.4k, Spreader 40.2k; cycle 2 Shadow 44.3k (XS hard overrun) = ~490k for 1 submission. Engine cost per application: 0. Budget: 5h 0% -> 56%, weekly 6% -> 12%.
+#   Inbox: 1 confirmation, 3 rejections, 1 "OA" row on an application-confirmation mail (unverified - check the mail for an assessment link).
+#   Open (user): Workday sign-ins (stored password rejected on one; sign-in walls on several more); sponsorship airbags; essays; work-history dates.
+#   Next: start after ~23:30 so the desk can work the Workday backlog; make the desk trip the bot wall less (pacing/tabs) - it locked out two nights running;
+#     consider cheaper crew per run (one Captain cycle, no Lookout unless mail is pending).
+
 # Handoff: 12-18 CLEAN STOP ~21:55 PST (user asked; desk in Workday bot-wall cooldown until ~02:31, applier starved; 5h usage 36%). gear N, cap 0, Role Keywords OFF, stack stopped. 19 submitted today (1059 -> 1078 tracked SUBMITTED; verified 1026 -> 1045).
 #   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host ~1.2-1.7 GB free vs 1.5 GB reserve; user kept ChatGPT/Slack open).
 #   Submitted 19: Ashby 12, Greenhouse 7; answered by engine 11, Shadow 6, user 2. Final statuses: 19 SUBMITTED, 18 NEEDS YOU, 97 SKIPPED, 6 FAILED, 1 ERROR, 1 FLAGGED.
