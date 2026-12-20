@@ -263,10 +263,16 @@ def live_by_key():
 def ingest(messages, kind=""):
     # a message read before can still be corrected upward (10-13: rejections whose decisive sentence sat past the
     # old 600-char snippet were stored as confirmations); the newer outcome event wins in every reader
-    seen = {}
-    for e in read("outcome"):
-        if e.get("msg_id"):
+    # 12-19: read the raw outcome events, not read("outcome"): that view hides voided msg_ids, so a retracted row (a
+    # recruiter pitch logged as an interview) vanished from `seen` and the next poll recorded it again.
+    seen, latest = {}, {}
+    for e in read():
+        if e.get("kind") != "outcome" or not e.get("msg_id"):
+            continue
+        latest[e["msg_id"]] = e.get("outcome")
+        if e.get("outcome") != "void":
             seen[e["msg_id"]] = max(STRENGTH.get(e.get("outcome"), 0), seen.get(e["msg_id"], -1))
+    voided = {k for k, v in latest.items() if v == "void"}
     companies = applied_companies()
     mine = own_addresses()
     live = live_by_key()
@@ -278,8 +284,10 @@ def ingest(messages, kind=""):
             continue  # a company newsletter (10-13: an issue "#48" read as a scam)
         mid = m.get("id") or hashlib.sha1(f"{m.get('date')}{m.get('from')}{m.get('subject')}".encode()).hexdigest()[:16]
         forced = explicit_kind(m, kind)
+        if mid in voided and not forced:
+            continue  # retracted (by the user or a merge): only an explicit kind brings it back
         cls = forced or classify(m.get("subject", ""), m.get("snippet", ""), m.get("from", ""))
-        if mid in seen and (cls == forced and _strength(cls) == seen[mid] if forced else STRENGTH.get(cls, -1) <= seen[mid]):
+        if mid in seen and mid not in voided and (cls == forced and _strength(cls) == seen[mid] if forced else STRENGTH.get(cls, -1) <= seen[mid]):
             continue
         if cls == "other":
             continue  # newsletters, events, marketing: not about an application (checked before the scam flags, 10-13)

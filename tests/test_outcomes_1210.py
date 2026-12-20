@@ -100,3 +100,16 @@ def test_retag_dry_run_and_apply(ws):
     assert _lines(ws) > 5  # append-only: the merge is a void event, nothing deleted
     again = inbox.retag(apply=False)
     assert not again["retag"] and not again["merge"]
+
+
+def test_voided_row_is_not_re_recorded_by_next_poll(ws):
+    # 12-19: a recruiter pitch logged as an interview was voided by the user; the next inbox poll re-recorded it
+    pitch = msg("p1", "Schedule Your Availability to Discuss About Your Profile.",
+                "Please share your availability for an interview call.", frm="Recruiter <r@staffing.example>")
+    [e] = inbox.ingest([pitch])
+    assert e["outcome"] == "interview"
+    events.record("outcome", msg_id="p1", outcome="void", explicit=True)
+    assert inbox.ingest([pitch]) == []
+    assert not [x for x in events.read("outcome") if x.get("msg_id") == "p1"]
+    [again] = inbox.ingest([dict(pitch, kind="interview")])  # an explicit kind can still bring it back
+    assert again["outcome"] == "interview"
