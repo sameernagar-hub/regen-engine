@@ -72,3 +72,19 @@ def test_refresh_skips_jobs_already_queued(monkeypatch):
     monkeypatch.setattr(P, "latest_status", lambda: {"u1": "NEEDS YOU", "u2": "NEEDS YOU"})
     monkeypatch.setattr(shadow, "_queued_jobs", lambda: {"A - SWE"})
     assert shadow.cut_jobs() == ["B - SWE"]
+
+
+def test_new_only_shows_jobs_parked_since_last_pass(monkeypatch, tmp_path):
+    # 12-19: Shadow re-read the whole parked backlog every pass (~44k tokens); new_only shows only fresh parks
+    monkeypatch.setattr(M, "WORKSPACE", str(tmp_path))
+    q1, q2 = "Are you at least 18 years old?", "How did you hear about us?"
+    evs = [{"kind": "application", "job": "A - SWE", "ts": "2026-12-19T10:00:00"}]
+    items = [item("A - SWE", q1)]
+    fake_api(monkeypatch, items, evs)
+    assert [r["question"] for r in M.needs_by_question(new_only=True)] == [q1]  # first pass: all
+    assert M.needs_by_question(new_only=True) == []  # nothing parked since
+    evs.append({"kind": "application", "job": "B - SWE", "ts": "2999-01-01T00:00:00"})
+    items.append(item("B - SWE", q2))
+    assert [r["question"] for r in M.needs_by_question(new_only=True)] == [q2]
+    assert len(M.needs_by_question()) == 2  # default view unchanged
+    assert sorted(r["question"] for r in M.needs_by_question(since="2026-12-19T09:00:00")) == sorted([q1, q2])

@@ -192,16 +192,31 @@ HUMAN_ONLY = re.compile(r"captcha|bot[- ]?check|human[- ]only|human click|human 
                       "Each group: the FULL question text, its options when the form showed a choice (up to 12, 80 chars each), count, up to 5 job "
                       "names, and user_only. skip_human_only=True (default, the Shadow/clerk view) drops CAPTCHA / bot-check / "
                       "human-click entries and user_only questions (legal, sponsorship, EEO: presets or the user only); "
-                      "pass False to see everything.")
-def needs_by_question(skip_human_only: bool = True) -> list[dict]:
+                      "pass False to see everything. new_only=True (12-19, Shadow's default): only jobs parked since the "
+                      "previous new_only call, which moves that mark to now; since='<ISO time>' does the same for a "
+                      "fixed time without moving the mark.")
+def needs_by_question(skip_human_only: bool = True, new_only: bool = False, since: str = "") -> list[dict]:
+    import datetime as _dt
+    import json as _j
     from engine.feedback.answers import LEGAL_OR_SENSITIVE, OPT_MAX, options_for
     api = _api()
-    opts = {}  # job -> {question: [options]} from each job's latest application event
+    opts, parked_at = {}, {}  # job -> {question: [options]} / ts of each job's latest application event
     for _, e in api.store.read():
         if e.get("kind") == "application" and e.get("job") and not e.get("dry"):
             opts[e["job"]] = e.get("options") or {}
+            parked_at[e["job"]] = e.get("ts") or ""
+    mark_path = os.path.join(WORKSPACE, "shadow_seen_mark.json")
+    cutoff = since
+    if new_only and not cutoff:
+        try:
+            cutoff = _j.load(open(mark_path, encoding="utf-8")).get("ts", "")
+        except (OSError, ValueError):
+            cutoff = ""  # first pass: everything is new
     groups = {}
     for it in api.human():
+        if cutoff and parked_at.get(it.job, "") <= cutoff:
+            continue  # parked before the mark: an earlier pass saw it already
+
         for q in (it.missing or [it.text]):
             g = groups.setdefault(q, {"jobs": [], "options": []})
             g["jobs"].append(it.job)
@@ -217,6 +232,11 @@ def needs_by_question(skip_human_only: bool = True) -> list[dict]:
         if g["options"]:
             row["options"] = g["options"][:OPT_MAX]
         out.append(row)
+    if new_only and not since:
+        try:
+            _j.dump({"ts": _dt.datetime.now().isoformat(timespec="seconds")}, open(mark_path, "w", encoding="utf-8"))
+        except OSError:
+            pass  # read-only workspace: the next call shows the same window again
     return sorted(out, key=lambda r: (r["user_only"], -r["count"]))
 
 
