@@ -105,7 +105,7 @@ def test_retag_dry_run_and_apply(ws):
 def test_voided_row_is_not_re_recorded_by_next_poll(ws):
     # 12-19: a recruiter pitch logged as an interview was voided by the user; the next inbox poll re-recorded it
     pitch = msg("p1", "Schedule Your Availability to Discuss About Your Profile.",
-                "Please share your availability for an interview call.", frm="Recruiter <r@staffing.example>")
+                "Please share your availability for an interview call.", frm="Recruiter <r@example.org>")
     [e] = inbox.ingest([pitch])
     assert e["outcome"] == "interview"
     events.record("outcome", msg_id="p1", outcome="void", explicit=True)
