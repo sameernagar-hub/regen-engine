@@ -30,8 +30,9 @@ WAKE = os.path.join(WORKSPACE, "scout_wake.json")
 def classify(queue, st, walled=(), blocked=(), seen=(), skip_ats=(), reach=(), ashby_ok=True, per_company=3, desk=()):
     """Counts of what select() could take from `queue` and why the rest is out. Mirrors select()'s rules (final status,
     gate skip, skipped / walled / account-gated ATS, blocked company, per-company cap, one role listed once).
-    desk: ATSs in targeting.accounts() (12-12): their reach jobs go to the desk and are real supply, counted under "desk"
-    AND "selectable" so the guard does not call the queue starved; ATSs still gated stay "reach".
+    desk: ATSs in targeting.accounts() (12-12): their jobs go to the desk, counted under "desk" only (12-19: not
+    "selectable", which is applier supply; a Workday-heavy queue left the appliers idle while the guard saw plenty).
+    ATSs still gated stay "reach".
     O(Q) with set lookups."""
     from engine.names import company_slug, role_key
     c, per, keys = collections.Counter(), collections.Counter(), set(seen)
@@ -47,7 +48,6 @@ def classify(queue, st, walled=(), blocked=(), seen=(), skip_ats=(), reach=(), a
             c["walled"] += 1
         elif j.get("ats") in desk:
             c["desk"] += 1
-            c["selectable"] += 1
         elif j.get("ats") in reach:
             c["reach"] += 1
         elif not ashby_ok and j.get("ats") == "ashby":

@@ -16,7 +16,7 @@ def test_starve_counts_desk_supply():
     from engine import starve
     q = [{"url": "u1", "ats": "workday", "company": "A", "title": "x"}, {"url": "u2", "ats": "icims", "company": "B", "title": "y"}]
     out = starve.classify(q, {}, reach=("workday", "icims"), desk=("workday",))
-    assert out["desk"] == 1 and out["reach"] == 1 and out["selectable"] == 1
+    assert out["desk"] == 1 and out["reach"] == 1 and out.get("selectable", 0) == 0  # 12-19: desk is not applier supply
 
 
 def test_autodrop_rules(tmp_path, monkeypatch):

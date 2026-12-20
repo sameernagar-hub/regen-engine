@@ -244,10 +244,12 @@ def pregate_ids(queue, limit):
 
 CO_WEEK = int(os.environ.get("REGEN_CO_WEEK", "3"))  # 12-10 user: never apply to one company often (flags); spread out
 CO_PASS = int(os.environ.get("REGEN_CO_PASS", "1"))
+CO_DAYS = int(os.environ.get("REGEN_CO_DAYS", "30"))  # 12-19: the CO_WEEK cap counts over 30 days (3 per company per 30 days)
 
 
-def recent_by_company(days=7):
-    """company slug -> submissions in the last `days` days (rolling window). O(events)."""
+def recent_by_company(days=None):
+    """company slug -> submissions in the last `days` days (rolling window, default CO_DAYS). O(events)."""
+    days = CO_DAYS if days is None else days
     since = (datetime.datetime.now() - datetime.timedelta(days=days)).isoformat(timespec="seconds")
     out = collections.Counter()
     for e in read("application"):
@@ -304,7 +306,7 @@ def select(queue, max_jobs, ashby_ok=True, per_company=None):
         if per[co] >= (per_company or CO_PASS):
             return  # 12-10: one per company per pass, so a pass spreads over many employers
         if week[co] >= CO_WEEK:
-            return  # 12-10: at most CO_WEEK submissions per company in any 7 days
+            return  # 12-10/12-19: at most CO_WEEK submissions per company in any CO_DAYS days
         if j.get("ats") == "yc":  # each one waits on the user's hCaptcha tick in the desk: a few per pass, tabs stay few
             if per["__yc__"] >= YC_PER_PASS:
                 return
