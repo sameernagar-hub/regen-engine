@@ -124,7 +124,7 @@ def test_lever_end_to_end_declines_eeo(browser):
 
 
 def test_unknown_site_goes_to_you(browser):
-    job = {"name": "Hooli - SWE", "url": "https://hooli.wd5.myworkdayjobs.com/x", "resume": "out/Resume_Initech_1.pdf", "ats": "workday"}
+    job = {"name": "Hooli - SWE", "url": "https://careers.hooli.example/x", "resume": "out/Resume_Initech_1.pdf", "ats": "workday"}
     page = browser.new_page()
     results = []
     with in_workspace():

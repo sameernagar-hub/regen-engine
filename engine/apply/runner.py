@@ -2349,7 +2349,11 @@ def job_task(page, job, dry, results, log_base=print):
     ash = "ashbyhq" in job["url"]; lev = "jobs.lever.co" in job["url"]; wk = "workable.com" in job["url"]
     rip = "ats.rippling.com" in job["url"]; yc = "ycombinator.com/companies/" in job["url"]
     shot = ""
-    if not (ash or lev or wk or rip or yc) and "greenhouse" not in job["url"]:
+    if "myworkdayjobs.com" in job["url"] and not dry:  # 12-20: Workday is the desk's: hand it over instead of parking
+        from engine.apply.workday import request as desk_request
+        sent = desk_request(job["url"], name, job.get("resume"), note=job.get("note"))
+        status = "NEEDS YOU: Workday is filled in the desk; sent there" if sent else "SKIPPED: dropped job (Workday desk)"
+    elif not (ash or lev or wk or rip or yc) and "greenhouse" not in job["url"]:
         status = f"NEEDS YOU: no adapter for {job.get('ats') or 'this site'} yet; resume ready at {job.get('resume')}"
     elif yc and not dry:
         # the YC dialog ends in a visible hCaptcha checkbox (never ticked here): the desk fills it in a tab the user

@@ -183,6 +183,10 @@ def _retry(jobs, placed=None, urls=None):
         if mine:
             e["extra"] = {**(e.get("extra") or {}), **mine}
         out.append(e)
+    from engine.apply.workday import to_desk
+    out, desk = to_desk(out)  # 12-20: answered Workday jobs go back to the desk, never into an applier batch
+    if desk:
+        record("answer_retry", batch="desk", jobs=len(desk))
     if out:
         os.makedirs(os.path.join(BOX, "inbox"), exist_ok=True)
         name = f"answers_{time.strftime('%Y%m%d_%H%M%S')}.json"
@@ -190,7 +194,7 @@ def _retry(jobs, placed=None, urls=None):
         json.dump(out, open(tmp, "w", encoding="utf-8"), indent=1)
         os.replace(tmp, os.path.join(BOX, "inbox", name))
         record("answer_retry", batch=name, jobs=len(out))
-    return len(out)
+    return len(out) + len(desk)
 
 
 def main(argv=None):

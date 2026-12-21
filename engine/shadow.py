@@ -213,13 +213,15 @@ def _retry_as_shadow(jobs):
             if mine:
                 e["extra"] = {**(e.get("extra") or {}), **mine}
             out.append(e)
+    from engine.apply.workday import to_desk
+    out, desk = to_desk(out)  # 12-20: Workday is desk-only
     if out:
         os.makedirs(os.path.join(BOX, "inbox"), exist_ok=True)
         name = f"shadow_{time.strftime('%Y%m%d_%H%M%S')}.json"
         tmp = os.path.join(BOX, "inbox", "." + name)
         json.dump(out, open(tmp, "w", encoding="utf-8"), indent=1)
         os.replace(tmp, os.path.join(BOX, "inbox", name))
-    return len(out)
+    return len(out) + len(desk)
 
 
 OLD_CUT = 90  # before 11-25 the runner cut NEEDS YOU labels at 90 chars and kept no options

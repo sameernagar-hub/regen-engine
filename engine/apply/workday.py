@@ -75,6 +75,24 @@ def request(url, name=None, resume=None, kind="fill", note=None):
     return path
 
 
+def is_workday(url):
+    return "myworkdayjobs.com" in (url or "")
+
+
+def to_desk(entries):
+    """12-20: Workday is desk-only (an applier batch answers "no adapter for this site yet"). Split batch entries: the
+    Workday ones are requested from the desk (request() already refuses dropped URLs; a human-answered job skips the
+    per-company-per-day feed airbag, the desk's own gap paces it); returns (rest, sent_urls)."""
+    rest, sent = [], []
+    for e in entries:
+        if is_workday(e.get("url")):
+            if request(e["url"], e.get("name"), e.get("resume"), note=e.get("note")):
+                sent.append(e["url"])
+        else:
+            rest.append(e)
+    return rest, sent
+
+
 # 12-16: page status text is not a question: the upload widget's "<file>.pdf: Successfully Uploaded!" was asked on the cord
 NOT_A_QUESTION = re.compile(r"successfully uploaded|upload(ed|ing)?\s*(complete|successful|failed)|^uploading\b|"
                             r"^[\w\s().-]+\.(pdf|docx?|rtf|txt)\s*:?\s*$|^[\w\s().-]+\.(pdf|docx?|rtf|txt)\s*:", re.I)
@@ -253,6 +271,20 @@ def role_dates(company, roles=None):
     return None
 
 
+DATE_CTX_JS = """e => { const g = e.closest("fieldset, [role=group], [data-automation-id^='workExperience'], [data-automation-id^='education']");
+    if (!g) return ''; const h = g.querySelector("legend, h2, h3, h4, [data-automation-id*='Title']");
+    return ((h && h.innerText) || g.getAttribute('aria-label') || g.getAttribute('data-automation-id') || '').trim(); }"""
+
+
+def date_label(label, el_id, section):
+    """'Month' -> 'Work Experience 1 From - Month': the section heading plus start/end read from the field id."""
+    low = (el_id or "").replace("-", "").lower()
+    end = "To" if re.search(r"end|to", re.sub(r"dateSection|date", "", low)) and "start" not in low else "From"
+    n = re.search(r"(workExperience|education)-?(\d+)", el_id or "")
+    sec = re.sub(r"\s+", " ", (section or "").strip())[:40] or ((n.group(1).replace("workExperience", "Work Experience").title() + " " + n.group(2)) if n else "")
+    return " ".join(x for x in (sec, end) if x) + " - " + label
+
+
 def date_part_value(el_id, company, roles=None):
     """Workday date part (id like workExperience-3--startDate-dateSectionMonth-input): the month / year of that role from
     the Fact Bank, else None (left empty / NEEDS YOU, never prose)."""
@@ -297,6 +329,8 @@ def fill_page(page, job, log):
             company = el.evaluate("""e => { const s = e.closest("[data-automation-id^='workExperience'], [data-automation-id*='-section'], fieldset, section");
                 const c = s && s.querySelector("input[id*='company' i], input[id*='employer' i]"); return c ? c.value : ''; }""") or ""
             ans = date_part_value(el_id, company)
+            if not ans:  # 12-20 (crowe, vertexinc): a bare "Month" / "Year" asked nothing useful; say which section and end it is
+                label = date_label(label, el_id, el.evaluate(DATE_CTX_JS) or "")
         else:
             ans = preset_for_label(label, P) or answer(label, job, {"type": el.get_attribute("type"), "maxlength": el.get_attribute("maxlength"), "pattern": el.get_attribute("pattern")})
         job.setdefault("_answers", []).append([label[:200], ans])
