@@ -675,6 +675,24 @@ def _cool_down():
         f.write(str(time.time()))
 
 
+WORKDAY_HOST = re.compile(r"\.myworkday(jobs|site)\.com", re.I)
+
+
+def workday_gap(rand=None):
+    """12-20: pause between Workday fills. Both bot walls (12-18 20:31, 12-19 17:33) came after back-to-back fills
+    on the shared Workday edge (12-19: 9 fills in 32 min, then a 6 h cooldown). A jittered gap after each Workday fill
+    trades a few fills an hour for not losing six hours. REGEN_WORKDAY_GAP_S (180, 0 = off), +-25% jitter."""
+    import random
+    base = float(os.environ.get("REGEN_WORKDAY_GAP_S", "180") or 0)
+    return base * (rand or random.uniform)(0.75, 1.25) if base > 0 else 0.0
+
+
+def paced_fill(req):
+    """True for a request the Workday pacing gap applies to (a fill on a Workday host; sign-in opens and other ATSs
+    the desk prefills are never held)."""
+    return bool(req) and req.get("kind", "fill") == "fill" and bool(WORKDAY_HOST.search(req.get("url") or ""))
+
+
 def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
@@ -923,6 +941,7 @@ def loop(poll=3):
         except Exception:
             pass
         last = "ready"
+        next_wd = 0.0  # 12-20: earliest time the next Workday fill may start (workday_gap)
         while True:
             reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
             if cooling():  # 12-13: requests wait in the inbox until Workday's bot wall has cooled down
@@ -944,7 +963,12 @@ def loop(poll=3):
                     req = None
                 os.remove(path)
                 if req and req.get("url") and not (req.get("kind", "fill") == "fill" and _dropped(req["url"])):
+                    while paced_fill(req) and time.time() < next_wd:  # 12-20: space Workday fills out (bot wall)
+                        beat(DESK_ROLE, state="pacing Workday", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
+                        time.sleep(max(0.5, min(15.0, next_wd - time.time())))
                     last = handle(ctx, req)  # 12-18: a request queued before its job was dropped is discarded
+                    if paced_fill(req):
+                        next_wd = time.time() + workday_gap()
             for p in ctx.pages[1:][:-15]:  # keep the 15 newest tabs for the user (sign-ins, filled forms); older ones close
                 try:
                     p.close()
