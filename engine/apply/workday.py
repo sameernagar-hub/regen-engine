@@ -346,7 +346,13 @@ def fill_page(page, job, log):
         label = _label(page, box)
         ans = answer(label, job)
         if ans == "__ACK__" or ans == "Yes":
-            _tick(box); job.setdefault("_answers", []).append([label[:200], "checked"])
+            try:
+                _tick(box)
+            except Exception:
+                if _required(box):
+                    raise
+                continue  # an optional opt-in that will not tick stays unticked: the job goes on
+            job.setdefault("_answers", []).append([label[:200], "checked"])
         elif _required(box):
             missing.append(label[:MAX_Q])
     return [m for m in missing if not not_a_question(m)]
@@ -653,7 +659,32 @@ def _tick(h):
     try:
         h.check(timeout=3000)
     except Exception:
-        h.check(force=True)
+        try:
+            h.check(force=True)
+        except Exception:
+            _tick_by_label(h)
+
+
+def _on(h):
+    try:
+        return bool(h.is_checked())
+    except Exception:
+        return False
+
+
+def _tick_by_label(h):
+    """12-20: some tenants (honorhealth SMS opt-in) swallow even a forced click on the hidden <input> ("did not change
+    its state"). Click what the person sees: the label, then the box itself from script. Verified by the box's own state
+    (checked or aria-checked); raises when it still did not change, so nothing is ever reported ticked that is not."""
+    for js in ("e => { const l = e.labels && e.labels[0]; if (l) l.click(); }",
+               "e => { e.click(); }"):
+        try:
+            h.evaluate(js)
+        except Exception:
+            continue
+        if _on(h) or h.get_attribute("aria-checked") == "true":
+            return
+    raise RuntimeError("checkbox did not change its state after label and script clicks")
 
 
 COOLDOWN = os.path.join(WORKSPACE, "workday_cooldown")
@@ -733,6 +764,9 @@ def walk(page, job, log, submit=SUBMIT):
         body = page.inner_text("body")
         if DONE.search(body):
             return "SUBMITTED"
+        if SECURITY_CHECK.search(body[:400]):  # 12-20: the bot wall can also stand on a later step (greenheck): back off, never solve it
+            _cool_down()
+            return "FAILED: Workday security check (bot wall); the desk pauses Workday and cools down"
         settle(page)
         missing = fill_page(page, job, log)
         if missing:
