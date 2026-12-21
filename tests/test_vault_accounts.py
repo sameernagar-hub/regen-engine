@@ -127,7 +127,7 @@ class El:
 
 
 class Page:
-    url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/login"
+    url = "https://acme.wd5.myworkdayjobs.com/en-US/careers/job/x/apply/applyManually"
 
     def __init__(self, present, boom=None, create_ok=True, signin_ok=True, after_create_signin=False):
         self.present, self.boom, self.create_ok = set(present), boom, create_ok

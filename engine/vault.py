@@ -17,6 +17,7 @@ cord messages, the API or any MCP tool. status() is the only listing and carries
     python -m engine vault            status table (host, ats, email, status)
     python -m engine vault check      prints "key ok" when the key loads and the table is reachable
     python -m engine vault keygen     create REGEN_VAULT_KEY in ../.env when absent
+    python -m engine vault reopen <host>  re-open a parked sign-in failure once (activation mail may be unopened)
     python -m engine vault reset <host>  re-open a host whose create form never went through (no account exists)
 """
 import datetime, os, secrets, string, sys
@@ -32,6 +33,7 @@ def account_email():
 RESET_NOTE = "never-created"  # a reset row: the create form never went through, so no account exists
 NEVER_CREATED = ("create form still showing", "recreated: create form still showing", "sign-in did not complete",
                  "create-account form error")
+REOPENABLE = ("sign-in rejected", "sign-in did not complete")
 STATUSES = ("created", "verified", "failed", "needs_user")
 DDL = """CREATE TABLE IF NOT EXISTS ats_accounts (
   host         text PRIMARY KEY,
@@ -164,6 +166,22 @@ def reset(host):
         con.close()
 
 
+def reopen(host):
+    """12-20: a parked row (needs_user) whose sign-in was rejected / never completed right after create-account. Passwords
+    are random and stored before the form is submitted, so the usual cause is an unopened activation mail, not a wrong
+    password. Sets status created (note "reopened"): the next fill signs in once, opens the activation mail if there is
+    one, and parks again if it is rejected twice. Returns True when reopened; never touches a verified row."""
+    con = _con()
+    try:
+        r = con.execute("SELECT status, note FROM ats_accounts WHERE host = %s", (host.lower(),)).fetchone()
+        if not r or r[0] != "needs_user" or not any((r[1] or "").startswith(n) for n in REOPENABLE):
+            return False
+        con.execute("UPDATE ats_accounts SET status = 'created', note = 'rejected once: reopened' WHERE host = %s", (host.lower(),))
+        return True
+    finally:
+        con.close()
+
+
 def set_status(host, status, note=None):
     if status not in STATUSES:
         raise ValueError(status)
@@ -228,6 +246,8 @@ def main(argv=None):
         print("key created" if keygen() else "key already present")
     elif cmd == "reset" and len(argv) > 1:
         print("reset" if reset(argv[1]) else "not reset (account may exist, or no such host)")
+    elif cmd == "reopen" and len(argv) > 1:
+        print("reopened" if reopen(argv[1]) else "not reopened (not a parked sign-in failure, or no such host)")
     elif cmd == "check":
         ok, why = available()
         print("key ok" if ok else "vault unavailable: " + why)

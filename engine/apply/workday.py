@@ -313,12 +313,14 @@ def fill_page(page, job, log):
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
         if ans:
-            btn.click(); page.wait_for_timeout(400)
+            _click(btn, page); page.wait_for_timeout(400)
             opts = [(o.inner_text().strip(), o) for o in page.query_selector_all("[role=option]:visible")]
             note_options(job, label, opts)
             h = pick_option(opts, str(ans)) if opts else None
             if h:
-                h.click(); log(f"   . {label[:60]} -> {str(ans)[:30]}")
+                _click(h, page); log(f"   . {label[:60]} -> {str(ans)[:30]}")
+                if re.fullmatch(r"select one|select|choose", (btn.inner_text() or "").strip(), re.I):
+                    _click(h, page, script=True)  # 12-20: the option click reached nothing: once more from script
             else:
                 page.keyboard.press("Escape")
         if not h and _required(btn):
@@ -498,12 +500,16 @@ def _login(page, host, row, log):
         return f"NEEDS YOU: {host} shows a human check on sign-in in the desk (http://127.0.0.1:6080); solve it, then press Fill again"
     body = page.inner_text("body")
     if NEED_VERIFY.search(body) and not BAD_LOGIN.search(_visible_errors(page)):
-        if row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=180):
+        if _verify(page, host, _since(row, t0 - 3600), timeout=180):  # 12-20: any status (asml: a "verified" row whose mail sat unopened)
             return "RETRY"
         return f"NEEDS YOU: {host} wants the email verified and no verification mail was found; open it from the inbox, then press Fill again"
     errs = _visible_errors(page)
-    if BAD_LOGIN.search(errs) and row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=20):
+    if BAD_LOGIN.search(errs) and _verify(page, host, _since(row, t0 - 3600), timeout=20):
         return "RETRY"  # 12-12: an unverified account reads as a bad sign-in; open its old activation mail once and retry
+    if BAD_LOGIN.search(errs) and row["status"] == "created" and not (row.get("note") or "").startswith("rejected once"):
+        # 12-20: a fresh account's first rejection is almost always "not verified yet" (the mail can take minutes): one more try next fill
+        vault.set_status(host, "created", "rejected once: waiting for the activation mail")
+        return f"NEEDS YOU: {host} rejected the new account's first sign-in (activation mail not here yet); it is tried again on the next fill"
     if BAD_LOGIN.search(errs):
         vault.set_status(host, "needs_user", "sign-in rejected (wrong password or locked)")
         return f"NEEDS YOU: {host} rejected the stored sign-in (wrong password or locked); marked needs_user, sign in in the desk yourself"
@@ -512,7 +518,7 @@ def _login(page, host, row, log):
         # exist yet: create it once more (new password; the old one was never accepted anywhere). Otherwise park.
         # 12-13 (wsfsbank): an unverified account shows exactly this screen (no "verify" text, no error), so its
         # activation mail is opened first; the recreate / park below runs only when no mail is found.
-        if row["status"] != "verified" and _verify(page, host, _since(row, t0 - 3600), timeout=90):
+        if _verify(page, host, _since(row, t0 - 3600), timeout=90):
             return "RETRY"
         if row["status"] == "created" and not (row.get("note") or "").startswith("recreated"):
             if page.query_selector(AID("createAccountLink")):
@@ -613,9 +619,26 @@ def _create(page, host, log, rearm=False):
     if page.query_selector(SIGN_IN):  # back at sign-in, nothing to verify: sign in right here, same page
         row["status"], row["note"] = "created", ("recreated" if rearm else row.get("note"))
         return _login(page, host, row, log)
+    page.wait_for_timeout(2000)
+    if not _past_signin(page):  # 12-20: the create form vanished but we are still on the sign-in step (generalmotors, pwc, citi, micron): the account is not signed in
+        if _verify(page, host, t0 - 60, timeout=60):
+            return "RETRY"
+        vault.set_status(host, "created", "created, sign-in not confirmed")
+        return f"NEEDS YOU: {host} account created but not signed in yet (activation mail not found); it is tried again on the next fill"
     vault.touch(host)  # straight into the application: the account works
     vault.set_status(host, "verified", "signed in after create")
     return None
+
+
+def _past_signin(page):
+    """True only when the page has left Workday's sign-in / create-account step (a form, a /login URL or the wizard's
+    active step still reading Sign In / Create Account all mean it has not)."""
+    if page.query_selector(SIGN_IN) or page.query_selector(SIGNIN_SUBMIT) or page.query_selector(AID("verifyPassword")):
+        return False
+    if "/login" in (page.url or ""):
+        return False
+    active = page.query_selector(AID("progressBarActiveStep"))
+    return not (active and SIGN_STEP.search(active.inner_text() or ""))
 
 
 def account_step(page, job, log):
@@ -651,6 +674,26 @@ def account_step(page, job, log):
         return f"FAILED: account step {type(e).__name__}: {msg[:80]}"
     finally:
         _SECRETS.clear()
+
+
+def _click(h, page=None, script=False):
+    """12-20: 35 desk fills died on ElementHandle.click "Timeout 15000ms ... waiting for element to be visible, enabled and
+    stable" on Workday's Select One buttons and their option lists (steps My Experience / Application Questions): an
+    animating or half-covered list never turns 'stable'. Try briefly, then scroll in and force, then click from script.
+    Never used on a bot check or a Submit; raises only when all three failed."""
+    if not script:
+        try:
+            h.click(timeout=4000)
+            return
+        except Exception:
+            pass
+        try:
+            h.scroll_into_view_if_needed(timeout=2000)
+            h.click(force=True, timeout=3000)
+            return
+        except Exception:
+            pass
+    h.evaluate("e => e.click()")
 
 
 def _tick(h):
