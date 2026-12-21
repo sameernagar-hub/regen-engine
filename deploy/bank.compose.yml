@@ -46,7 +46,7 @@ services:
       REGEN_APPLIERS: docker
       REGEN_SKIP_ATS: "${REGEN_SKIP_ATS:-workable}"
       REGEN_MAX_PER_DAY: "${REGEN_MAX_PER_DAY:-60}"
-      REGEN_DESK_PER_PASS: "${REGEN_DESK_PER_PASS:-2}"   # 12-13: 8 a pass with two desks drew Workday's Security Check (bot wall); back to 2
+      REGEN_DESK_PER_PASS: "${REGEN_DESK_PER_PASS:-6}"   # 12-13: 8 a pass with two desks drew the bot wall -> 2; 12-20: the desk now spaces fills (REGEN_WORKDAY_GAP_S), so 6 a pass only keeps it fed
       REGEN_ASHBY_PER_PASS: "${REGEN_ASHBY_PER_PASS:-1}"  # Ashby bot-checks bursts; a flag pauses Ashby 24 h on its own
       REGEN_SOURCES_EVERY: "${REGEN_SOURCES_EVERY:-6}"    # loop passes between new-grad + GitHub list pulls
     command: ["run", "--days", "${REGEN_DAYS:-1}", "--max", "${REGEN_MAX:-100}", "--appliers", "${REGEN_PARTS:-5}", "--loop", "${REGEN_LOOP_MIN:-5}"]
