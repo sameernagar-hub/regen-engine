@@ -33,7 +33,7 @@ def account_email():
 RESET_NOTE = "never-created"  # a reset row: the create form never went through, so no account exists
 NEVER_CREATED = ("create form still showing", "recreated: create form still showing", "sign-in did not complete",
                  "create-account form error")
-REOPENABLE = ("sign-in rejected", "sign-in did not complete")
+REOPENABLE = ("sign-in rejected", "sign-in did not complete", "create-account form error: An email has been sent")
 STATUSES = ("created", "verified", "failed", "needs_user")
 DDL = """CREATE TABLE IF NOT EXISTS ats_accounts (
   host         text PRIMARY KEY,
@@ -174,7 +174,7 @@ def reopen(host):
     con = _con()
     try:
         r = con.execute("SELECT status, note FROM ats_accounts WHERE host = %s", (host.lower(),)).fetchone()
-        if not r or r[0] != "needs_user" or not any((r[1] or "").startswith(n) for n in REOPENABLE):
+        if not r or r[0] not in ("needs_user", "failed") or not any((r[1] or "").startswith(n) for n in REOPENABLE):
             return False
         con.execute("UPDATE ats_accounts SET status = 'created', note = 'rejected once: reopened' WHERE host = %s", (host.lower(),))
         return True

@@ -601,6 +601,12 @@ def _create(page, host, log, rearm=False):
     if EXISTS.search(errs):
         vault.set_status(host, "needs_user", "an account already exists for this email (password unknown)")
         return f"NEEDS YOU: {host} already has an account for this email; sign in in the desk yourself (marked needs_user)"
+    if NEED_VERIFY.search(errs) and not BAD_LOGIN.search(errs):
+        # 12-20 (vanguard): "An email has been sent to you. Please verify your account." is the create SUCCEEDING, shown in the alert box
+        vault.set_status(host, "created", "created, activation mail sent")
+        if _verify(page, host, t0 - 60, timeout=180):
+            return "RETRY"
+        return f"NEEDS YOU: {host} account created but no verification mail arrived within 180 s; it is tried again on the next fill"
     if page.query_selector(AID("verifyPassword")):  # still on the create form: nothing was created
         seen = "; ".join(f"{c} {p}" for c, p in net[-3:]) or "no request sent"
         bad = _invalid_fields(page)

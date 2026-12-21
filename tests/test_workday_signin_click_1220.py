@@ -122,3 +122,28 @@ def test_reopen_only_parked_signin_failures(monkeypatch):
         def close(self): pass
     monkeypatch.setattr(vault, "_con", lambda: Con())
     assert vault.reopen("a.wd5.x") and not vault.reopen("b.wd5.x") and not vault.reopen("c.wd5.x") and len(ran) == 1
+
+
+def test_reopen_accepts_failed_mail_sent_notice(monkeypatch):
+    ran = []
+
+    class Con:
+        def execute(self, q, a=()):
+            if q.startswith("SELECT"):
+                return type("R", (), {"fetchone": lambda s: ["failed", "create-account form error: An email has been sent to you."]})()
+            ran.append(a)
+
+        def close(self): pass
+    monkeypatch.setattr(vault, "_con", lambda: Con())
+    assert vault.reopen("vanguard.wd5.x") and ran
+
+
+def test_mail_sent_notice_after_create_is_success_not_refusal(monkeypatch):
+    from tests.test_vault_accounts import FakeVault, Page, _use
+    fv = FakeVault()
+    _use(monkeypatch, fv)
+    monkeypatch.setattr(W, "_visible_errors", lambda p: "An email has been sent to you. Please verify your account.")
+    monkeypatch.setattr(W, "_verify", lambda *a, **k: True)
+    pg = Page({"verifyPassword", "createAccountCheckbox", "createAccountSubmitButton"}, create_ok=False)
+    assert W.account_step(pg, {}, print) == "RETRY"
+    assert fv.statuses[-1][1] == "created" and all(st[1] != "failed" for st in fv.statuses)
