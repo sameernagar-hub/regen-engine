@@ -1,3 +1,22 @@
+# Handoff: 12-20 CLEAN STOP ~20:47 PST (user rule: no new submission by 20:45; 5h usage 47%). gear N, cap 0, Role Keywords OFF, stack stopped. 4 submitted today (1079 -> 1083 tracked SUBMITTED; verified 1046 -> 1050).
+#   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (governor ceiling 2, host RAM ~0.7-2.3 GB free vs 1.5 GB reserve).
+#   Submitted 4: Ashby 2, Greenhouse 1, Workday 1; answered by engine 2, Shadow 1, you(cord) 1. Final statuses today: 4 SUBMITTED, 34 NEEDS YOU, 62 SKIPPED, 11 FAILED, 2 ERROR.
+#   Shipped and PUSHED, all in the image (desk/applier/answers/pipeline recreated): 50c6e4c desk 180 s jittered gap between Workday fills (REGEN_WORKDAY_GAP_S);
+#     6effb0a REGEN_DESK_PER_PASS 2 -> 6 (desk was fed 2 per multi-minute pass while 1336 Workday jobs were eligible); fd98c4f hidden consent boxes ticked via label/script
+#     + bot wall on a later step cools down; 74aef1f no false "signed in after create", activation mail opened for any vault row, first rejection retried once,
+#     Select One click fallback, `engine vault reopen`; 201e103 "email has been sent, verify" after create = success; f5ee09c answered/shadow Workday retries and the
+#     runner's no-adapter branch go to the desk; bare Month/Year labels carry section ("Work Experience 1 From - Month"). 695 pass, 1 order-dependent flake (test_orchestrator).
+#   Drops (drop-and-move): ~100 stuck parks dropped with drop_stuck events; whole tenants dropped then UN-dropped after 74aef1f (122 jobs: micron, asml, gm, citi, fiserv,
+#     pwc, zebra, vanguard; vault rows reopened for 7). Still dropped: crowe + vertexinc (Month/Year), northwesternmutual (sign-in), caci (defense).
+#   Not verified: no Workday tenant has signed in successfully since 74aef1f (morningstar + fiserv first sign-ins rejected after the fix; second try pending).
+#   Crew tokens (measured subagent_tokens): Captain c1 122k (M) incl. Lookout 57k, Treasurer 36k (XS hard overrun), Scout 55k, OA-hunter 55k, Spreader 53k;
+#     Captain c2 133k (M; soft overrun by pp) incl. Scout 67.5k; Mechanic t1 63k (M), t2 122k (M), t3 149k (S HARD OVERRUN - resumed long context);
+#     Shadow aide 62k (S). Total ~651k, ~163k per submission. Engine cost per application: 0. Budget: 5h 0% -> 47%, weekly 13% -> 19%.
+#   Inbox: 3 confirmations, 6 rejections, 2 "complete your application" reminders (one saved draft). No OA/interview/offer.
+#   Open (user): Workday sign-ins that fail twice (desk 127.0.0.1:6080); free host RAM for a 2nd applier; Staples saved draft (30 days); Snowflake gov-employment Q (CSUF).
+#   Next: confirm a Workday tenant signs in after 74aef1f (vault rows created -> verified); if not, the desk sign-in still needs work. Don't resume long-context crew; brief fresh.
+#     Supply: Scout via a large VC portfolio job-board feed (~700 companies). The per-company "3 submissions today" airbag could clear next day on its own (~12 parks).
+
 # Handoff: 12-19 CLEAN STOP ~18:20 PST (user asked; non-Workday supply dry, desk in Workday bot-wall cooldown until ~23:30; 5h usage 56%). gear N, cap 0, Role Keywords OFF, stack stopped. 1 submitted today (1078 -> 1079 tracked SUBMITTED; verified 1045 -> 1046).
 #   Run (~1 h 15 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; Docker Desktop had to be started first. 1 applier all run (host ~1.0-1.2 GB free vs 1.5 GB reserve).
 #   Submitted 1: Greenhouse 1, answered by engine. Final statuses today: 1 SUBMITTED, 17 NEEDS YOU, 29 SKIPPED, 13 FAILED.
