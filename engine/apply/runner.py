@@ -413,11 +413,20 @@ def office_option(options, label, loc):
     return next((h for t, h in options if rx.search(_norm_opt(t))), None)
 
 
+# 12-21: yes/no questions YESNO_Q does not open with: "Were you referred by ...? If so, who?" (46 parks) and the short form
+# "Excited to work in-person?" (56 parks). Kept apart from YESNO_Q, which also drives the yes/no autofill.
+YESNO_TEXT = re.compile(r"^\W*(were|am|are|do|does|did|will|would|have|has|had|is|was|can|could|should|may)\b", re.I)
+YESNO_SHORT = re.compile(r"^\W*(excited|willing|able|open|happy|comfortable|interested|available|ready|eligible|authorized)\b[^?]{0,120}\?\W*$", re.I)
+WHO_NEXT = re.compile(r"\bif (so|yes)\b|\b(who|whom)\s*\?", re.I)  # "Yes" alone leaves "If so, who?" unanswered; "No" completes it
+
+
 def text_ok(label, ans):
     """A free-text box only gets a bare Yes/No when its label is actually a yes/no question
     (keeps "Yes" out of e.g. "What address will you work from? If you'd relocate, ...")."""
     sentences = re.split(r"(?<=[.?!,;:])\s+", label or "")  # "This role is onsite Mon-Fri. Are you able to...?" / "..., are you able to...?"
-    return ans not in ("Yes", "No") or any(YESNO_Q.search(x) for x in sentences)
+    if ans not in ("Yes", "No") or any(YESNO_Q.search(x) for x in sentences): return True
+    # the short form must be the whole label: "Excited about us? Tell us why" wants a sentence
+    return (bool(YESNO_SHORT.search(label or "")) or any(YESNO_TEXT.search(x) for x in sentences)) and not (ans == "Yes" and WHO_NEXT.search(label or ""))
 
 
 EXPERIENCE_Q = re.compile(r"^(do|have) you (have |possess )?(?:\d+\+? (?:or more )?years? of )?"
@@ -1069,6 +1078,14 @@ def region_option(options, ans):
     for t, h in cands:  # "United States" / "USA" / "US - Other"
         if re.fullmatch(us + r"(\s*[-(]?\s*other\)?)?", t): return h
     return None
+
+
+def home_region(options, ans):
+    """12-21 (Starburst "What location do you intend to work out of?", a list of states): the saved answer is your own
+    city, the list has regions, and the label is not a LOCATION_Q. Your state / US entry; None for any other answer."""
+    city = _norm_opt(P.get("city") or "")
+    if not city or "," not in (ans or "") or _norm_opt(ans.split(",")[0]) != city: return None
+    return region_option(options, ans)
 
 
 def _bounds(t):
@@ -2107,7 +2124,7 @@ def set_gh(page, f, ans, label="", loc=""):
             for term in (terms if ans == "Company careers page" else [ans] + ALIASES.get(ans, [])):
                 h = pick_option(labeled, term)
                 if h: break
-            h = h or office_option(labeled, label, loc)
+            h = h or office_option(labeled, label, loc) or home_region(labeled, ans)
         for term in ([] if h else terms):
             inp.click(timeout=4000); inp.fill(""); inp.type(term); time.sleep(0.9)
             real = options()
@@ -2143,7 +2160,7 @@ def set_gh(page, f, ans, label="", loc=""):
             hs = skill_options(opts)
             for h in hs: h.check(force=True)
             return bool(hs)
-        h = pick_option(opts, ans) or office_option(opts, label, loc)  # office lists are often checkboxes
+        h = pick_option(opts, ans) or office_option(opts, label, loc) or home_region(opts, ans)  # office lists are often checkboxes
         if h: h.check(force=True); return True
         if len(choices) == 1 and not ans.startswith("__"):
             # 11-29: one checkbox with a non-boolean saved answer (an email address): tick consent to job emails, else leave it
