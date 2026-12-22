@@ -39,6 +39,17 @@ def filter_jobs(jobs, days, dom=None, source="ats"):
     return out, dropped
 
 
+# 12-21: a lead added on purpose (leads_add) may be months old on the employer's board and still open. It is bounded by
+# `lead_at` (when it was added), not by `posted`: the 21-day limit stays for ordinary board and feed scans.
+LEAD_DAYS = float(os.environ.get("REGEN_LEAD_DAYS", "45"))
+
+
+def lead_live(job, now=None):
+    """True while a job added on purpose is still protected from the age limits."""
+    at = job.get("lead_at")
+    return bool(at) and at >= ((now or datetime.now(timezone.utc)) - timedelta(days=LEAD_DAYS)).isoformat()
+
+
 def merge_queue(new, path=None, log=True):
     """Merge into queue.json without losing jobs found earlier by another source. Each job not queued before is
     recorded as `discovered` (the Discover station; 10-18: the loop's scans logged none, so it read 0 today)
@@ -52,8 +63,15 @@ def merge_queue(new, path=None, log=True):
     by = {str(j["id"]): j for j in old if j.get("ats")}  # legacy greenhouse-only records lack "ats"
     fresh = [j for j in new if str(j["id"]) not in by]
     from engine.gatecache import carry
+    stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for j in [*by.values(), *new]:  # leads queued without a stamp (hand-queued ones too) start their clock now
+        if str(j.get("source", "")).startswith("lead:"):
+            j.setdefault("lead_at", stamp)
     for j in new:
-        carry(by.get(str(j["id"])), j)  # 11-28: a rescan keeps the pre-gate verdict
+        prior = by.get(str(j["id"]))
+        carry(prior, j)  # 11-28: a rescan keeps the pre-gate verdict
+        if prior and prior.get("lead_at"):
+            j.setdefault("lead_at", prior["lead_at"])  # a rescan never strips a lead's protection
         by[str(j["id"])] = j
     if log and fresh:
         from engine.feedback.events import record
@@ -61,7 +79,10 @@ def merge_queue(new, path=None, log=True):
             record("discovered", job=f"{j['company']} - {j['title']}", url=j.get("url"), ats=j.get("ats"),
                    source=j.get("source", "ats"))
     keep_after = (datetime.now(timezone.utc) - timedelta(days=21)).isoformat()  # bound the queue: 3 weeks of postings
-    q = sorted((j for j in by.values() if (j.get("posted") or keep_after) >= keep_after),
+    # a lead lives on its own clock (posted may be None, which must not mean "new forever")
+    q = sorted((j for j in by.values()
+                if (lead_live(j) or (j.get("posted") or "") >= keep_after if j.get("lead_at")
+                    else (j.get("posted") or keep_after) >= keep_after)),
                key=lambda r: r.get("posted") or "", reverse=True)
     json.dump(q, open(path, "w"), indent=1)
     return q
@@ -122,7 +143,7 @@ def scan(days=3, only=None, hot=False):
 
 def show(out):
     for r in out:
-        print(f"{r['id']} | {r['posted'][5:16].replace('T', ' ')} | {r['ats'][:2]} | {r['company'][:22]} | {r['title'][:60]} | {r['location'][:35]}")
+        print(f"{r['id']} | {(r.get('posted') or '')[5:16].replace('T', ' ')} | {r['ats'][:2]} | {r['company'][:22]} | {r['title'][:60]} | {r['location'][:35]}")
     print(len(out), "jobs -> workspace/queue.json")
 
 

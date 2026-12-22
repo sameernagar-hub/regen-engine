@@ -88,6 +88,7 @@ def _posted(p, today=None):
 
 def stale_queue(queue, today=None):
     """Queue jobs a change removes: posted more than QUEUE_DAYS ago, or holding a final status. O(Q)."""
+    from engine.discovery.scan import lead_live
     from engine.pipeline import latest_status
     today = today or datetime.date.today()
     cut = today - datetime.timedelta(days=QUEUE_DAYS)
@@ -95,6 +96,8 @@ def stale_queue(queue, today=None):
     out = []
     for j in queue:
         d = _posted(j.get("posted") or "", today)
+        if j.get("lead_at"):
+            d = None if lead_live(j) else d or cut - datetime.timedelta(days=1)  # leads age from lead_at, not posted
         if (d and d < cut) or st.get(j.get("url")) in ("SUBMITTED", "SKIPPED", "FLAGGED", "FAILED"):
             out.append(j)
     return out

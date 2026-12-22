@@ -137,12 +137,16 @@ def add_leads(leads, by="mcp"):
     resolved, unresolved = resolve(clean, source=f"lead:{by}")
     fresh, dropped = filter_jobs([{**j, "posted": j.get("posted") or datetime.now(timezone.utc).isoformat()} for j in resolved], 3650)
     q = merge_queue(fresh)
+    ids = {str(j["id"]) for j in q}
+    queued = [j for j in fresh if str(j["id"]) in ids]  # 12-21: report only what the queue really holds
+    if len(queued) < len(fresh):
+        dropped["not queued: account-gated site"] = len(fresh) - len(queued)
     p = os.path.join(WORKSPACE, "leads.json")
     try:
         old = json.load(open(p, encoding="utf-8"))
     except (OSError, ValueError):
         old = []
     json.dump(old + unresolved, open(p, "w", encoding="utf-8"), indent=1)
-    record("source", what="leads", given=len(clean), queued=len(fresh), unresolved=len(unresolved), by=by)
-    return {"queued": [f"{j['company']} - {j['title']}" for j in fresh], "unresolved": len(unresolved),
+    record("source", what="leads", given=len(clean), queued=len(queued), unresolved=len(unresolved), by=by)
+    return {"queued": [f"{j['company']} - {j['title']}" for j in queued], "unresolved": len(unresolved),
             "dropped": dropped, "queue": len(q)}
