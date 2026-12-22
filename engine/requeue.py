@@ -136,6 +136,7 @@ def plan():
     for e in read("requeue"):
         served[e.get("url")] = e.get("ts") or ""
     skipped = collections.defaultdict(list)
+    gone = pipeline.dropped_urls()
     busy, queued_roles = _queued_jobs(), pipeline.in_flight()
     walled, blocked = pipeline.history()
     blocked, week, extras = blocked | pipeline.capped(), pipeline.recent_by_company(), job_extras()
@@ -148,6 +149,8 @@ def plan():
     per, rows = collections.Counter(), []
     per["__ashby__"] = _queued_ashby()  # Ashby already waiting in batches counts against its per-pass cap
     for url, e in latest.items():
+        if url in gone:
+            continue  # 12-22: dropped by the user or autodrop (HRT came back in the dry run)
         status, detail, job = (e.get("status") or "").split(":")[0], e.get("detail") or "", e["job"]
         if status != "NEEDS YOU":
             continue  # submitted, failed, skipped, or already moved on: not parked

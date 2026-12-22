@@ -33,6 +33,8 @@ MAX_STEPS = 10  # one more than the wizard: the sign-in step can take a pass
 AID = lambda a: f"[data-automation-id='{a}']"
 APPLY = AID("adventureButton")
 MANUAL = AID("applyManually")
+# 12-22: a posting with a saved draft shows this instead of Apply; every retry stopped here ("no Next or Submit on step 1")
+CONTINUE = "a:has-text('Continue Application'), button:has-text('Continue Application')"
 NEXT = ", ".join(AID(a) for a in ("pageFooterNextButton", "bottom-navigation-next-button"))
 SUBMIT_BTN = ", ".join(AID(a) for a in ("pageFooterSubmitButton", "bottom-navigation-submit-button")) + \
     ", button:has-text('Submit')"
@@ -191,6 +193,63 @@ def education_value(el_id, order, rows=None):
     if key in ("start", "end") and "month" in (el_id or "").lower():
         return True, None
     return (True, e.get(key)) if key else (False, None)
+
+
+WORK_ID = re.compile(r"^workExperience-(\d+)--(\w+)")
+FIELD_Q_JS = """e => { const w = e.closest("[data-automation-id^='formField-']"); const l = w && (w.querySelector('legend') || w.querySelector('label'));
+  return l ? (l.innerText || '').trim() : ''; }"""
+
+
+def work_roles(companies, roles=None):
+    """The Fact Bank role of each Work Experience section, given the sections' company boxes top to bottom: matched by
+    name; an empty box takes the next role no other section shows; an unknown company -> None (nothing guessed)."""
+    if roles is None:
+        from engine.apply.runner import fact_bank
+        roles = fact_bank().get("roles", {})
+    rows, norm = list(roles.values()), lambda t: re.sub(r"[^a-z0-9]", "", (t or "").lower())
+    hit = [next((r for r in rows if norm(c) and (norm(r[0]) in norm(c) or norm(c) in norm(r[0]))), None) for c in companies]
+    free = [r for r in rows if not any(r is h for h in hit)]
+    return [h if (c or "").strip() else (free.pop(0) if free else None) for c, h in zip(companies, hit)]
+
+
+def fill_work(page, log):
+    """Company, title, location and "I currently work here" of every Work Experience section, from its Fact Bank role.
+    Returns {section number: company} for the date boxes."""
+    ids = [WORK_ID.match(x.get_attribute("id") or "") for x in page.query_selector_all("[id^='workExperience-']")]
+    order = list(dict.fromkeys(m.group(1) for m in ids if m))
+    box = lambda n, f: page.query_selector(f"[id='workExperience-{n}--{f}']")
+    val = lambda e: (e.input_value() or "") if e else ""
+    out = {}
+    for n, role in zip(order, work_roles([val(box(n, "companyName")) for n in order])):
+        if not role:
+            continue
+        out[n] = role[0]
+        for f, v in (("companyName", role[0]), ("jobTitle", role[1]), ("location", role[2])):
+            e = box(n, f)
+            if e and v and not val(e).strip():
+                e.fill(str(v)); log(f"   . work {n} {f} -> {str(v)[:30]}")
+        now = box(n, "currentlyWorkHere")
+        if now and re.search(r"present", str(role[3]), re.I) and not now.is_checked():
+            _tick(now); page.wait_for_timeout(300)
+    return out
+
+
+START_Q = re.compile(r"(available|able|can you|could you|earliest|desired|expected|preferred|anticipated)\b.{0,60}\b(start|begin|join)|\bstart date\b|availab\w* date|date.{0,20}availab", re.I)
+
+
+def date_question_value(question, el_id, today=None):
+    """One part (month / day / year) of a date question outside the experience sections: a signature date is today, a
+    start / availability date follows the start_date preset, anything else None."""
+    from engine.apply.runner import P, date_answer
+    today = today or datetime.date.today()
+    if re.search(r"signed|signature|today'?s date|^\W*date\W*$", question or "", re.I) or re.search(r"signed", el_id or "", re.I):
+        d = today.strftime("%m/%d/%Y")
+    elif START_Q.search(question or "") and not re.search(r"visa|status|permit|opt\b|degree|school|expir|when did|previous|last", question, re.I):
+        d = date_answer(question, P.get("start_date"), today)
+    else:
+        d = None
+    part = re.search(r"dateSection(Month|Day|Year)", el_id or "", re.I)
+    return d.split("/")[("month", "day", "year").index(part.group(1).lower())] if d and part else None
 
 
 def _edu_order(page):
@@ -474,12 +533,14 @@ def fill_page(page, job, log):
             job["_uploaded"] = True
             page.wait_for_timeout(3000)  # Workday parses the resume into the experience sections
     fixed = {AID(a) for a in FIXED} | {f"[id='{a}']" for a in FIXED}
+    work = fill_work(page, log)
     for el in page.query_selector_all("input[type=text]:visible, input:not([type]):visible, textarea:visible, input[type=number]:visible, "
                                      "input[type=email]:visible, input[type=tel]:visible, input[type=url]:visible"):
         if any(el.evaluate(f"e => e.matches(\"{s}\")") for s in fixed) or (el.input_value() or "").strip():
             continue
         label = _label(page, el)
         el_id = el.get_attribute("id") or el.get_attribute("data-automation-id") or ""
+        wm = WORK_ID.match(el_id)
         if not_a_question(label) or el.evaluate("e => !!e.closest(\"[data-automation-id='multiSelectContainer']\")"):
             continue  # a prompt's search box belongs to fill_prompts
         if not label:
@@ -491,12 +552,15 @@ def fill_page(page, job, log):
             ans = val
         elif re.search(r"extension|country phone code", label, re.I):
             continue  # 12-22: the phone rule would type the whole number here
-        elif re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|year|mm|yyyy)\W*", label, re.I):
+        elif re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|day|year|mm|dd|yyyy)\W*", label, re.I):
             # 12-16: date parts come from the Fact Bank role dates (the section's company box), never from an answer
             company = el.evaluate("""e => { const s = e.closest("[data-automation-id^='workExperience'], [data-automation-id*='-section'], fieldset, section");
                 const c = s && s.querySelector("input[id*='company' i], input[id*='employer' i]"); return c ? c.value : ''; }""") or ""
-            ans = date_part_value(el_id, company)
-            if not ans:  # 12-20 (crowe, vertexinc): a bare "Month" / "Year" asked nothing useful; say which section and end it is
+            question = "" if wm else el.evaluate(FIELD_Q_JS) or ""
+            ans = date_part_value(el_id, work.get(wm.group(1)) if wm else company) or (None if wm else date_question_value(question, el_id))
+            if not ans and question and not re.fullmatch(r"\W*(from|to|month|day|year)\W*", question, re.I):
+                label = question  # 12-22: the real date question, not "dateInputWrapper From - Day"
+            elif not ans:  # 12-20 (crowe, vertexinc): a bare "Month" / "Year" asked nothing useful; say which section and end it is
                 label = date_label(label, el_id, el.evaluate(DATE_CTX_JS) or "")
         else:
             ans = preset_for_label(label, P) or answer(label, job, {"type": el.get_attribute("type"), "maxlength": el.get_attribute("maxlength"), "pattern": el.get_attribute("pattern")})
@@ -1026,7 +1090,7 @@ def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
     try:  # the posting is rendered by script after the shell loads
-        page.wait_for_selector(", ".join((APPLY, MANUAL, NEXT, SIGN_IN)), timeout=20000)
+        page.wait_for_selector(", ".join((APPLY, MANUAL, CONTINUE, NEXT, SIGN_IN)), timeout=20000)
     except Exception:
         pass
     if SECURITY_CHECK.search((page.inner_text("body") or "")[:400]):  # 12-13: Workday's bot wall: back off, never solve it
@@ -1047,6 +1111,9 @@ def walk(page, job, log, submit=SUBMIT):
             pass
     if page.query_selector(MANUAL):
         page.click(MANUAL); page.wait_for_timeout(2500)
+    elif not page.query_selector(NEXT) and page.query_selector(CONTINUE):
+        page.click(CONTINUE); page.wait_for_timeout(2500)
+        job["_uploaded"] = job.get("_uploaded") or bool(page.query_selector(AID("file-upload-successful")))
     for step in range(MAX_STEPS):
         try:  # each step renders after its data loads: wait for a button, a sign-in control or the confirmation
             page.wait_for_selector(", ".join((NEXT, SUBMIT_BTN, SIGN_IN)), timeout=20000)

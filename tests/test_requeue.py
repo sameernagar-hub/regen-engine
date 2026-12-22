@@ -186,3 +186,14 @@ def test_human_reason_rules():
     assert requeue.human_reason("x", ["  ?? "], answered=no) == "label-less field"
     assert requeue.human_reason("FLAG airbag captcha", [], answered=no) is None
     assert requeue.human_reason("NEEDS YOU: Why us?", ["Why us?"], answered=no) is None
+
+
+def test_a_dropped_posting_is_never_planned(world):
+    """12-22: a posting on dropped_urls.txt still came back in the dry run."""
+    from engine import pipeline, requeue
+    _, park, tmp = world
+    park("Acme", "Engineer", "NEEDS YOU: Do you like tests?")
+    park("Beta", "Engineer", "NEEDS YOU: Do you like tests?")
+    (tmp / "dropped_urls.txt").write_text(U.format("acme") + "\n", encoding="utf-8")
+    assert U.format("acme") in pipeline.dropped_urls()
+    assert [r["company"] for r in requeue.plan()[0]] == ["Beta"]
