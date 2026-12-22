@@ -1356,6 +1356,12 @@ def challenge_on(page):
         return False
 
 
+# 12-21: the text under Ashby's "Success" heading is the employer's own ("Lucky us! We have your application"), so nine sent
+# applications read as "no confirmation seen" (retryable: a duplicate risk). The heading right after the page's two tabs is
+# Ashby's own; the tab names are part of the match, so "success" in a job description never counts.
+ASHBY_SENT = re.compile(r"\bOverview\s+Application\s+Success\b")
+
+
 def submit_ashby(page):
     page.click("button:has-text('Submit Application')")
     for _ in range(25):
@@ -1363,7 +1369,7 @@ def submit_ashby(page):
         if challenge_on(page):
             return False, "CAPTCHA: Ashby asked for a human check; finish this one by hand (form filled, resume ready)"
         body = page.inner_text("body")
-        if re.search(r"successfully submitted|thank you for applying|application was submitted", body, re.I): return True, "success"
+        if ASHBY_SENT.search(body) or re.search(r"successfully submitted|thank you for applying|application was submitted", body, re.I): return True, "success"
         m = re.findall(r"Missing entry for required field: [^\n]+", body)
         if m: return False, "; ".join(m)
         if re.search(r"flagged as possible spam", body, re.I):
