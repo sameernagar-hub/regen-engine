@@ -155,19 +155,30 @@ def wd_answer(label):
     return next((a for rx, a in WD_ANSWERS if rx.search(label or "")), None)
 
 
+# the dropdown form of the question. Narrower than HEAR_Q, whose bare "source" also matches "open source" yes/no questions
+HEAR_DROPDOWN = re.compile(r"hear about|how did you (find|learn)|learned about|^\W*source\b", re.I)
+
+
+def _hear_banned(text):
+    """A referral, a person, an event or a social-media page (LinkedIn is in the accepted order)."""
+    if "linkedin" in text.lower():  # "LinkedIn" / "Social Media - LinkedIn" are accepted; "LinkedIn Recruiter" is a person
+        text = re.sub(r"linkedin|social( media| network)?", "", text, flags=re.I)
+    return bool(SOCIAL_MEDIA.search(text) or HEAR_NO.search(text))
+
+
 def pick_hear(texts, want=None):
     """Index of the option for "How did you hear about us?": the answer the rules gave when an option matches it, else
     the first company-website / job-board style option, else None (never a referral, a person or an event)."""
     clean = [t.strip() for t in texts]
     if want:
         for i, t in enumerate(clean):
-            if t.lower() == want.lower() or want.lower() in t.lower():
+            if (t.lower() == want.lower() or want.lower() in t.lower()) and not _hear_banned(t):
                 return i
     # 12-12 (user): neutral order job board > company website > LinkedIn > other; never a person, an event or a social-media page
     for rx in (r"job ?board|job site", r"(company|corporate|career|employer).{0,14}(web ?site|site|page|portal)|web ?site",
                r"linkedin", r"^other$|other"):
         for i, t in enumerate(clean):
-            if re.search(rx, t, re.I) and not (SOCIAL_MEDIA.search(t) or (HEAR_NO.search(t) and "linkedin" not in rx)):
+            if re.search(rx, t, re.I) and not _hear_banned(t):
                 return i
     for i, t in enumerate(clean):
         if HEAR_OK.search(t) and not HEAR_NO.search(t) and not SOCIAL_MEDIA.search(t):
@@ -346,11 +357,19 @@ def fill_page(page, job, log):
         ans = wd_answer(label) or preset_for_label(label, P) or answer(label, job)
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
-        if ans:
+        hear = bool(HEAR_DROPDOWN.search(label or ""))
+        if ans or hear:
             _click(btn, page); page.wait_for_timeout(400)
             opts = [(o.inner_text().strip(), o) for o in page.query_selector_all("[role=option]:visible")]
             note_options(job, label, opts)
-            h = pick_option(opts, str(ans)) if opts else None
+            if hear:  # 12-21 (extraspace): an answer no option matches falls back to the 12-12 order, as in the prompt widget
+                i = pick_hear([t for t, _ in opts], str(ans) if ans else None)
+                h = None if i is None else opts[i][1]
+                if h:
+                    ans = opts[i][0]
+                    job["_answers"][-1][1] = ans  # the proof records what was chosen
+            else:
+                h = pick_option(opts, str(ans)) if opts else None
             if h:
                 _click(h, page); log(f"   . {label[:60]} -> {str(ans)[:30]}")
                 if re.fullmatch(r"select one|select|choose", (btn.inner_text() or "").strip(), re.I):
@@ -807,6 +826,39 @@ def paced_fill(req):
     return bool(req) and req.get("kind", "fill") == "fill" and bool(WORKDAY_HOST.search(req.get("url") or ""))
 
 
+# 12-21 (snhu, securian, honorhealth): a pulled posting renders this sentence. Only the sentence counts: a slow load, a
+# blank page or a bot wall must never read as closed.
+GONE = re.compile(r"the page you are looking for doesn['\u2019]t exist", re.I)
+CLOSED = "SKIPPED: posting closed (Workday says the page does not exist)"
+
+
+def posting_closed(page):
+    return bool(GONE.search(page.inner_text("body") or "")) and not page.query_selector(", ".join((APPLY, MANUAL, NEXT, SUBMIT_BTN)))
+
+
+def gap_after(status, closed_run, rand=None):
+    """(seconds before the next Workday fill, closed pages in a row). A closed page still cost Workday a request, so
+    it gets a short gap (REGEN_WORKDAY_CLOSED_GAP_S, 60); a second one in a row gets the full gap, so dead links
+    never turn into a burst."""
+    closed_run = closed_run + 1 if status == CLOSED else 0
+    full = workday_gap(rand)
+    if closed_run != 1 or not full:
+        return full, closed_run
+    import random
+    short = float(os.environ.get("REGEN_WORKDAY_CLOSED_GAP_S", "60") or 0)
+    return min(full, short * (rand or random.uniform)(0.75, 1.25)), closed_run
+
+
+def reload_bank():
+    """12-21: the desk lives for days and the bank was read once at import, so answers saved since (extraspace's
+    "LinkedIn", five minutes after start) never reached a form. Re-read it before each request."""
+    from engine.apply import runner
+    try:
+        runner.BANK[:] = runner.load_answer_bank()
+    except (OSError, ValueError):
+        pass  # caught mid-write: keep the last good copy
+
+
 def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
@@ -817,6 +869,8 @@ def walk(page, job, log, submit=SUBMIT):
     if SECURITY_CHECK.search((page.inner_text("body") or "")[:400]):  # 12-13: Workday's bot wall: back off, never solve it
         _cool_down()
         return "FAILED: Workday security check (bot wall); the desk pauses Workday and cools down"
+    if posting_closed(page):
+        return CLOSED
     if page.query_selector(DECLINE_COOKIES):  # the most private cookie choice (functional cookies only)
         try:
             page.click(DECLINE_COOKIES, timeout=3000)
@@ -1059,6 +1113,7 @@ def loop(poll=3):
             pass
         last = "ready"
         next_wd = 0.0  # 12-20: earliest time the next Workday fill may start (workday_gap)
+        closed_run = 0  # Workday fills in a row that found the posting closed
         while True:
             reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
             if cooling():  # 12-13: requests wait in the inbox until Workday's bot wall has cooled down
@@ -1083,9 +1138,11 @@ def loop(poll=3):
                     while paced_fill(req) and time.time() < next_wd:  # 12-20: space Workday fills out (bot wall)
                         beat(DESK_ROLE, state="pacing Workday", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
                         time.sleep(max(0.5, min(15.0, next_wd - time.time())))
+                    reload_bank()
                     last = handle(ctx, req)  # 12-18: a request queued before its job was dropped is discarded
                     if paced_fill(req):
-                        next_wd = time.time() + workday_gap()
+                        gap, closed_run = gap_after(last, closed_run)
+                        next_wd = time.time() + gap
             for p in ctx.pages[1:][:-15]:  # keep the 15 newest tabs for the user (sign-ins, filled forms); older ones close
                 try:
                     p.close()
