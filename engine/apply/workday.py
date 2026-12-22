@@ -51,7 +51,9 @@ FIXED = {"legalNameSection_firstName": "first_name", "legalNameSection_lastName"
          # 12-06: newer tenants (cbrands) use "section--group--field" ids; same preset keys
          "name--legalName--firstName": "first_name", "name--legalName--lastName": "last_name",
          "address--addressLine1": "address_line1", "address--city": "city", "address--postalCode": "zip",
-         "phoneNumber--phoneNumber": "phone"}
+         "phoneNumber--phoneNumber": "phone",
+         # 12-22: extraspace's required Email box has no automation id and no label, only this id
+         "emailAddress--emailAddress": "email"}
 
 
 def _dropped(url):
