@@ -2080,7 +2080,7 @@
   ],
   "Embedded Systems": [
    "(?<![a-z0-9+#.])embedded\\ systems(?![a-z0-9+#])",
-   "embedded"
+   "embedded (systems?|software|linux|firmware|c\\b|c\\+\\+|engineer|development|devices?|platforms?)"
   ],
   "Firmware": [
    "(?<![a-z0-9+#.])firmware(?![a-z0-9+#])"

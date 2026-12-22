@@ -808,6 +808,14 @@ def no_ai(label):
     return False
 
 
+# 12-22 (Boomi): "Did you use AI to assist with your resume or application?" got the yes/no autofill's "No". What to say
+# about AI in one's own application is the candidate's statement: the engine never answers it, the form waits for you.
+AI_USED_Q = re.compile(r"\b(use|used|using|assist\w*|help\w*|rely|relied)\b[^.?!]{0,50}\b(ai|a\.i\.|artificial intelligence|chat ?gpt|llms?|language models?)\b"
+                       r"[^.?!]{0,80}\b(r[eé]sum[eé]|cv|cover letter|(this|your|the|or) application|application materials|(these|your) (answers|responses))\b|"
+                       r"\b(r[eé]sum[eé]|cv|cover letter|application|answers|responses)\b[^.?!]{0,50}\b(written|created|generated|prepared|assisted|completed)\b"
+                       r"[^.?!]{0,40}\b(ai|artificial intelligence|chat ?gpt|llms?)\b[^.?!]{0,40}\?", re.I)
+
+
 def ai_allowed(label):
     """A notice (not a question to answer in words) that allows AI for the application and bans it only live."""
     return bool(AI_WELCOME.search(label or "") and NO_AI_Q.search(label or "") and not no_ai(label))
@@ -907,6 +915,12 @@ def _answer(label, job, field=None):
         return "__ACK__"  # 12-22 (airwallex): a notice that welcomes AI in the application and bars it only in live interviews
     if no_ai(label):
         return None  # the employer asked for the candidate's own words: you write it, the engine never drafts it
+    if AI_USED_Q.search(label) and "?" in label and not ai_allowed(label):
+        own = [v for p, v in (job.get("extra") or {}).items() if re.search(p, " ".join(label.split()).lower(), re.I)]
+        if own:
+            return own[0]  # typed by you for this job
+        job["_human_check"] = " ".join(label.split())[:120]
+        return None
     if AGE_Q.search(label) and not re.search(r"\b18\b|eighteen|\b21\b", label):
         return "__DECLINE__"  # 11-22: "What is your current age?" got a drafted job title; age is never drafted
     if IF_YES_Q.match(label) and not answer_for(label, job.get("extra", {})):

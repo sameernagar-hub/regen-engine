@@ -191,7 +191,7 @@ def catalog():
                     "pattern": "grow bullets, projects, then skill groups to the bottom margin (fill >= 0.9)"},
                    {"id": "resume-full-lines", "name": "full lines", "pattern": "prefer wordings filling >= 90% of the line"},
                    {"id": "resume-layout", "name": "user's layout",
-                    "pattern": "Carlito, small type, ruled caps headings, Company — Title + date right, bullets, education last"}]},
+                    "pattern": "Liberation Serif, 9 pt, ruled caps headings, Company — Title + date right, bullets, education last"}]},
         {"id": "answers", "name": "Form answers", "stage": "fill", "where": "engine/apply/runner.py RULES",
          "about": "First match wins. Legal and status answers come only from your presets; unknowns go to you.",
          "rules": answers, "live": {"saved_answers": len(runner.BANK), "by_source": dict(by_source),

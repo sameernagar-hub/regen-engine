@@ -109,6 +109,74 @@ def distinct(ranked, n):
     return out
 
 
+_COMMON = set("about above across after again also always among another any around because been before being below best better "
+              "between both build building built career company could deliver does each every experience from great have help high "
+              "into join just know large like looking make many more most must need other over people position product role should "
+              "skills some strong such team teams than that their them then there these they this through using very want well were "
+              "what when where which while will with within work working would year years your engineer engineering software".split())
+
+
+def _content_words(text):
+    """Distinct words of 5+ letters with common job-ad words removed, cut to 7 letters so inflections meet
+    ("monitoring" / "monitor", "incidents" / "incident")."""
+    low = html.unescape(html.unescape(re.sub(r"<[^>]+>", " ", text or ""))).lower()
+    return frozenset(w[:7] for w in re.findall(r"[a-z]{5,}", low) if w not in _COMMON)
+
+
+def _approved_lines(out, lane, lanes, want, score, n=6):
+    """The role type's approved two-line summary and the n skills lines that answer the posting best, JD terms first.
+    Items are only reordered, so every line keeps its measured full width."""
+    name = next((k for k, l in (lanes or {}).items() if l.get("headline") == lane.get("headline")), None)
+    if name in resume.SUMMARY_LINES:
+        out["summary_lines"] = list(resume.SUMMARY_LINES[name])
+    pos = {k: i for i, k in enumerate(resume.SKILL_LINES)}
+    rank = sorted(resume.SKILL_LINES, key=lambda k: (-score(resume.SKILL_LINES[k][1]), pos[k]))
+    out["skill_lines"], out["_skill_lines_more"] = rank[:n], rank[n:]
+    out["skill_line_text"] = {k: compose.order_skill_line(resume.SKILL_LINES[k][1], want) for k in rank}
+    out["_want"] = sorted(t for t in want if t not in compose.GENERIC)
+
+
+_LOOSE = compose.GENERIC | {"backend", "infrastructure", "developer experience", "full-stack", "agents", "evals", "etl"}
+
+
+def _backed_headline(out, title, jd, want, lane, ptext):
+    """Headline items must be carried by a bullet. For each one no chosen bullet shows yet, the best-ranked fact that
+    does moves in for its role's weakest bullet, and _must makes it print in that wording."""
+    texts = {f: [re.sub(r"<[^>]+>", "", t) for t in resume.texts(f)
+                 if resume.width(t, resume.SIZES[0][1]) <= resume.LINE_W] for f in out["fact_pick"]}
+    texts = {f: v for f, v in texts.items() if v}
+    shows = lambda f, rx: any(rx.search(t) for t in texts.get(f, ()))
+    backed = lambda it: any(shows(f, resume.term_rx(it.lower())) for f in texts)
+    head = compose.headline(title, jd, want, resume.SKILLS, lane["headline"], n=4, backed=backed)
+    parts = [] if head == lane["headline"] else head.split(" | ")[1:]
+    # room left: the role type's own headline terms, one by one, that a bullet carries
+    for it in re.split(r" \| |, | & ", " | ".join(lane["headline"].split(" | ")[1:])):
+        if len(parts) < 8 and it.lower() not in _LOOSE and backed(it) and not any(it.lower() in p.lower() or p.lower() in it.lower() for p in parts):
+            parts.append(it)
+    role = compose.role_name(title)
+    if not re.search(r"engineer|developer|programmer|scientist|architect|sre\b", role, re.I):
+        role = lane["headline"].split(" | ")[0]  # "Tech Lead, ATE Test Engineer" came out as "Tech"
+    out["headline"] = " | ".join([role] + parts)
+    must = {}
+    for term in parts[:4]:
+        rx = resume.term_rx(term.lower())
+        have = [f for _, fids in out["roles"] for f in fids if f not in must and shows(f, rx)]
+        if any(rx.search(resume.texts(f)[-1]) for f in must) or any(rx.search(ptext[p]) for p in out.get("projects") or []):
+            continue
+        if have:
+            must[have[0]] = term.lower()
+            continue
+        for rk, fids in out["roles"]:
+            pool = [f for f in out["_more"].get(rk, []) if shows(f, rx)]
+            weak = [f for f in fids if f not in must]
+            if pool and weak:
+                fids[fids.index(weak[-1])] = pool[0]
+                out["_more"][rk] = [f for f in out["_more"][rk] if f != pool[0]] + [weak[-1]]
+                must[pool[0]] = term.lower()
+                break
+    out["_must"] = must
+
+
 def tailor(spec, jd, title=None, lanes=None, url=None):
     resume.load_bank()
     terms = vocabulary()
@@ -127,7 +195,11 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
     from engine.tailoring import learn
     won = learn.weights()  # outcome-learned weight per "fid#variant" (learn.py), small next to JD matching
     jd_hits = lambda f, i: score(resume.texts(f)[i])
-    best = lambda f: max(jd_hits(f, i) + won.get(f"{f}#{i}", 0.0) for i in range(len(resume.texts(f))))
+    # 12-22 (user: "each and every point should be on the job description"): between bullets with the same technologies,
+    # the one that shares more of the posting's own words ranks first. Worth less than one technology (< 1).
+    jd_words = _content_words(jd) if resume.SKILL_LINES else frozenset()
+    soft = lambda text: min(0.9, 0.1 * len(_content_words(text) & jd_words))
+    best = lambda f: max(jd_hits(f, i) + soft(resume.texts(f)[i]) + won.get(f"{f}#{i}", 0.0) for i in range(len(resume.texts(f))))
     best_fact = best  # 11-12: kept for resume._grow (the name "best" is reused below)
     fact_pick = {}
     # 11-05: every role in the bank gets a place (more real experience on the page); lane roles keep their order
@@ -184,9 +256,19 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
     skills_more = sorted((k for k in resume.SKILLS if k not in skills), key=lambda k: (-score(resume.SKILLS[k][1]), bpos[k]))
     out = dict(spec, roles=roles, projects=projects, skills=skills, skill_text=skill_text, _more=more, fact_pick=fact_pick,
                _score={f: best_fact(f) for f in fact_pick}, _skills_more=skills_more)
+    if resume.SKILL_LINES:
+        _approved_lines(out, spec, lanes, want, score)
+    ptext = {p: " ".join(resume.PROJECTS[p][2]) for p in list(projects) + list(more.get("_projects", []))}
+    if resume.SKILL_LINES:
+        out["_pscore"] = {p: score(t) for p, t in ptext.items()}
     if title is not None:  # headline names the role + the posting's top terms; summary leads with what answers it
-        out["headline"] = compose.headline(title, jd, want, resume.SKILLS, spec["headline"])
+        if resume.SKILL_LINES:
+            _backed_headline(out, title, jd, want, spec, ptext)
+        else:
+            out["headline"] = compose.headline(title, jd, want, resume.SKILLS, spec["headline"])
         out["summary"] = compose.summary(jd, spec, lanes or {}, hits, max_sentences=2, max_chars=290)  # 11-05: two lines
+    if out.get("summary_lines"):
+        out["summary"] = re.sub(r"</?b>", "", " ".join(out["summary_lines"]))
     out.pop("projects_title", None) if not projects else None
     resume.validate(out)
     covered = set()
@@ -197,6 +279,8 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
         covered |= hits(skill_text.get(k, resume.SKILLS[k][1]))
     for p in projects:
         covered |= hits(" ".join([resume.PROJECTS[p][0]] + resume.PROJECTS[p][2]))
+    for k in out.get("skill_lines", []):
+        covered |= hits(resume.SKILL_LINES[k][1])
     for k in ("headline", "summary"):
         covered |= hits(out[k]) if isinstance(out.get(k), str) else set()
     from engine.tailoring import keywords
@@ -205,7 +289,8 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
     if keywords.enabled(url):  # 11-05 (user): every JD keyword on the page; the ones from the JD are listed apart
         page = " ".join([out.get("headline", ""), out.get("summary", "")] + [resume.texts(f)[fact_pick[f][0]] for _, fids in roles for f in fids]
                         + [skill_text.get(k, resume.SKILLS[k][1]) for k in skills]
-                        + [" ".join([resume.PROJECTS[p][0]] + resume.PROJECTS[p][2]) for p in projects])
+                        + [" ".join([resume.PROJECTS[p][0]] + resume.PROJECTS[p][2]) for p in projects]
+                        + [resume.SKILL_LINES[k][1] for k in out.get("skill_lines", [])])
         out["jd_keywords"] = keywords.missing(jd, page)
     out["_coverage"] = {"jd_terms_you_have": sorted(want), "on_resume": sorted(covered), "missing_from_resume": sorted(want - covered)}
     return out

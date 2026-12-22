@@ -14,6 +14,8 @@ from reportlab.lib.units import inch
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, HRFlowable
 
 from engine.config import WORKSPACE, profile_file
+from engine.tailoring import ats_gate
+from reportlab.pdfgen.canvas import Canvas
 
 # 12-06 (user): the layout of the user's own resumes (the user's own docx-made resumes:
 # python-docx, Carlito 9 pt, 0.25"/0.39" margins, ruled caps headings, "Company — Title" rows with italic dates right,
@@ -23,7 +25,9 @@ from engine.config import WORKSPACE, profile_file
 # headings extracted as "S U M M A R Y", so spacing here stays under what still reads whole (CHAR_SPACE, ats_check).
 # Body face: Carlito (SIL OFL) when fonts/Carlito-*.ttf is present, else Vera, which ships inside reportlab/fonts.
 FONT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fonts")
-FACES = {"Carlito": ("Carlito-Regular.ttf", "Carlito-Bold.ttf", "Carlito-Italic.ttf", "Carlito-BoldItalic.ttf"),
+# 12-22 (user: the Carlito page "looks ai generated"): Liberation Serif (Times New Roman metrics, SIL OFL) leads.
+FACES = {"Serif": tuple(f"LiberationSerif-{x}.ttf" for x in ("Regular", "Bold", "Italic", "BoldItalic")),
+         "Carlito": ("Carlito-Regular.ttf", "Carlito-Bold.ttf", "Carlito-Italic.ttf", "Carlito-BoldItalic.ttf"),
          "Vera": ("Vera.ttf", "VeraBd.ttf", "VeraIt.ttf", "VeraBI.ttf")}
 
 
@@ -31,7 +35,7 @@ def _register_fonts():
     from reportlab.lib.fonts import addMapping
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
-    fam = "Carlito" if all(os.path.exists(os.path.join(FONT_DIR, f)) for f in FACES["Carlito"]) else "Vera"
+    fam = next((k for k in ("Serif", "Carlito") if all(os.path.exists(os.path.join(FONT_DIR, f)) for f in FACES[k])), "Vera")
     files = FACES[fam] if fam == "Vera" else [os.path.join(FONT_DIR, f) for f in FACES[fam]]
     names = ("Body", "Body-Bold", "Body-Italic", "Body-BoldItalic")
     for name, f in zip(names, files):
@@ -63,12 +67,65 @@ def load_bank():
         OVERLAPS = fb.get("_overlaps", [])
         VARIANTS = fb.get("variants", {})
         ROLE_PREFIX = fb.get("role_prefix", {})
+        # 12-22: the ats-resume-builder skill's approved full-width lines, when the bank has them (all optional)
+        SKILL_LINES.clear(); SKILL_LINES.update(fb.get("skill_lines", {}))
+        SUMMARY_LINES.clear(); SUMMARY_LINES.update(fb.get("summary_lines", {}))
+        EDU_LINES[:] = fb.get("edu_lines", [])
+        for pk, lines in fb.get("project_lines", {}).items():
+            if pk in PROJECTS:
+                PROJECTS[pk] = [PROJECTS[pk][0], PROJECTS[pk][1], list(lines)]
         AWARDS[:] = fb.get("awards", [])
         PUBS[:] = fb.get("publications", [])
 
 
 ROLE_PREFIX = {}
 AWARDS, PUBS = [], []
+SKILL_LINES, SUMMARY_LINES, EDU_LINES = {}, {}, []
+
+
+# 12-22: bold follows the posting (the skill's rule: "bold the JD keywords and the metrics"), not a fixed phrase per bullet
+EMPH = []       # the current posting's terms, longest first; empty = print the bank's own bold
+MAX_BOLD = 3
+_METRIC = re.compile(r"(?<![\w.])(?:\d[\d,.]*(?:%|\+|x\b)|0\.\d+)")
+
+
+def term_rx(t):
+    """A JD term as printed. Short all-letter terms ("go", "rest", "c") must carry a capital, so "the rest" or "go
+    live" is never read as the technology. A plural s on either side still matches ("LLMs" / "LLM")."""
+    base = t[:-1] if len(t) > 3 and t.endswith("s") and not t.endswith("ss") else t
+    if len(t) <= 4 and t.isalpha():
+        pat = "(?:" + "|".join(dict.fromkeys(map(re.escape, (base.upper(), base.capitalize(), base.upper()[:-1] + base[-1:])))) + ")"
+    else:
+        pat = "(?i:" + re.escape(base) + ")"
+    return re.compile(r"(?<![A-Za-z0-9])" + pat + r"s?(?![A-Za-z0-9+#])")
+
+
+def emph(text, size=None):
+    """The same words with the posting's terms and the metrics in bold: at most MAX_BOLD runs, fewer if bold would push
+    the line past its end. The bank's own bold stays when no JD term is in the text."""
+    raw = re.sub(r"</?b>", "", text)
+    spans = []
+    for rx in EMPH + [_METRIC]:
+        for m in rx.finditer(raw):
+            if len(spans) < MAX_BOLD and not any(m.start() < e and s < m.end() for s, e in spans):
+                spans.append(m.span())
+                if rx is not _METRIC:
+                    break
+    if not EMPH or not any(rx.search(raw) for rx in EMPH):
+        return text
+    while True:
+        out, at = "", 0
+        for s, e in sorted(spans):
+            out += raw[at:s] + "<b>" + raw[s:e] + "</b>"
+            at = e
+        out += raw[at:]
+        if not size or not spans or width(out, size) <= LINE_W:
+            return out
+        spans.pop()
+
+
+def set_emph(spec):
+    EMPH[:] = [term_rx(t) for t in sorted(spec.get("_want") or [], key=lambda t: (-len(t), t))]
 
 
 def texts(fid):
@@ -104,20 +161,29 @@ LINE_W = FRAME_W - BULLET_INDENT - 2            # one printed bullet line, with 
 # drops it before laying out and fills from the reserve); build() then checks each bullet's real line count after
 # layout (WRAPPED), and fit() never returns a resume with a wrapped bullet. Give a long fact a shorter one-line
 # variant in profile/fact_bank.json "variants" instead of letting it wrap.
-FULL_LINE = 0.9  # 12-06 (user): bullets "long enough to cover the entire line"
+FULL_LINE = 0.92  # 12-06 (user): bullets "long enough to cover the entire line"
 
 
-def pick_text(spec, fid, size):
-    """A wording that fits on one printed line (None when none does): the first in the spec's JD-ranked order that
-    also fills at least FULL_LINE of it, else the fullest one that fits."""
-    opts = texts(fid)
+def pick_index(spec, fid, size):
+    """Which wording prints: one that fits on one line (None when none does), the first in the spec's JD-ranked order
+    that also fills at least FULL_LINE of it, else the fullest one that fits. A term the headline names (_must) limits
+    the choice to wordings that carry it."""
+    opts = [emph(t, size) for t in texts(fid)]
     order = [i for i in spec.get("fact_pick", {}).get(fid, []) if i < len(opts)] or list(range(len(opts)))
     order += [i for i in range(len(opts)) if i not in order]
     ok = [(i, width(opts[i], size)) for i in order if width(opts[i], size) <= LINE_W]
+    must = spec.get("_must", {}).get(fid)
+    # only a full-width wording may be forced; without one, back_headline() drops the term from the headline instead
+    ok = [x for x in ok if must and x[1] >= FULL_LINE * LINE_W and term_rx(must).search(opts[x[0]])] or ok
     if not ok:
         return None
     full = [i for i, w in ok if w >= FULL_LINE * LINE_W]
-    return opts[full[0] if full else max(ok, key=lambda x: x[1])[0]]
+    return full[0] if full else max(ok, key=lambda x: x[1])[0]
+
+
+def pick_text(spec, fid, size):
+    i = pick_index(spec, fid, size)
+    return None if i is None else emph(texts(fid)[i], size)
 
 
 def one_line(fid, size):
@@ -174,6 +240,10 @@ def validate(spec):
     bad += [f"fact_pick:{f}" for f, ix in spec.get("fact_pick", {}).items() if f not in FACTS or any(i >= len(texts(f)) for i in ix)]
     bad += [f"project:{p}" for p in spec.get("projects", []) if p not in PROJECTS]
     bad += [f"skill:{k}" for k in spec["skills"] if k not in SKILLS]
+    bad += [f"skill_line:{k}" for k in spec.get("skill_lines", []) if k not in SKILL_LINES]
+    bad += [f"skill_line_text:{k}" for k, v in spec.get("skill_line_text", {}).items()
+            if k not in SKILL_LINES or not same_items(v, SKILL_LINES[k][1])]
+    bad += [f"summary_line:{x[:30]}" for x in spec.get("summary_lines", []) if not any(x in v for v in SUMMARY_LINES.values())]
     if bad:
         raise SystemExit("spec references entries not in the Fact Bank: " + ", ".join(bad))
 
@@ -185,8 +255,9 @@ CON = S("c", s=8.4, l=10, alignment=TA_CENTER)
 HEAD = S("h", f="Body-Bold", s=8.4, l=10, alignment=TA_CENTER)
 SEC = S("sec", f="Body-Bold", s=9.4, l=10.8, spaceBefore=4)
 # 11-05 (user): every line used. Size-dependent styles are set by _styles(); fit() fills the page at a small size.
-SIZES = [(11.0, 9.4), (10.8, 9.2), (10.6, 9.0), (10.4, 8.9), (10.2, 8.8), (10.0, 8.7), (9.8, 8.6), (9.7, 8.5),
-         (9.6, 8.4), (9.5, 8.3), (9.4, 8.2), (9.3, 8.1), (9.2, 8.0)]
+# 12-22: the skill's one type size, 9 pt, so an approved line always fills the same share of the page width; only the
+# leading moves, in small steps, until the text reaches the bottom margin.
+SIZES = [(round(12.4 - 0.1 * i, 1), 9.0) for i in range(23)] + [(10.0, 8.8)]
 
 
 def _styles(lead, size):
@@ -214,11 +285,31 @@ def contact_line(line):
 def row(left, right):
     """One heading line: entry text left, italic date right (two cells drawn left to right on one baseline, so a
     parser reads "Company - Title, City  Date" in order)."""
-    t = Table([[Paragraph(typo(left), L), Paragraph(right or "", R)]], colWidths=[FRAME_W - 1.7 * inch, 1.7 * inch],
+    while " | " in left and width(typo(left), L.fontSize) > FRAME_W - 1.7 * inch:
+        left = left.rsplit(" | ", 1)[0]  # a long link would push the heading onto a second line: leave the link off
+    t = Table([[Paragraph(typo(left), L), Paragraph(norm_date(right), R)]], colWidths=[FRAME_W - 1.7 * inch, 1.7 * inch],
               hAlign="LEFT")
-    t.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
+    t.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), "Body"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),
                            ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 0)]))
     return t
+
+
+class _Canvas(Canvas):
+    """ReportLab's page preamble names its default Helvetica, which then sits un-embedded in every file and fails ATS
+    font checks. The preamble is written in the body face instead."""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **dict(k, initialFontName="Body"))
+
+    def _make_preamble(self):
+        self._fontname = "Body"
+        super()._make_preamble()
+
+
+def norm_date(x):
+    """One date format everywhere, "Mon YYYY – Mon YYYY" (Workday/Taleo years-of-experience math needs it)."""
+    x = re.sub(r"\b(January|February|March|April|June|July|August|September|October|November|December)\b",
+               lambda m: m.group(0)[:3], x or "")
+    return re.sub(r"\s*[-\u2013\u2014]+\s*", " \u2013 ", x)
 
 
 def bullet(text, key=None):
@@ -276,13 +367,16 @@ def _project(n):
 
 def build(spec):
     load_bank()
+    set_emph(spec)
     WRAPPED.clear(); SKIPPED.clear(); BULLETS.clear()
     os.makedirs(os.path.join(WORKSPACE, "out"), exist_ok=True)
     out = os.path.join(WORKSPACE, "out", spec["file"])
     st = [Paragraph(CONTACT["name"].upper(), NAME), Paragraph(contact_line(CONTACT["line"]), CON)]
     if spec.get("headline"):
         st.append(Paragraph(spec["headline"].replace(" | ", "  |  "), HEAD))
-    section(st, "Summary"); st.append(Paragraph(typo(spec["summary"]), BODY))
+    section(st, "Summary")
+    for line in spec.get("summary_lines") or [spec["summary"]]:  # the skill: exactly two full lines
+        st.append(Paragraph(typo(line), BODY))
     section(st, "Experience")
     for rk, fids in spec["roles"]:
         c, t, loc, d = ROLES[rk]
@@ -291,11 +385,12 @@ def build(spec):
             t = pick_text(spec, f, BUL.fontSize)
             st.append(bullet(t, f)) if t else SKIPPED.append(f)
     if spec.get("projects"):
-        section(st, spec.get("projects_title", "PROJECTS"))
+        section(st, "PROJECTS")  # 12-22: parsers file sections by standard heading text
         for pk in spec["projects"]:
             n, d, bs = PROJECTS[pk]
             st.append(row(_project(n), d or ""))
             for b in bs:
+                b = emph(b, BUL.fontSize)
                 st.append(bullet(b)) if fits(b) else SKIPPED.append(f"project:{pk}")
     section(st, "Technical Skills")
     # 12-06 (user: "a lot of white space in technical skills"): the groups (47-94% of a line each, so two rarely
@@ -317,6 +412,15 @@ def build(spec):
                 if "(" in it and "(" not in cur:
                     (keep if gi == len(groups) else groups[gi][1])[ii] = it
         groups.append((SKILLS[k][0], keep))
+    if spec.get("skill_lines"):  # 12-22: approved lines, one full-width line per category, JD terms first
+        groups = []
+        for k in spec["skill_lines"]:
+            label, items = SKILL_LINES[k]
+            # the posting's order and spelling when it fits, else the approved line as written, else its longest fitting part
+            t = next((x for x in (f"<b>{label}:</b> " + v for v in (spec.get("skill_line_text", {}).get(k, items), items)) if fits(x)),
+                     None) or fit_items(label, items)
+            st.append(bullet(t))
+            where.update({skill_key(x): 0 for x in items_of(items)})
     seen = set(where)
     segs = [f"<b>{label}:</b> " + ", ".join(keep) for label, keep in groups if keep]
     if segs:
@@ -328,15 +432,23 @@ def build(spec):
     if spec.get("jd_keywords") and keywords.enabled(spec.get("url")):  # 11-10: the A/B arm, when it is on
         kw = [k for k in spec["jd_keywords"] if skill_key(k) not in seen]
         if kw:
-            st.append(Paragraph("<b>Role Keywords:</b> " + typo(", ".join(kw)), SKB))
-    section(st, "Education & Honors" if (AWARDS or PUBS) else "Education")
+            # 12-22 (user): set as one more line of the skills list, not loose text under it. The label stays: it is
+            # what tells a reader these are the posting's terms, not skills from the Fact Bank.
+            t = "<b>Role Keywords:</b> " + typo(", ".join(kw))
+            st.append(bullet(t) if SKILL_LINES and fits(t) else Paragraph(t, SKB))
+    section(st, "Education")
+    if EDU_LINES:
+        st += [row(_edu(e), d) for e, d in EDU]
+        for t in EDU_LINES:
+            st.append(bullet(t)) if fits(t) else SKIPPED.append(f"award:{t[:30]}")
     # 11-12: the bank always held awards + publications, but no resume printed them (the hand-written ones did)
     # one bullet per award / paper, so each stays on one line
-    for label, items in (("Award", AWARDS), ("Publication", PUBS)):
+    for label, items in () if EDU_LINES else (("Award", AWARDS), ("Publication", PUBS)):
         for it in items:
             t = f"<b>{label}:</b> {it}"
             st.append(bullet(t)) if fits(t) else SKIPPED.append(f"{label.lower()}:{it[:30]}")
-    st += [row(_edu(e), d) for e, d in EDU]
+    if not EDU_LINES:
+        st += [row(_edu(e), d) for e, d in EDU]
     doc = SimpleDocTemplate(out, pagesize=letter, leftMargin=MARGIN_X, rightMargin=MARGIN_X, topMargin=MARGIN_Y,
                             bottomMargin=MARGIN_Y, title=CONTACT["name"].title() + " Resume",
                             author=CONTACT["name"].title())
@@ -345,7 +457,7 @@ def build(spec):
         fr = doc.frame
         FILL[0] = round((fr._y2 - fr._y) / (fr._y2 - fr._y1), 3)
     doc.afterFlowable = after
-    doc.build(st)
+    doc.build(st, canvasmaker=_Canvas)
     # ground truth for the one-line rule: how many lines each bullet really took after layout
     WRAPPED.extend(p._one_line_key for p in BULLETS if len(getattr(getattr(p, "blPara", None), "lines", [None])) > 1)
     return out
@@ -368,10 +480,10 @@ def _grow(spec):
     used = {f for _, fids in roles for f in fids}
     projs = list(spec.get("projects") or [])
 
-    def add_fact(relevant_only):
+    def add_fact(relevant_only, floor=1):
         best = None
         for i, (rk, fids) in enumerate(roles):
-            nxt = next((f for f in more.get(rk, []) if f not in used and (not relevant_only or jd_score.get(f, 1) > 0)), None)
+            nxt = next((f for f in more.get(rk, []) if f not in used and (not relevant_only or jd_score.get(f, 1) >= floor)), None)
             if nxt and (best is None or len(fids) < len(roles[best[0]][1])):
                 best = (i, nxt)
         if best:
@@ -383,9 +495,24 @@ def _grow(spec):
     grown = add_fact(True)
     if grown:
         return grown
-    nxt = next((p for p in more.get("_projects", []) if p not in projs), None)
+    unseen = [k for k in spec.get("_skill_lines_more") or [] if k not in spec["skill_lines"]]
+    pscore = spec.get("_pscore")
+    nxt = next((p for p in more.get("_projects", []) if p not in projs and (pscore is None or pscore.get(p, 0) >= 1)), None)
     if nxt:
         return dict(spec, projects=projs + [nxt])
+    if spec.get("skill_lines"):  # then what shares the posting's wording, another skills line, and the rest
+        grown = add_fact(True, 0.3)
+        if grown:
+            return grown
+        on_jd = [k for k in unseen if any(rx.search(SKILL_LINES[k][1]) for rx in EMPH)]
+        if on_jd:
+            return dict(spec, skill_lines=list(spec["skill_lines"]) + on_jd[:1])
+        if nxt_any := next((p for p in more.get("_projects", []) if p not in projs), None):
+            return dict(spec, projects=projs + [nxt_any])
+        grown = add_fact(False)
+        if grown:
+            return grown
+        return dict(spec, skill_lines=list(spec["skill_lines"]) + unseen[:1]) if unseen else None
     shown = {SKILLS[k][0] for k in spec["skills"]}
     order = [k for k in spec.get("_skills_more") or [] if k in SKILLS] + list(SKILLS)  # JD-ranked first (tailor.py)
     sk = next((k for k in order if k not in spec["skills"] and SKILLS[k][0] not in shown), None)
@@ -409,6 +536,7 @@ def fit(spec):
     wording, grow the spec with ranked reserve bullets that have one, then take the largest type at which the page
     still fits, no fact or project bullet is left off and no bullet wraps."""
     validate(spec)
+    set_emph(spec)
     target = SIZES[-2]  # fill to this size; the very smallest step stays as overflow room
     cur = _printable(spec, target[1])
     more = cur.get("_more") or {}
@@ -428,16 +556,36 @@ def fit(spec):
             if (lead, size) == target and [x for x in blocking() if not x.startswith("skills:")]:
                 break
             spec.update(roles=cur["roles"], projects=cur.get("projects", []), skills=cur["skills"])
+            if cur.get("skill_lines"):
+                spec["skill_lines"] = cur["skill_lines"]
+            back_headline(cur, size)
+            spec["headline"] = cur.get("headline")
             out = build(cur)
             spec["_qa"] = q = qa(out, cur, size)
             # docs/RESUME_RULES.md hard rules: never hand back a resume that breaks one
-            broken = ([f"{q['pages']} pages"] if q["pages"] != 1 else []) +                      ([f"wrapped bullets {q['wrapped']}"] if q["wrapped"] else []) + [f"ATS: {a}" for a in q["ats"]] +                      ([f"repeated skills {q['skill_repeats']}"] if q["skill_repeats"] else [])
+            broken = ([f"{q['pages']} pages"] if q["pages"] != 1 else []) +                      ([f"wrapped bullets {q['wrapped']}"] if q["wrapped"] else []) + [f"ATS: {a}" for a in q["ats"] + q["ats_gate"]] +                      ([f"repeated skills {q['skill_repeats']}"] if q["skill_repeats"] else [])
             if broken:
                 raise SystemExit("resume rules broken (docs/RESUME_RULES.md): " + "; ".join(broken))
             return out
     if len(cur.get("projects") or []) > 1:
         return fit(dict(cur, projects=cur["projects"][:-1], _more={}))
     raise SystemExit("no one-page layout with every bullet on one line: drop a bullet from the spec")
+
+
+def printed(spec, size):
+    """Every experience and project line as it will print (tags removed)."""
+    out = [pick_text(spec, f, size) or "" for _, fids in spec["roles"] for f in fids]
+    out += [b for pk in spec.get("projects") or [] for b in PROJECTS[pk][2]]
+    return [re.sub(r"<[^>]+>", "", t).strip() for t in out]
+
+
+def back_headline(spec, size):
+    """12-22 (user): a keyword in the headline must also be in the experience or projects printed under it."""
+    parts = (spec.get("headline") or "").split(" | ")
+    if not spec.get("_want") or len(parts) < 2:
+        return
+    body = " \n ".join(printed(spec, size))
+    spec["headline"] = " | ".join(parts[:1] + [p for p in parts[1:] if term_rx(p.lower()).search(body)][:4])
 
 
 def fill_ratio(pdf=None):
@@ -453,8 +601,10 @@ def qa(pdf, spec, size):
     return {"pages": len(PdfReader(pdf).pages), "size": size, "bullets": len(fids), "wrapped": list(WRAPPED),
             "skipped": list(SKIPPED),
             "fill": fill_ratio(pdf), "duplicates": len(fids) - len(set(fids)),
-            "picks": {f: texts(f).index(pick_text(spec, f, size)) for f in fids if pick_text(spec, f, size)},
-            "ats": ats_check(pdf), "skill_repeats": skill_repeats(pdf)}
+            "picks": {f: pick_index(spec, f, size) for f in fids if pick_index(spec, f, size) is not None},
+            "ats": ats_check(pdf), "ats_gate": ats_gate.check(pdf, CONTACT["name"], CONTACT["line"], 10 if SKILL_LINES else 1),
+            "jd_bullets": sum(1 for t in printed(spec, size) if any(rx.search(t) for rx in EMPH)), "lines": len(printed(spec, size)),
+            "skill_repeats": skill_repeats(pdf)}
 
 
 ATS_SECTIONS = ("SUMMARY", "EXPERIENCE", "TECHNICAL SKILLS", "EDUCATION")

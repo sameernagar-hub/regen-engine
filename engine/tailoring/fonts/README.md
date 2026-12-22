@@ -11,3 +11,7 @@ Both are embedded as TrueType with a ToUnicode map, so every glyph extracts as i
 | Carlito-BoldItalic.ttf | same | same |
 
 Carlito is metric-compatible with Calibri, the face of the user's hand-made resumes (python-docx + LibreOffice).
+
+LiberationSerif-*.ttf: Liberation Serif (Times New Roman metrics), SIL Open Font License 1.1. Digitized data copyright (c)
+2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine. Copyright (c) 2012 Red Hat, Inc. with Reserved Font
+Name Liberation. Same licence text as OFL.txt.

@@ -67,8 +67,8 @@ def skill_items(skills):
     return list(dict.fromkeys(out))
 
 
-def headline(title, jd, want, skills, lane_headline, n=3):
-    """Role + the n skill items the posting mentions most (a skill item, never a loose word like 'platform')."""
+def headline(title, jd, want, skills, lane_headline, n=3, backed=None):
+    """`backed(item)`: only items the experience or projects show may be named (12-22). Role + the n skill items the posting mentions most (a skill item, never a loose word like 'platform')."""
     low = plain(jd)
     scored = [(sum(_count(t, low) for t in want if t not in GENERIC and re.search(r"(?<![a-z0-9])" + re.escape(t) + r"(?![a-z0-9])", it.lower())), i, it)
               for i, it in enumerate(skill_items(skills))]
@@ -77,6 +77,8 @@ def headline(title, jd, want, skills, lane_headline, n=3):
         k = it.lower()
         if sc == 0 or len(terms) == n:
             break
+        if backed and not backed(it):
+            continue
         if any(k in s or s in k for s in seen):
             continue
         seen.add(k)

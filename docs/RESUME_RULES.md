@@ -25,7 +25,15 @@ hand-edit a PDF to get around it.
 
 - One column, letter size, margins 0.25" top/bottom and 0.39" left/right, no header/footer, no images, no tables of
   text beyond the date column, no letter spacing.
-- Carlito (Calibri-metric, SIL OFL), embedded with a Unicode map; small type (8.0-9.4 pt), packed.
+- Liberation Serif (Times New Roman metrics, SIL OFL), embedded with a Unicode map, 9 pt (12-22, user: the Carlito page
+  looked machine-made; Carlito stays as the fallback). Only the leading moves, until the text reaches the bottom margin.
+- With approved lines in the Fact Bank (`skill_lines`, `summary_lines`, `project_lines`, `edu_lines`; all optional): a
+  two-line summary per role type, one full-width skills line per category, coursework / leadership / awards lines. The
+  engine picks and orders them for the posting; it never writes new ones.
+- `engine/tailoring/ats_gate.py` runs the ats-resume-builder skill's ATS checks on every PDF; one problem refuses it.
+- Headline: the role plus up to 4 terms, each carried by an experience or project line on the same page.
+- Bold follows the posting's terms and the metrics. Bullets rank by technologies shared with the posting, then by its
+  other words. Role Keywords prints known tools only (`keywords.TOOLS`), as a labelled line of the skills list.
 - Centered bold name, contact line, bold headline; then SUMMARY, EXPERIENCE, PROJECTS, TECHNICAL SKILLS,
   EDUCATION & HONORS, each a bold caps heading over a rule.
 - Entries: "**Company** — Title, Location" with the italic date at the right edge. Bullets "•" with bold JD keywords.

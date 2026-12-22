@@ -62,7 +62,7 @@ TECH = {
     "Computer Vision": [r"opencv"], "NLP": [r"natural language processing"], "Reinforcement Learning": [],
     "Model Serving": [r"inference"], "Recommendation Systems": [r"recommend"], "Statistics": [],
     # hardware / systems
-    "Embedded Systems": [r"embedded"], "Firmware": [], "RTOS": [], "Microcontrollers": [r"microcontroller|\bmcu"],
+    "Embedded Systems": [r"embedded (systems?|software|linux|firmware|c\b|c\+\+|engineer|development|devices?|platforms?)"], "Firmware": [], "RTOS": [], "Microcontrollers": [r"microcontroller|\bmcu"],
     "ARM": [r"\barm\b|cortex-m"], "FPGA": [], "Operating Systems": [r"kernel"], "Compilers": [r"compiler"],
     "Computer Architecture": [], "GPU Programming": [r"\bgpu"], "I2C": [], "SPI": [r"\bspi\b"], "UART": [],
     "CAN Bus": [r"\bcan bus|\bcan\b protocol"], "ROS": [r"\bros2?\b"], "Robotics": [], "Device Drivers": [r"driver"],
@@ -76,6 +76,7 @@ _RX = {}
 for name, extra in TECH.items():
     pats = [r"(?<![a-z0-9+#.])" + re.escape(name.lower()) + r"(?![a-z0-9+#])"] + extra
     _RX[name] = re.compile("|".join(f"(?:{p})" for p in pats))
+_RX["R"] = re.compile(r"(?<![a-z0-9+#.&/])r(?![a-z0-9+#&/'.]| ?& ?d\b)|\br(?= programming| language)")  # never "R&D"
 
 
 DEFAULT = "0"  # off unless the user switches it on for a run (see the module note)
@@ -161,12 +162,29 @@ _STATES = set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI
 _HEADING = re.compile(r"(?<![A-Za-z])[A-Z]{2,}[\s&/:-]+[A-Z]{2,}(?![A-Za-z])")  # whole caps words, no comma lists
 
 
+# 12-22 (user: "filter out the junk words"): "WeWork, IRL, PC, CRV, greenhouse.io" printed on a real resume. Shape alone
+# (caps, CamelCase, a dot) also matches investors, perks and site names, so a word outside TECH now prints only when it
+# is a known tool, protocol or practice. List built from the shapes seen in 1,195 saved postings.
+TOOLS = {t.lower(): t for t in (
+    "API REST SDK CLI IAM RBAC SSO SAML OIDC SCIM MFA PAM PKI TLS JWT LDAP OpenID SIEM SOAR SAST DAST SCA EDR DLP WAF OWASP NIST "
+    "SOC2 FedRAMP CVE DevOps DevSecOps GitOps SRE SDLC SLA SLO KPI MTTR BDD OOP ORM MVC SOLID DNS DHCP HTTP TCP UDP VPN VPC BGP NAT CDN "
+    "gRPC JSON XML YAML HTML5 CSS3 JVM GCC UNIX RHEL CentOS EC2 ECS EKS AKS GKE RDS SQS SNS S3 EMR CDK OCI CloudFormation CloudWatch "
+    "CloudFront ArgoCD CircleCI OpenShift OpenStack OpenSearch OpenAPI ClickHouse HashiCorp SonarQube CrowdStrike CyberArk SailPoint "
+    "ELK ELT RDBMS NoSQL DB2 KQL SSIS SSRS SSAS BI PowerBI OLAP OLTP CDC MDM LangGraph LangSmith CrewAI AutoGen AgentCore MCP GPT "
+    "ChatGPT SageMaker TensorRT vLLM DSPy OCR ASR TTS RL HPC MPI OpenMP OpenCL OpenGL WebGL WebRTC WebAssembly GPU CPU TPU "
+    "ASIC DSP PCB JTAG UART USB RF PLC HMI SCADA HIL LabVIEW SysML UML VxWorks FreeRTOS AutoCAD CAD MuJoCo GPS ADAS "
+    "PowerShell SVN JIRA GitHub GitLab BitBucket ServiceNow SharePoint HubSpot NetSuite SAP ERP CRM EDI ETL HL7 FHIR EHR "
+    "Vue.js Next.js Node.js Express.js Nuxt.js Three.js D3.js Nest.js React.js ReactJS NextJS NodeJS VueJS AngularJS RxJS ASP.NET "
+    "jQuery GraphQL DynamoDB CosmosDB CockroachDB InfluxDB DuckDB MariaDB RocketMQ ActiveMQ ZeroMQ PySpark MLflow NumPy SciPy LWC"
+).split()}
+
+
 def _toolish(jd):
     text = " ".join(re.sub(r"<[^>]+>", " ", __import__("html").unescape(jd or "")).split())
     out = []
     for m in _TOOLISH.finditer(text):
         w = m.group(0)
-        if w in _NOT_TECH or w.upper() in _NOT_TECH or w in _STATES or w in out:
+        if w in _NOT_TECH or w.upper() in _NOT_TECH or w in _STATES or w in out or w.lower() not in TOOLS:
             continue
         if w.isupper() and not any(c.isdigit() for c in w):
             ctx = text[max(0, m.start() - 12):m.end() + 12]

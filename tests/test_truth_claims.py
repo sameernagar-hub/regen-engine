@@ -20,7 +20,8 @@ SENTINEL = "Zzqxsentinel"
 
 # Spec keys whose text reaches the PDF, and what vouches for each. A new key read by resume.build() must be added to
 # one of these on purpose (and to validate() if it carries free text), or test_build_reads_only_vouched_keys fails.
-VALIDATED = {"roles", "projects", "skills", "skill_text", "fact_pick"}   # checked against the bank by validate()
+VALIDATED = {"roles", "projects", "skills", "skill_text", "fact_pick", "skill_lines", "skill_line_text",
+             "summary_lines"}   # checked against the bank by validate()
 COMPOSED = {"headline", "summary", "projects_title"}                     # written by compose.py (tests/test_compose.py)
 FLAGGED = {"jd_keywords"}                                                # printed only with REGEN_JD_KEYWORDS=1
 PLUMBING = {"file", "url"}  # url: never printed, only picks the Role Keywords A/B arm (keywords.enabled(url))
@@ -54,7 +55,7 @@ def _story_text(spec, monkeypatch):
         def __init__(self, *a, **k):
             pass
 
-        def build(self, story):
+        def build(self, story, **k):
             got.extend(story)
 
     monkeypatch.setattr(resume, "SimpleDocTemplate", Doc)
@@ -135,6 +136,9 @@ def test_validate_checks_every_bank_backed_key():
         "skills": ["no_such_skill"],
         "skill_text": {base["skills"][0]: "Invented Skill, Another Invented Skill"},
         "fact_pick": {"no_such_fact": [0]},
+        "skill_lines": ["no_such_line"],
+        "skill_line_text": {"no_such_line": "Invented Skill"},
+        "summary_lines": ["An invented summary."],
     }
     assert set(bad) == VALIDATED
     for key, value in bad.items():
