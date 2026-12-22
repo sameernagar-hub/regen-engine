@@ -169,6 +169,9 @@ RULES = [
     (r"\baddress,? ?(zip|postal)", P.get("zip")),
     (r"\baddress,? ?country\b", P.get("country")),
     (r"(what is|provide|enter|share) (us )?(with )?your (current |home |full |mailing )?(street )?address\b",", ".join(x for x in (P.get("address_line1"), P.get("city"), P.get("state_abbr")) if x) if P.get("address_line1") else None),
+    # 12-21: one box for both names ("First and Last Name") fell to the bare "last name" rule and got only the surname
+    (r"\blast name ?(,|/) ?first name", P["last_name"] + ", " + P["first_name"]),
+    (r"\bfirst( name)?,? ?(middle( name| initial)?,? ?)?(and|&|\+|/|,)? ?last names?\b|\bname\W{1,3}first( name)? ?(and|&|\+|/|,)? ?last\b", P["first_name"] + " " + P["last_name"]),
     (r"preferred (first )?name", P["first_name"]),
     # 10-19: "what is the phonetic spelling of your name?" parked a job; the name as written is the truthful answer
     (r"phonetic|pronounc\w* (of )?your name|how (do|to) (you )?(pronounce|say) your name", P["first_name"] + " " + P["last_name"]),
@@ -807,11 +810,21 @@ MEMBERSHIP_Q = re.compile(r"member(ship)?s? (of|in)\b.{0,60}(organi[sz]ations?|a
                           r"(national|professional|international|industry|trade) (organi[sz]ations?|associations?|societ(y|ies))", re.I)
 
 
+# 12-21: a name box about someone or something else ("Name of University attended?", "Emergency contact first and last
+# name") got the candidate's own name from the name rules. A saved answer for the question still applies.
+NOT_MY_NAME = re.compile(r"\bname of (?!(the |an? )?(applicant|candidate|person (completing|submitting|signing))|you\b)"
+                         r"|\b(emergency contact|next of kin|supervisor|manager|reference|spouse|parent|guardian|beneficiary)\b.{0,60}\bname\b"
+                         r"|\bname\b.{0,30}\b(emergency contact|next of kin|supervisor|manager|references?|spouse|parent|guardian|beneficiary)\b", re.I)
+
+
 def answer(label, job, field=None):
     """12-16: the guard around _answer(). A short-value field (username, ID, year, month, number, membership list; or an
     input whose type / maxlength / pattern says so) never receives prose: no truthful value -> None (empty / NEEDS YOU).
     A membership question with nothing on file answers "None"."""
     ans = _answer(label, job, field)
+    if NOT_MY_NAME.search(label or "") and str(ans or "").strip() in (P["first_name"], P["last_name"], f"{P['first_name']} {P['last_name']}",
+                                                                     f"{P['last_name']}, {P['first_name']}"):
+        return None
     if ans is None and MEMBERSHIP_Q.search(label or "") and not drafts.NEVER.search(label or ""):
         return "None"
     if ans is not None and not str(ans).startswith("__") and drafts.is_prose(ans) and drafts.is_short_field(label, field):
