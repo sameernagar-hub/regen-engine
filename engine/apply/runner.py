@@ -914,7 +914,9 @@ def _answer(label, job, field=None):
     if ai_allowed(label):
         return "__ACK__"  # 12-22 (airwallex): a notice that welcomes AI in the application and bars it only in live interviews
     if no_ai(label):
-        return None  # the employer asked for the candidate's own words: you write it, the engine never drafts it
+        # the employer asked for the candidate's own words: only text you typed for this one job goes in, never a draft
+        from engine.feedback.answers import pattern_for
+        return (job.get("extra") or {}).get(pattern_for(label)) or None
     if AI_USED_Q.search(label) and "?" in label and not ai_allowed(label):
         own = [v for p, v in (job.get("extra") or {}).items() if re.search(p, " ".join(label.split()).lower(), re.I)]
         if own:

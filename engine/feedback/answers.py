@@ -92,7 +92,13 @@ def job_scoped(question):
     """Legal / sensitive answers the user typed apply to that job only (like a per-company arbitration approval)."""
     q = " ".join((question or "").split())
     # 12-22: a letter written for one employer was saved for every "Cover Letter" box and went to another company
-    return bool(LEGAL_OR_SENSITIVE.search(q) or re.match(r"\W*cover letter\b", q, re.I))
+    return bool(LEGAL_OR_SENSITIVE.search(q) or re.match(r"\W*cover letter\b", q, re.I) or own_words(q))
+
+
+def own_words(question):
+    """12-22: "Why us? (DO NOT use AI)" and "Did you use AI?" take the user's own text only, for that one job."""
+    from engine.apply.runner import AI_USED_Q, ai_allowed, no_ai
+    return bool(no_ai(question) or (AI_USED_Q.search(question) and not ai_allowed(question)))
 
 
 TRUSTED = ("user", "shadow")  # Shadow policy (engine/override.py, 11-06): the gate treats the user's AI as the user
@@ -103,7 +109,9 @@ def save(job, question, answer, profile=None, workspace=None, requeue_job=True, 
     by="user" / "shadow": the same trust as the user typing it, so a legal / sponsorship answer is accepted and kept
     on that one job (answer_queue.keep_for_job), as the /needs page does; EEO stays decline-only for everyone."""
     profile, workspace = profile or PROFILE, workspace or WORKSPACE
-    if by in TRUSTED and job_scoped(question):
+    if own_words(question) and by not in ("user", "web app"):
+        raise ValueError("this question asks for the candidate's own words: only the user can answer it")
+    if job_scoped(question) and (by in TRUSTED or own_words(question)):
         question, answer = validate(question, answer, allow_legal=True)
         from engine.feedback.answer_queue import keep_for_job
         keep_for_job(job, question, answer)
