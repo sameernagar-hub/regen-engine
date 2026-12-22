@@ -1,3 +1,21 @@
+# Handoff: 12-21 CLEAN STOP ~20:32 PST (user rule: shut off if nothing new by 20:30; 5h usage 54%). gear N, cap 0, Role Keywords OFF, stack stopped. 20 submitted today (verified 1050 -> 1076: 20 today + 6 older Ashby records corrected).
+#   Run (~2 h 25 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host RAM ~1.1 GB free).
+#   Submitted 20: Greenhouse 12, Ashby 8, Workday 0; answered by engine 14, Shadow 5, you(cord) 1. Final statuses today: 20 SUBMITTED, 11 NEEDS YOU, 87 SKIPPED, 10 FAILED.
+#   Shipped and PUSHED: 5c21451 desk skips pulled Workday postings, hear-about dropdown fallback, re-reads saved answers; cc53fa9 leads age from lead_at (45 d);
+#     00f34c4 Ashby "Success" heading = sent (9 misread records corrected by appended events); 84b329b orchestrator requests in one millisecond keep separate files;
+#     7b58bcd "First and Last Name" gets both names, other people's name boxes never get the candidate's; 47ee1bd text boxes take a bare Yes/No for "Were you..." and
+#     short-form questions, a list of states takes the home state. 771 pass; CI green. All in the image; every container picks them up at the next start (recreate, not just start).
+#   Stall: Workday bot wall ~18:28 -> desk paused 6 h (until ~00:28); ~577 Workday jobs wait. 8 of 655 queued jobs selectable at the stop.
+#   Data fixes: 5 too-broad or wrong saved answers removed (school, degree, two "select one required", one school-history answer); 1 job dropped on purpose until the user
+#     answers its school-history question (set aside in workspace/held_1221; remove its line from dropped_urls.txt to retry).
+#   Not verified: the new desk code has not met a real closed posting or hear-about dropdown; 0 of 4 Workday desk attempts submitted.
+#   Crew tokens: Captain 146k (M), Shadow 72.8k + 110.6k (S HARD OVERRUN), Lookout 71.9k (hard overrun), Scout 55.7k + 64.2k, Spreader 47k, OA-hunter 74.9k, Mechanic 124k
+#     = ~767k, ~38k per submission. Engine cost per application: 0. Budget: 5h 1% -> 54%, weekly 28% at the stop.
+#   Inbox: 16 confirmations, 9 distinct rejections (one logged twice), 1 non-job "action" row (scholarship promo). No OA/interview/offer.
+#   Open (user): the school-history question; two no-AI essays; two CAPTCHA forms to finish by hand; two desk sign-ins; ten older submissions carried a wrong name answer.
+#   Next: start after ~00:28 so the desk can work the Workday backlog; confirm a desk submission. Non-Workday supply is dry (Scout x2). answer_save cannot delete a pattern.
+#     Killing an applier strands its claimed batch: check batches/claimed and move it back to inbox.
+
 # Handoff: 12-20 CLEAN STOP ~20:47 PST (user rule: no new submission by 20:45; 5h usage 47%). gear N, cap 0, Role Keywords OFF, stack stopped. 4 submitted today (1079 -> 1083 tracked SUBMITTED; verified 1046 -> 1050).
 #   Run (~2 h): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (governor ceiling 2, host RAM ~0.7-2.3 GB free vs 1.5 GB reserve).
 #   Submitted 4: Ashby 2, Greenhouse 1, Workday 1; answered by engine 2, Shadow 1, you(cord) 1. Final statuses today: 4 SUBMITTED, 34 NEEDS YOU, 62 SKIPPED, 11 FAILED, 2 ERROR.
