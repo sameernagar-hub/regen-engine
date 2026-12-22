@@ -111,11 +111,132 @@ def page_errors(page):
     return [e for e in errs if e and not not_a_question(e)]
 
 
+# 12-22: "Select One Required" is what a dropdown shows, not its question (extraspace, ringcentral)
+PLACEHOLDER = re.compile(r"\s*\b(select one|select|choose( one)?)(\s+required)?\s*$", re.I)
+# The question of one control, most reliable source first: <label for=id>, the formField container's label / legend, the
+# aria-labelledby text, then the nearest ancestor holding a label and no other question. (closest() with "div" in the list
+# stopped at the inner wrapper, which has no label: School, Skills and every questionnaire dropdown read as nameless.)
+LABEL_JS = """e => {
+  const txt = n => n ? (n.innerText || n.textContent || '').trim() : '';
+  const inner = e.matches('input, button, textarea, select') ? e : e.querySelector('input, button');
+  const aria = e.getAttribute('aria-label') || (inner && inner.getAttribute('aria-label')) || '';
+  if (/date.?section/i.test(e.id || '')) return aria;
+  for (const c of [e, inner]) if (c && c.id) { const t = txt(document.querySelector('label[for="' + CSS.escape(c.id) + '"]')); if (t) return t; }
+  const w = e.closest("[data-automation-id^='formField-']");
+  const q = w && txt(w.querySelector('legend') || w.querySelector('label'));
+  if (q) return q;
+  const by = (e.getAttribute('aria-labelledby') || '').split(/\\s+/).filter(Boolean).filter(i => i !== e.id)
+    .map(i => txt(document.getElementById(i))).filter(Boolean).join(' ').trim();
+  if (by) return by;
+  for (let n = e.parentElement, i = 0; n && i < 8; n = n.parentElement, i++) {
+    if (n.querySelectorAll('input:not([type=hidden]):not([type=radio]):not([type=checkbox]), textarea, button[aria-haspopup=listbox]').length > 1) break;
+    const t = txt(n.querySelector('legend') || n.querySelector('label')); if (t) return t;
+  }
+  return aria; }"""
+
+
+def clean_label(text):
+    """A label without its "*" and without a dropdown's placeholder ("State Select One Required" -> "State";
+    "Select One Required" alone -> "")."""
+    return PLACEHOLDER.sub("", (text or "").replace("*", "").strip()).strip()
+
+
 def _label(page, el):
-    """The question text for one control: its formField container's label/legend, else aria-label."""
-    return (el.evaluate("""e => { const w = e.closest("[data-automation-id^='formField-'], fieldset, li, div");
-        const l = w && w.querySelector('label, legend'); return (l ? l.innerText : '') || e.getAttribute('aria-label') || ''; }""")
-            or "").replace("*", "").strip()
+    """The question text for one control, or "" when the page gives none (never a dropdown's placeholder)."""
+    return clean_label(el.evaluate(LABEL_JS))
+
+
+def _nameless(page, el, log):
+    """What to report for a required control with no readable question: its id, never "Select One Required" (that text was
+    asked and answered as if it were a question). The HTML goes to the log."""
+    eid = el.get_attribute("id") or el.get_attribute("name") or "?"
+    try:
+        log("   ? no question text: id=%s html=%s" % (eid, el.evaluate(
+            "e => { let n = e; for (let i = 0; i < 4 && n.parentElement; i++) n = n.parentElement; return n.outerHTML.slice(0, 700); }")))
+    except Exception:
+        pass
+    return f"(unreadable Workday field, id {eid[:60]}: open the desk)"
+
+
+EDU_ID = re.compile(r"^education-(\d+)--(\w+)")
+
+
+def education(n=0, rows=None):
+    """The n-th Fact Bank degree as {school, degree, major, gpa, start, end}, or {}. Newest first, like Workday's sections."""
+    if rows is None:
+        from engine.apply.runner import fact_bank
+        rows = fact_bank().get("education", [])
+    if n >= len(rows):
+        return {}
+    name, span = rows[n][0], rows[n][1]
+    m = re.match(r"\s*(.+?)\s+--\s+([^|]+)", name)
+    if not m:
+        return {}
+    deg, gpa, years = m.group(1), re.search(r"GPA ([\d.]+)", name), re.findall(r"(?:19|20)\d\d", span)
+    return {"school": m.group(2).strip(), "degree": "Master's" if re.match(r"M", deg) else "Bachelor's" if re.match(r"B", deg) else None,
+            "major": re.sub(r"^\S+\s+", "", deg).strip(), "gpa": gpa.group(1) if gpa else None,
+            "start": years[0] if years else None, "end": years[-1] if len(years) > 1 else None}
+
+
+def education_value(el_id, order, rows=None):
+    """(True, value) for a field of an Education section (id education-<n>--<field>), else (False, None). `order`: the
+    section numbers on the page, top to bottom, so the 2nd section gets the 2nd degree and never repeats the first."""
+    m = EDU_ID.match(el_id or "")
+    if not m:
+        return False, None
+    e = education(order.index(m.group(1)) if m.group(1) in order else 0, rows)
+    f = m.group(2).lower()
+    key = ("start" if re.match(r"first|start|from", f) else "end" if re.match(r"last|end|to", f) else "school" if f.startswith("school")
+           else "degree" if f.startswith("degree") else "major" if re.match(r"field|major", f) else "gpa" if f.startswith("grade") or "gpa" in f else None)
+    if key in ("start", "end") and "month" in (el_id or "").lower():
+        return True, None
+    return (True, e.get(key)) if key else (False, None)
+
+
+def _edu_order(page):
+    """Education section numbers in page order."""
+    ids = page.query_selector_all("[id^='education-']")
+    found = [EDU_ID.match(x.get_attribute("id") or "") for x in ids]
+    return list(dict.fromkeys(m.group(1) for m in found if m))
+
+
+def bank_skills(limit=6, skills=None):
+    """Single, commonly listed skills from the Fact Bank's languages / cloud / backend / data groups. O(skills)."""
+    if skills is None:
+        from engine.apply.runner import fact_bank
+        skills = fact_bank().get("skills", {})
+    have = {re.sub(r"\s+\d[\d.]*$", "", x.strip()).lower(): x.strip() for g in skills.values()
+            for x in re.split(r"[,;()/]", g[1] if len(g) > 1 else "") if x.strip()}
+    want = ("python", "java", "javascript", "typescript", "sql", "c++", "docker", "kubernetes", "react", "postgresql", "aws", "linux", "git")
+    return [have[w] for w in want if w in have][:limit]
+
+
+OPTIONS = AID("promptOption") + ":visible, " + AID("promptLeafNode") + ":visible, [role=option]:visible"
+
+
+def fill_skills(page, box, job, log):
+    """The "Type to Add Skills" prompt: search each Fact Bank skill and tick only an option that is exactly that skill."""
+    added = []
+    inp = box.query_selector("input")
+    for s in bank_skills() if inp else []:
+        try:
+            inp.click(); inp.fill(s); page.keyboard.press("Enter"); page.wait_for_timeout(1500)
+            hit = next((o for o in page.query_selector_all(OPTIONS)
+                        if re.sub(r"\s*\((programming language|software|platform)\)", "", (o.inner_text() or "").strip(), flags=re.I).lower() == s.lower()), None)
+            if hit:
+                before = len(box.query_selector_all(AID("selectedItem")))
+                hit.click(); page.wait_for_timeout(500)
+                if len(box.query_selector_all(AID("selectedItem"))) > before:
+                    added.append(s)
+        except Exception as e:
+            log(f"  ! skill {s}: {str(e)[:80]}")
+    try:
+        inp and inp.fill(""); page.keyboard.press("Escape")
+    except Exception:
+        pass
+    job.setdefault("_answers", []).append(["Skills", ", ".join(added) or None])
+    log(f"   . Skills -> {', '.join(added) or 'none matched'}")
+    return bool(added)
 
 
 def _required(el):
@@ -188,34 +309,57 @@ def pick_hear(texts, want=None):
     return None
 
 
+def pick_listed(texts, want):
+    """Index of the option that is `want`: equal, else the only one starting with it. Never a near miss (another school)."""
+    w, low = str(want).strip().lower(), [t.strip().lower() for t in texts]
+    if w in low:
+        return low.index(w)
+    starts = [i for i, t in enumerate(low) if t.startswith(w)]
+    return starts[0] if len(starts) == 1 else None
+
+
 def fill_prompts(page, job, log):
     """Workday's multiselect "prompt" widgets (source, country phone code ...): open, search, choose. Returns the labels
     of required ones left empty."""
     from engine.apply.runner import MAX_Q, answer
-    missing = []
+    missing, order = [], _edu_order(page)
     for box in page.query_selector_all(AID("multiSelectContainer") + ":visible"):
         if box.query_selector(AID("selectedItem")) or box.query_selector(AID("promptOption") + "[aria-selected=true]"):
             continue
         label = _label(page, box)
         if not label and (box.query_selector("[id='source--source']") or "source--source" in (box.get_attribute("id") or "")):
             label = "How Did You Hear About Us?"  # 12-12 (ringcentral / tp): the widget has no label element, only id source--source
+        inner_id = next((i.get_attribute("id") or "" for i in box.query_selector_all("input")), "")
+        if inner_id.startswith("skills--") or re.search(r"\badd skills\b|^skills$", label, re.I):
+            if not fill_skills(page, box, job, log) and _required(box):
+                missing.append("Type to Add Skills")
+            continue
         if not label:
             log("   ? prompt without a label: id=%s html=%s" % (box.get_attribute("id"), (box.evaluate("e => e.outerHTML") or "")[:160]))
             continue
-        want = wd_answer(label) or (answer(label, job) if HEAR_Q.search(label) else None)
+        hear = bool(HEAR_DROPDOWN.search(label))
+        edu, val = education_value(inner_id, order)
+        want = val if edu else wd_answer(label) or answer(label, job)
+        if want and not hear and (str(want).startswith("__") or len(str(want)) > 80):
+            want = None  # 12-22: a prompt takes a listed value, never a drafted paragraph
         job.setdefault("_answers", []).append([label[:200], want])
+        if not want and not hear:
+            if _required(box):
+                missing.append(label[:MAX_Q])
+            continue
         done = False
         try:
             box.click(); page.wait_for_timeout(500)
-            if want:
-                inp = box.query_selector("input")
-                if inp:
-                    inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12]); page.keyboard.press("Enter"); page.wait_for_timeout(800)
+            inp = box.query_selector("input")
+            if want and inp:
+                inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12 if hear else 60]); page.keyboard.press("Enter"); page.wait_for_timeout(1200)
+                if hear and pick_hear([(o.inner_text() or "") for o in page.query_selector_all(OPTIONS)], want) is None:
+                    # 12-22 (marmon, livenation, honorhealth): the search text is on no list: clear it and browse the categories
+                    inp.fill(""); page.keyboard.press("Enter"); page.wait_for_timeout(1000)
             for _ in range(3):  # categories expand one level at a time
-                opts = page.query_selector_all(AID("promptOption") + ":visible, [role=option]:visible")
+                opts = page.query_selector_all(OPTIONS)
                 texts = [(o.inner_text() or "") for o in opts]
-                i = pick_hear(texts, want) if (HEAR_Q.search(label) or not want) else next(
-                    (k for k, t in enumerate(texts) if str(want).lower()[:12] in t.lower()), None)
+                i = pick_hear(texts, want) if hear else pick_listed(texts, want)
                 if i is None:
                     break
                 opts[i].click(); page.wait_for_timeout(600)
@@ -315,8 +459,9 @@ def date_part_value(el_id, company, roles=None):
 
 def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
+    from engine.apply import drafts
     from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
-    missing = []
+    missing, order = [], _edu_order(page)
     for aid, key in FIXED.items():
         el = page.query_selector(f"{AID(aid)}, [id='{aid}']")  # 12-12: ringcentral / tp carry the id on the input, no automation id
         if el and P.get(key) and not (el.input_value() or "").strip():
@@ -334,10 +479,19 @@ def fill_page(page, job, log):
         if any(el.evaluate(f"e => e.matches(\"{s}\")") for s in fixed) or (el.input_value() or "").strip():
             continue
         label = _label(page, el)
-        if not label or not_a_question(label):
-            continue
         el_id = el.get_attribute("id") or el.get_attribute("data-automation-id") or ""
-        if re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|year|mm|yyyy)\W*", label, re.I):
+        if not_a_question(label) or el.evaluate("e => !!e.closest(\"[data-automation-id='multiSelectContainer']\")"):
+            continue  # a prompt's search box belongs to fill_prompts
+        if not label:
+            if _required(el):
+                missing.append(_nameless(page, el, log))
+            continue
+        edu, val = education_value(el_id, order)
+        if edu:
+            ans = val
+        elif re.search(r"extension|country phone code", label, re.I):
+            continue  # 12-22: the phone rule would type the whole number here
+        elif re.search(r"date.?section|startdate|enddate", el_id, re.I) or re.fullmatch(r"\W*(month|year|mm|yyyy)\W*", label, re.I):
             # 12-16: date parts come from the Fact Bank role dates (the section's company box), never from an answer
             company = el.evaluate("""e => { const s = e.closest("[data-automation-id^='workExperience'], [data-automation-id*='-section'], fieldset, section");
                 const c = s && s.querySelector("input[id*='company' i], input[id*='employer' i]"); return c ? c.value : ''; }""") or ""
@@ -346,6 +500,8 @@ def fill_page(page, job, log):
                 label = date_label(label, el_id, el.evaluate(DATE_CTX_JS) or "")
         else:
             ans = preset_for_label(label, P) or answer(label, job, {"type": el.get_attribute("type"), "maxlength": el.get_attribute("maxlength"), "pattern": el.get_attribute("pattern")})
+            if ans and el.evaluate("e => e.tagName") != "TEXTAREA" and drafts.is_prose(ans):
+                ans = None  # 12-22: now that every box has its label, a one-line box ("Suffix") never takes a drafted paragraph
         job.setdefault("_answers", []).append([label[:200], ans])
         if ans and not str(ans).startswith("__"):
             el.fill(str(ans)); log(f"   . {label[:60]} -> {str(ans)[:30]}")
@@ -356,7 +512,12 @@ def fill_page(page, job, log):
         if cur and not re.fullmatch(r"select one|select|choose", cur, re.I):
             continue
         label = _label(page, btn)
-        ans = wd_answer(label) or preset_for_label(label, P) or answer(label, job)
+        if not label:
+            if _required(btn) or re.search(r"required", btn.get_attribute("aria-label") or "", re.I):
+                missing.append(_nameless(page, btn, log))
+            continue
+        edu, val = education_value(btn.get_attribute("id"), order)
+        ans = val if edu else wd_answer(label) or preset_for_label(label, P) or answer(label, job)
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
         hear = bool(HEAR_DROPDOWN.search(label or ""))
@@ -378,7 +539,7 @@ def fill_page(page, job, log):
                     _click(h, page, script=True)  # 12-20: the option click reached nothing: once more from script
             else:
                 page.keyboard.press("Escape")
-        if not h and _required(btn):
+        if not h and (_required(btn) or re.search(r"\brequired\b", btn.get_attribute("aria-label") or "", re.I)):
             missing.append(label[:MAX_Q])
     missing += fill_prompts(page, job, log)
     _dump_empty(page, log)

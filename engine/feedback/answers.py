@@ -90,7 +90,9 @@ def validate(question, answer, allow_legal=False):
 
 def job_scoped(question):
     """Legal / sensitive answers the user typed apply to that job only (like a per-company arbitration approval)."""
-    return bool(LEGAL_OR_SENSITIVE.search(" ".join((question or "").split())))
+    q = " ".join((question or "").split())
+    # 12-22: a letter written for one employer was saved for every "Cover Letter" box and went to another company
+    return bool(LEGAL_OR_SENSITIVE.search(q) or re.match(r"\W*cover letter\b", q, re.I))
 
 
 TRUSTED = ("user", "shadow")  # Shadow policy (engine/override.py, 11-06): the gate treats the user's AI as the user

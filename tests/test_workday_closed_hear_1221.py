@@ -71,6 +71,9 @@ class Option:
 
 
 class Button:
+    def get_attribute(self, name):
+        return None
+
     def __init__(self): self.picked = []
     def inner_text(self): return self.picked[-1] if self.picked else "Select One"
 

@@ -122,7 +122,7 @@ def plan():
     """-> (rows, skipped, dead): rows = [{job, url, company, role, questions}] to requeue, skipped = {reason: [job]},
     dead = parked URLs that can never move (duplicate of a submitted role, title filtered)."""
     from engine import override, pipeline, targeting
-    from engine.apply.runner import NO_AI_Q, answer_for, ashby_cooling
+    from engine.apply.runner import answer_for, ashby_cooling, no_ai
     from engine.discovery.ats import REACH
     from engine.feedback.answer_queue import job_extras
     from engine.feedback.answers import missing_questions, pattern_for
@@ -168,7 +168,7 @@ def plan():
             why = "already requeued"
         elif any(pipeline.USER_ONLY_Q.search(q) and pattern_for(q) not in (extras.get(job) or {}) for q in qs):
             why = "user-only question"
-        elif any(NO_AI_Q.search(q) for q in qs):
+        elif any(no_ai(q) for q in qs):
             why = "employer asks for no AI (the filler leaves it to the user)"  # 12-22: Nox Metals looped on a saved answer
         elif not all(answer_for(q, extras.get(job) or {}) not in (None, "") for q in qs):
             why = "a question has no saved answer"

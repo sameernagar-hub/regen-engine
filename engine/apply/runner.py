@@ -792,6 +792,27 @@ def area_answer(label):
 
 # 10-17: "Why Nox Metals? Please do not use AI." got a Fact Bank draft. Machine-assembled text is not what was asked for.
 NO_AI_Q = re.compile(r"(do not|don.t|please don.t|without( using)?|no) (use )?(ai|a\.i\.|chat ?gpt|llms?|generative ai|ai tools)\b", re.I)
+LIVE_ONLY = re.compile(r"^[^.?!]{0,40}\b(during|in|for) (your |the |any |our )?(live\b|real-?time|(technical |video |phone )?(interviews?|assessments?)\b)", re.I)
+WRITTEN = re.compile(r"appl(y|ication)|answer|respon|question|essay|writ|cover letter|resume|form\b", re.I)
+AI_WELCOME = re.compile(r"(encourage|welcome|may|can|free to|allow\w*)[^.?!]{0,30}\b(use|using)\b[^.?!]{0,20}\b(ai|generative ai|llms?|chat ?gpt)\b[^.?!]{0,80}\b(application|resume|materials|cover letter)", re.I)
+
+
+def no_ai(label):
+    """True when the text bans AI for what is being written here. A ban whose own sentence covers only live interviews /
+    assessments is not one (12-22, airwallex); any other ban in the same text still counts."""
+    for m in NO_AI_Q.finditer(label or ""):
+        live = LIVE_ONLY.match(label[m.end():])
+        rest = re.split(r"[.?!]", label[m.end():], maxsplit=1)[0]
+        if not live or WRITTEN.search(rest):
+            return True
+    return False
+
+
+def ai_allowed(label):
+    """A notice (not a question to answer in words) that allows AI for the application and bans it only live."""
+    return bool(AI_WELCOME.search(label or "") and NO_AI_Q.search(label or "") and not no_ai(label))
+
+
 # a follow-up to a question answered just before it. 12-09: "If you answered <Company> Employee, ... or Other, please
 # specify here" got a drafted paragraph
 IF_YES_Q = re.compile(r"\W*if (yes|so|applicable|other|you (answered|selected|chose|checked|picked))\b", re.I)
@@ -826,6 +847,40 @@ NOT_MY_NAME = re.compile(r"\bname of (?!(the |an? )?(applicant|candidate|person 
                          r"|\bname\b.{0,30}\b(emergency contact|next of kin|supervisor|manager|references?|spouse|parent|guardian|beneficiary)\b", re.I)
 
 
+# 12-22 (Kaon): both got a resume paragraph. Short and true, from presets only.
+EMPLOYMENT_STATUS_Q = re.compile(r"^\W*(what is |what's |please (state|share|select) )?(your )?(current |present )?employment status\W*$|"
+                                 r"^\W*are you currently (employed|working)( or .{0,30})?\W*$", re.I)
+SEARCH_STATUS_Q = re.compile(r"(status|stage) of your (current )?(job|career) search|your (current )?job search status|"
+                             r"where are you (at )?in your (job |interview )?(search|process)", re.I)
+PRIVACY_NOTICE = re.compile(r"(collect|process|us)(es|e|ing)?\b.{0,80}\bpersonal (information|data)\b.{0,60}\b(applicants?|candidates?|application)", re.I | re.S)
+
+
+def job_status_answer(label):
+    """"What is your current employment status?" / "What is the status of your job search?" from presets, else None."""
+    l = " ".join((label or "").split())
+    if EMPLOYMENT_STATUS_Q.search(l) and P.get("current_employer"):
+        return "Yes" if re.match(r"\W*are you", l, re.I) else "Employed"
+    if SEARCH_STATUS_Q.search(l) and P.get("start_date"):
+        when = "immediately" if re.search("immediate", P["start_date"], re.I) else P["start_date"]
+        return f"Actively searching; available to start {when}."
+    return None
+
+
+def listed_answer(options, ans):
+    """Handles of the options a long saved answer names, or []: the one option it equals (or that is cut short of it), or
+    every part of an "A; B; C" answer. 12-22: past MAX_OPTION a saved answer was only ever compared by skill words, so an
+    exact match parked (a one-option acknowledgment, "select the three factors")."""
+    opts, a = [(_norm_opt(t), h) for t, h in options], _norm_opt(ans)
+    one = [h for t, h in opts if t and (t == a or len(t) >= 40 and (a.startswith(t) or t.startswith(a)))]
+    if len(one) == 1:
+        return one
+    parts = [_norm_opt(x) for x in (ans or "").split(";") if x.strip()]
+    if len(parts) < 2:
+        return []
+    picks = [next((h for t, h in opts if t == p), None) for p in parts]
+    return picks if all(p is not None for p in picks) else []
+
+
 def answer(label, job, field=None):
     """12-16: the guard around _answer(). A short-value field (username, ID, year, month, number, membership list; or an
     input whose type / maxlength / pattern says so) never receives prose: no truthful value -> None (empty / NEEDS YOU).
@@ -848,13 +903,19 @@ def _answer(label, job, field=None):
     if HUMAN_ONLY_Q.search(label):
         job["_human_check"] = " ".join(label.split())[:120]
         return None
-    if NO_AI_Q.search(label):
+    if ai_allowed(label):
+        return "__ACK__"  # 12-22 (airwallex): a notice that welcomes AI in the application and bars it only in live interviews
+    if no_ai(label):
         return None  # the employer asked for the candidate's own words: you write it, the engine never drafts it
     if AGE_Q.search(label) and not re.search(r"\b18\b|eighteen|\b21\b", label):
         return "__DECLINE__"  # 11-22: "What is your current age?" got a drafted job title; age is never drafted
     if IF_YES_Q.match(label) and not answer_for(label, job.get("extra", {})):
         return None  # 10-18: "If yes, please provide your LDAP." (after a No) got a drafted paragraph: a follow-up stays blank
     ans = answer_for(label, job.get("extra", {}))
+    if ans is None:
+        ans = job_status_answer(label)
+    if PRIVACY_NOTICE.search(label) and len(label) > 150 and ans is None and not re.search(r"arbitrat|text messag|\bsms\b", label, re.I):
+        return "__ACK__"  # 12-22 (protective): the applicant privacy notice with one "I Consent" box got a drafted paragraph
     if NOTE_Q.search(label) and job.get("note"):
         return job["note"]
     l = " ".join(label.split()).lower()
@@ -1189,6 +1250,22 @@ ASHBY_REQUIRED = """e => { const l = e.querySelector('label, legend'); if (!l) r
   return /\\*/.test(getComputedStyle(l, '::after').content || '') || /\\*/.test(getComputedStyle(l, '::before').content || ''); }"""
 
 
+def letter_pdf(job, text):
+    """The cover letter as a one-page PDF next to the tailored resume (out/Cover_<resume stem>.pdf)."""
+    from xml.sax.saxutils import escape
+    from reportlab.lib.pagesizes import letter
+    from reportlab.lib.styles import ParagraphStyle
+    from reportlab.platypus import Paragraph, SimpleDocTemplate
+    from engine.tailoring import resume as _fonts  # registers the "Body" face
+    stem = os.path.splitext(os.path.basename(job.get("resume") or "letter"))[0].replace("Resume_", "")
+    out = os.path.join(WORKSPACE, "out", f"Cover_{stem}.pdf")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    style = ParagraphStyle("letter", fontName="Body", fontSize=11, leading=15, spaceAfter=10)
+    SimpleDocTemplate(out, pagesize=letter, leftMargin=72, rightMargin=72, topMargin=72, bottomMargin=72, title="Cover Letter").build(
+        [Paragraph(escape(p).replace("\n", "<br/>"), style) for p in re.split(r"\n\s*\n", text) if p.strip()])
+    return out
+
+
 def ashby_fields(page, job, log, first=True):
     """One pass over the visible Ashby fields. Required = a '*' in the label text, a [required] input, a 'required'
     label class, or a '*' drawn by CSS (seen 10-07: one board's asterisks were CSS-only, so blanks went to submit)."""
@@ -1215,6 +1292,20 @@ def ashby_fields(page, job, log, first=True):
                     job.setdefault("_answers", []).append([label[:200], os.path.basename(job["resume"])])
                     yield 2.5
                 except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
+            continue
+        if re.match(r"cover letter", label, re.I) and f.query_selector("input[type=file]") and not f.query_selector("textarea"):
+            if first:  # 12-22 (quartermaster): an upload-only cover letter parked though the letter was on file
+                ans = answer(label, job)
+                ok = False
+                if ans and not ans.startswith("__"):
+                    try:
+                        pdf = letter_pdf(job, ans)
+                        f.query_selector("input[type=file]").set_input_files(pdf); log(f"   . {label[:60]} -> {os.path.basename(pdf)}")
+                        yield 2.5; ok = True
+                    except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
+                job.setdefault("_answers", []).append([label[:200], ans])
+                job["_letter_ok"] = ok
+            if not job.get("_letter_ok") and req: missing.append(label[:MAX_Q])
             continue
         if first or label[:200] not in seen:
             ans = answer(label, job)
@@ -1290,6 +1381,11 @@ def set_field(page, f, label, ans):
     if len(ans) > MAX_OPTION and not txt:
         # a drafted paragraph is never typed into a button, choice or dropdown; for radio/checkbox choices it picks the
         # option that best matches the drafted facts
+        if choices:
+            opts = [(c.evaluate("e => (e.closest('label') || document.querySelector(`label[for='${e.id}']`) || e.parentElement).innerText"), c) for c in choices]
+            hs = listed_answer(opts, ans)
+            for h in hs: h.check(force=True)
+            if hs: return all(h.is_checked() for h in hs)
         if choices and AUTOFILL:
             opts = [(c.evaluate("e => (e.closest('label') || document.querySelector(`label[for='${e.id}']`) || e.parentElement).innerText"), c) for c in choices]
             h = best_by_overlap(opts, ans)
@@ -2051,6 +2147,24 @@ def set_gh(page, f, ans, label="", loc=""):
     set_gh.other_text = getattr(set_gh, "other_text", None)
     if len(ans) > MAX_OPTION and (sel or choices) and re.match(r"(yes|no)[.,;:!]", ans, re.I):
         ans = re.match(r"(yes|no)", ans, re.I).group(1).capitalize()  # a sentence that starts Yes/No answers a Yes/No select
+    if ";" in ans or len(ans) > MAX_OPTION:
+        if choices:
+            hs = listed_answer([(c.evaluate("e => (e.closest('label') || document.querySelector(`label[for='${e.id}']`) || e.parentElement).innerText"), c) for c in choices], ans)
+            for h in hs: h.check(force=True)
+            if hs: return all(h.is_checked() for h in hs)
+        elif sel and AUTOFILL:
+            inp = f.query_selector("input[role=combobox]") or sel
+            inp.click(timeout=4000); time.sleep(0.5)
+            texts = [o.inner_text() for o in menu_options(page)]
+            want = listed_answer([(t, t) for t in texts], ans)
+            for t in want:  # a multi-select closes its menu after each pick: open it again and find the option by its text
+                if not any(o.inner_text() == t for o in menu_options(page)):
+                    inp.click(timeout=4000); time.sleep(0.5)
+                o = next((o for o in menu_options(page) if o.inner_text() == t), None)
+                if o is None: page.keyboard.press("Escape"); return False
+                o.click(force=True); time.sleep(0.4)
+            page.keyboard.press("Escape")
+            if want: return stuck(f)
     if len(ans) > MAX_OPTION and (sel or choices):
         if not AUTOFILL:
             return False  # see set_field: drafts are for free-text boxes only
@@ -2349,8 +2463,9 @@ def claim_job(url, ttl=2700):
     """Atomic per-URL claim in the shared workspace (O_EXCL), so two appliers never apply to one posting at once;
     a fresh SUBMITTED for the URL also refuses. A claim older than ttl seconds is stale and taken over."""
     import hashlib
-    if url in already_submitted():
-        return False
+    from engine.pipeline import dropped_urls
+    if url in already_submitted() or url in dropped_urls():
+        return False  # 12-22: an answer retry could still reopen a posting the user dropped
     d = os.path.join(WORKSPACE, "claims")
     os.makedirs(d, exist_ok=True)
     p = os.path.join(d, hashlib.sha1(url.encode()).hexdigest()[:20])
@@ -2380,7 +2495,7 @@ def job_task(page, job, dry, results, log_base=print):
     if not dry and not claim_job(job["url"]):
         # 11-15: Shadow's retry and an answers retry carried the same job in two batches on two appliers ->
         # submitted twice. One claim per URL across every applier (shared workspace), 45 min, checked per job.
-        log("-> already submitted or in flight on another applier, skipping")
+        log("-> already submitted, dropped or in flight on another applier, skipping")
         return
     ash = "ashbyhq" in job["url"]; lev = "jobs.lever.co" in job["url"]; wk = "workable.com" in job["url"]
     rip = "ats.rippling.com" in job["url"]; yc = "ycombinator.com/companies/" in job["url"]
