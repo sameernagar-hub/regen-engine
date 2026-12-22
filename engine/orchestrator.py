@@ -18,6 +18,7 @@ as lost (one attempt spent). O(tasks) per tick; finished tasks are pruned after 
     python -m engine orch run <agent>        queue one run now (the supervisor dispatches it on its next tick)
     python -m engine orch pause|resume <agent>
 """
+import itertools
 import json, os, subprocess, sys, time
 
 from engine.config import WORKSPACE
@@ -364,6 +365,11 @@ def status(path=None):
 REQS = os.path.join(DIR, "requests")
 
 
+# 12-21: two commands for one agent in the same millisecond shared a file name, so the second overwrote the first (a pause
+# followed at once by a run was lost). The counter keeps names unique and in the order the commands were given.
+_REQ_SEQ = itertools.count()
+
+
 def command(action, name, by="operator", reqs=None):
     """run (queue one now) | pause | resume one agent. Raises ValueError on a bad action or agent. The supervisor
     stays the only writer of state.json: this drops a request file that its next tick applies (<= 15 s)."""
@@ -373,7 +379,7 @@ def command(action, name, by="operator", reqs=None):
         raise ValueError(f"unknown agent {name!r}; agents: {', '.join(REGISTRY)}")
     reqs = reqs or REQS
     os.makedirs(reqs, exist_ok=True)
-    rid = f"{int(_now() * 1000)}-{os.getpid()}-{name}"
+    rid = f"{int(_now() * 1000)}-{os.getpid()}-{next(_REQ_SEQ):06d}-{name}"
     tmp = os.path.join(reqs, rid + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"action": action, "agent": name, "by": by, "ts": _now()}, f)

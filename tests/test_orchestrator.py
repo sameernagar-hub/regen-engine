@@ -102,6 +102,17 @@ def test_lost_proc_lease_is_requeued(tmp_path):
     assert t["state"] == "queued" and "lost" in t["last_error"]
 
 
+def test_commands_in_the_same_millisecond_all_apply_in_order(tmp_path, monkeypatch):
+    only(monkeypatch, "learn")
+    monkeypatch.setattr(O, "_now", lambda: at(9))  # a frozen clock: every request gets the same timestamp
+    path, reqs = str(tmp_path / "s.json"), str(tmp_path / "requests")
+    ids = {O.command(a, "learn", reqs=reqs)["request"] for a in ("pause", "resume", "pause", "run")}
+    assert len(ids) == 4
+    s = O.tick(plan=[], level=1, path=path, now=at(9))
+    assert s["agents"]["learn"]["paused"] is True  # the last pause wins
+    assert any(t["by"] == "operator" and t["state"] == "held" for t in s["tasks"].values())
+
+
 def test_command_is_a_request_the_tick_applies(tmp_path, monkeypatch):
     only(monkeypatch, "learn")
     path, reqs = str(tmp_path / "s.json"), str(tmp_path / "requests")
