@@ -250,7 +250,7 @@ def validate(spec):
 S = lambda n, **k: ParagraphStyle(n, fontName=k.pop("f", "Body"), fontSize=k.pop("s", 9.0), leading=k.pop("l", 10.6), **k)
 # 12-06 (user): "small text, all packed, no white space, the more content the better", and bullet-proof on every ATS:
 # one column, plain text (no letter spacing, no images, no header/footer), standard headings, embedded Unicode fonts.
-NAME = S("n", f="Body-Bold", s=15.5, l=17.5, alignment=TA_CENTER)
+NAME = S("n", f="Body-Bold", s=15.5, l=21.5, alignment=TA_CENTER)  # under ~20.5 a parser joins the name to the contact line (12-22)
 CON = S("c", s=8.4, l=10, alignment=TA_CENTER)
 HEAD = S("h", f="Body-Bold", s=8.4, l=10, alignment=TA_CENTER)
 SEC = S("sec", f="Body-Bold", s=9.4, l=10.8, spaceBefore=4)

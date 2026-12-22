@@ -55,7 +55,7 @@ def check(pdf, name, contact="", min_bullets=10):
     top = " ".join(lines[:4])
     out += [f"contact {k} missing at the top" for k, rx in CONTACT.items()
             if not re.search(rx, top) and (k == "email" or not contact or re.search(rx, contact))]
-    heads = [x for x in lines[1:] if re.fullmatch(r"[A-Z&,/ ]{7,}", x)]
+    heads = [x for x in lines[1:] if re.fullmatch(r"[A-Z&/ ]{7,}", x)]  # no comma: a keyword list is not a heading
     out += [f"non-standard heading {h!r}" for h in heads if h not in STANDARD]
     out += [f"no {h} section" for h in ("SUMMARY", "EXPERIENCE", "TECHNICAL SKILLS", "EDUCATION") if h not in heads]
     ranges = re.findall(r"\b([A-Z][a-z]{2,8}\.? \d{4}) ?[–-] ?([A-Z][a-z]{2,8}\.? \d{4}|Present)\b", text)

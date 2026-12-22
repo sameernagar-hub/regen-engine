@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased] - 2026-12-22 - Resumes built from approved lines, ATS gate on every PDF
 
-- `engine/tailoring/{resume,tailor,compose,keywords,ats_gate}.py`, `fonts/LiberationSerif-*`, `docs/RESUME_RULES.md`: approved full-width lines from the Fact Bank, headline terms backed by a printed line, posting-led ranking and bold, serif face, page filled to the margin, ATS gate, and a known-tools list for Role Keywords. Why: the user's review found junk keywords, headline tools with no evidence below, short lines and a gap at the bottom. Verify: `python -m pytest tests/test_one_line_bullets.py tests/test_truth_claims.py`, then `python -m engine selftest`.
+- `engine/tailoring/{resume,tailor,compose,keywords,ats_gate}.py`, `fonts/LiberationSerif-*`, `docs/RESUME_RULES.md`: approved full-width lines from the Fact Bank, headline terms backed by a printed line, posting-led ranking and bold, serif face, page filled to the margin, ATS gate, and a known-tools list for Role Keywords. Why: the user's review found junk keywords, headline tools with no evidence below, short lines and a gap at the bottom. Verify: `python -m pytest tests/test_one_line_bullets.py tests/test_truth_claims.py`, then `python -m engine.tailoring.selftest`.
 - `engine/apply/runner.py`, `tests/test_ai_used_1222.py`: "Did you use AI for this application?" is never answered by the engine; the form waits for the user. Why: the yes/no autofill guessed "No".
 
 ## [Unreleased] - 2026-12-17 - desk2 reports its own heartbeat
