@@ -142,7 +142,7 @@ _LOOSE = compose.GENERIC | {"backend", "infrastructure", "developer experience",
 # 12-22 (user: "fix the weak matches"): specialist work prints only when the posting is about it. (what the line shows, what
 # the posting must mention)
 SPECIALIST = [(re.compile(a, re.I), re.compile(b, re.I)) for a, b in (
-    (r"semiconductor|firmware|dev boards?|oscilloscope|multi-sensor board|low-level software", r"semiconductor|firmware|embedded|microcontroller|silicon|electronics|fpga|\bsoc\b|robotic|device drivers?|hardware (engineer|test|validation|bring)"),
+    (r"semiconductor|firmware|dev boards?|oscilloscope|multi-sensor board|low-level software", r"semiconductor|firmware|embedded|microcontroller|silicon|electronics (engineer|lab|design)|fpga|\bsoc\b|robotic|device drivers?|hardware (engineer|test|validation|bring)"),
     (r"\bPOS\b|point-of-sale", r"c\+\+|desktop app|point.of.sale|\bpos\b"),
     (r"salesforce|field service lightning", r"salesforce|\bcrm\b|\bapex\b|integrations?\b"),
     (r"visualforce|process builder", r"salesforce"),
