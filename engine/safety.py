@@ -113,6 +113,9 @@ LEGAL = [  # question regex -> preset key whose value the answer must equal
 ]
 
 
+VISA_CHOICE = re.compile(r"\W*(H-?1B|OPT)\W*$", re.I)
+
+
 def check_answers(answers, presets):
     """answers: [[label, answer], ...] the filler used. A legal answer that disagrees with your presets stops the job."""
     out = []
@@ -120,6 +123,8 @@ def check_answers(answers, presets):
         for rx, key in LEGAL:
             if rx.search(label or ""):
                 want = presets.get(key)
+                if key == "needs_sponsorship_now_or_future" and want == "Yes" and VISA_CHOICE.match(str(ans or "")):
+                    break  # 12-22 (Notion): the list names the visa instead of Yes / No; naming one says "yes"
                 if want and ans not in (None, want) and not str(ans).startswith("__"):
                     out.append(f"'{label[:70]}' answered '{ans}' but presets.{key} = '{want}'")
                 break  # the first matching legal pattern owns the question (same order as the rules)

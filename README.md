@@ -69,7 +69,7 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 
 | 1,107 | 0.5 per 100 | 9,111 | 51 | 0 |
 |:-:|:-:|:-:|:-:|:-:|
-| applications sent with proof | matched to an online assessment or interview (3 OAs, 2 interviews, 0 offers) | employer boards watched | MCP tools | model API keys |
+| applications sent with proof | reached an online assessment or interview: 0.5 per 100 (3 OAs, 2 interviews, 0 offers) | employer boards watched | MCP tools | model API keys |
 
 From the engine's own ledger as of 2026-12-22 (1,107 verified applications; 373 rejections and 719 with no reply yet).
 The second number is the one that matters, and it is low: 95% interval 0.2 to 1.1 per 100. `python -m engine report rate`

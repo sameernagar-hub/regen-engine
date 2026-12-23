@@ -1,3 +1,13 @@
+# Handoff: 2026-12-22 CLEAN STOP 16:40 (82% of the 5-hour usage window)
+
+- Run: 14:34 to 16:40, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 38 (Ashby 20, Greenhouse 18, Workday 0); answered by engine 21, shadow 16, user 1. Verified total 1,114.
+- Final statuses today: SKIPPED 280, SUBMITTED 38, NEEDS YOU 17, FAILED 13, FLAGGED 2. Outcome events: 32 confirmations, 12 rejections, 1 scam.
+- Shipped: 340d8bb onward (serif approved-lines resume + ATS gate, focus rules, own-words answers, Workday form fixes, docs, visa-name sponsorship check). All in the image; pipeline, applier and answers were recreated mid-run, desk was not.
+- Crew tokens: Captain 724k in three cycles (cycle 3 over budget), Scout 101k, Spreader 107k, Shadow 70k, Shadow aide 68k + 61k (second over budget), Lookout 68k, OA Hunter 59k, Treasurer 36k, web-fetch 72k.
+- Open: two Notion jobs now pass the sponsorship check and wait on "Graduation Date"; one IT Engineer job asks "Office Location" and needs its option list; Workday fixes are untested on a live form.
+- Next: after the Workday cooldown (about 21:33 on 12-22) retry extraspace, ringcentral, dtna, raymondjames, regalrexnord once each and drop what fails; recreate desk on the current image; then Notion.
+
 # Handoff: 12-21 CLEAN STOP ~20:32 PST (user rule: shut off if nothing new by 20:30; 5h usage 54%). gear N, cap 0, Role Keywords OFF, stack stopped. 20 submitted today (verified 1050 -> 1076: 20 today + 6 older Ashby records corrected).
 #   Run (~2 h 25 m): gear 3, cap 4 (150), keywords on, Shadow autopilot; 1 applier all run (host RAM ~1.1 GB free).
 #   Submitted 20: Greenhouse 12, Ashby 8, Workday 0; answered by engine 14, Shadow 5, you(cord) 1. Final statuses today: 20 SUBMITTED, 11 NEEDS YOU, 87 SKIPPED, 10 FAILED.

@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-22 - Sponsorship lists that name the visa
+
+- `engine/safety.py`, `tests/test_visa_choice_1222.py`: "H1B" or "OPT" picked for "will you require sponsorship" agrees with a Yes preset. Why: the check stopped two Notion jobs whose list has no Yes. Verify: `python -m pytest tests/test_visa_choice_1222.py`.
+
 ## [Unreleased] - 2026-12-22 - README and wiki brought up to date
 
 - `README.md` and wiki (Tailoring, Shadow, Apply engine, Testing, Metrics, Evidence, Home): current counts from `report rate`, the approved-lines resume, the own-words rule, Workday form fixes. Why: the counts were from 12-13, and "2 OAs per 100" counted OA mails that no verified application matched. Verify: `python -m engine report rate`.
