@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-22 - README and wiki brought up to date
+
+- `README.md` and wiki (Tailoring, Shadow, Apply engine, Testing, Metrics, Evidence, Home): current counts from `report rate`, the approved-lines resume, the own-words rule, Workday form fixes. Why: the counts were from 12-13, and "2 OAs per 100" counted OA mails that no verified application matched. Verify: `python -m engine report rate`.
+
 ## [Unreleased] - 2026-12-22 - Resumes: no weak matches, four projects told fully
 
 - `engine/tailoring/{tailor,resume,compose}.py`, `docs/RESUME_RULES.md`, `tests/test_resume_focus_1222.py`: specialist lines print only when the posting is about them, 4 projects and 9 bullets per job at most, measured results win ties, and a headline phrase needs its leading word in the posting. Why: the user's review (semiconductor and POS lines on a newsroom AI resume, 7 projects). Verify: `python -m pytest tests/test_resume_focus_1222.py`.

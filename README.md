@@ -51,8 +51,9 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 
 | | |
 |---|---|
-| **Gets there first** | Polls ~8,200 employer boards directly, minutes after a role goes live. [Discovery →](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
+| **Gets there first** | Polls ~9,100 employer boards directly, minutes after a role goes live. [Discovery →](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
 | **Never bluffs** | Every resume line comes from your Fact Bank; a validator rejects anything else. (One optional line of the posting's own keywords is off unless you switch it on for a run.) [Tailoring →](https://github.com/sameernagar-hub/regen-engine/wiki/Tailoring) |
+| **Writes a page worth reading** | One full page per job: your approved lines, picked for the posting, results first, at most 4 projects and 9 bullets per job, weak matches left off. Every PDF is read back by an ATS check before it is sent. [Tailoring →](https://github.com/sameernagar-hub/regen-engine/wiki/Tailoring) |
 | **Skips what you'd lose** | Reads the whole job description first: sponsorship, years, clearance, stack. [Fit gate →](https://github.com/sameernagar-hub/regen-engine/wiki/Fit-Gate) |
 | **Never stalls** | Stuck on a question? Shadow, your AI delegate, answers as you, truthfully, or leaves it for you. [Shadow →](https://github.com/sameernagar-hub/regen-engine/wiki/Shadow) |
 | **Proves it** | A submit counts only when the confirmation page is saved (its URL and text); the employer's "application received" email is the second check. [Evidence →](https://github.com/sameernagar-hub/regen-engine/wiki/Evidence) |
@@ -66,15 +67,16 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 | **Stops itself** | At 70% of Claude's 5-hour limit it warns, at 80% it does the clean stop (gear N, drain, cap 0, keywords off, stack stopped, handoff written). [Crew →](https://github.com/sameernagar-hub/regen-engine/wiki/Crew) |
 | **Costs nothing to think** | No model keys: Claude, Cursor or any MCP client operates it. [Zero cost →](https://github.com/sameernagar-hub/regen-engine/wiki/Zero-Cost-and-MCP) |
 
-| 946 | 2 OAs per 100 | 8,654 | 43 | 0 |
+| 1,107 | 0.5 per 100 | 9,111 | 51 | 0 |
 |:-:|:-:|:-:|:-:|:-:|
-| applications sent with proof | reached an online assessment: about 2 per 100 (17 OAs; 0 real interviews or offers recorded) | employer boards watched | MCP tools | model API keys |
+| applications sent with proof | matched to an online assessment or interview (3 OAs, 2 interviews, 0 offers) | employer boards watched | MCP tools | model API keys |
 
-From the engine's own ledger as of 2026-12-13 (946 verified applications, 1,290 confirmation mails, 463 rejections, 17 OAs).
-The second number is the one that matters, and it is low. `python -m engine report` and `python -m engine report rate`
-reproduce them. The engine's own interview and offer counts are still inflated: its mail classifier files AI-led interview
-invites, application acknowledgements and recruiter pitches as interviews or offers (a known classifier bug), so the
-table counts only OAs and treats interviews and offers as zero until checked by hand. [Metrics →](https://github.com/sameernagar-hub/regen-engine/wiki/Metrics)
+From the engine's own ledger as of 2026-12-22 (1,107 verified applications; 373 rejections and 719 with no reply yet).
+The second number is the one that matters, and it is low: 95% interval 0.2 to 1.1 per 100. `python -m engine report rate`
+reproduces it. It counts only mail matched to a verified application, so it is lower than the "2 per 100" printed here
+before, which divided every OA mail on record (20 today) by the applications. The 2 interviews are the engine's own label
+and are not checked by hand: its mail classifier has filed AI-led screens and acknowledgements as interviews before.
+[Metrics →](https://github.com/sameernagar-hub/regen-engine/wiki/Metrics)
 
 ## Quick start
 
@@ -99,7 +101,8 @@ Control room: http://127.0.0.1:3000 (`/cord` for ignition and the Claude cord) �
 
 ## Guardrails
 
-Never invents a fact, always declines EEO questions, never touches a CAPTCHA, and keeps your data on your machine.
+Never invents a fact, always declines EEO questions, never touches a CAPTCHA, never answers "did you use AI?" or a
+"do not use AI" question for you (only text you typed for that one job goes in), and keeps your data on your machine.
 [Truthfulness and safety →](https://github.com/sameernagar-hub/regen-engine/wiki/Truthfulness-and-Safety)
 
 ---
