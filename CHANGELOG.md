@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-22 - Resumes: no weak matches, four projects told fully
+
+- `engine/tailoring/{tailor,resume,compose}.py`, `docs/RESUME_RULES.md`, `tests/test_resume_focus_1222.py`: specialist lines print only when the posting is about them, 4 projects and 9 bullets per job at most, measured results win ties, and a headline phrase needs its leading word in the posting. Why: the user's review (semiconductor and POS lines on a newsroom AI resume, 7 projects). Verify: `python -m pytest tests/test_resume_focus_1222.py`.
+
 ## [Unreleased] - 2026-12-22 - "DO NOT use AI" questions take the user's own text
 
 - `engine/apply/runner.py`, `engine/feedback/answers.py`, `tests/test_own_words_1222.py`: an answer the user typed for that one job is entered word for word; Shadow and the crew are refused, and nothing is reused on other jobs. Why: the block also stopped the user's own answer. Verify: `python -m pytest tests/test_own_words_1222.py`.

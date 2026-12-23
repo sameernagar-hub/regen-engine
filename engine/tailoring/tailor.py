@@ -139,6 +139,26 @@ def _approved_lines(out, lane, lanes, want, score, n=6):
 _LOOSE = compose.GENERIC | {"backend", "infrastructure", "developer experience", "full-stack", "agents", "evals", "etl"}
 
 
+# 12-22 (user: "fix the weak matches"): specialist work prints only when the posting is about it. (what the line shows, what
+# the posting must mention)
+SPECIALIST = [(re.compile(a, re.I), re.compile(b, re.I)) for a, b in (
+    (r"semiconductor|firmware|dev boards?|oscilloscope|multi-sensor board|low-level software", r"semiconductor|firmware|embedded|microcontroller|silicon|electronics|fpga|\bsoc\b|robotic|device drivers?|hardware (engineer|test|validation|bring)"),
+    (r"\bPOS\b|point-of-sale", r"c\+\+|desktop app|point.of.sale|\bpos\b"),
+    (r"salesforce|field service lightning", r"salesforce|\bcrm\b|\bapex\b|integrations?\b"),
+    (r"visualforce|process builder", r"salesforce"),
+    (r"bookkeeping|hledger", r"fintech|financial (services|technology|products?|data|systems)|accounting|\btax|bookkeep|payments?\b|banking"),
+    (r"operating systems to|taught os\b", r"operating systems?|kernel|embedded|low.level|systems programming|concurren|multithread"),
+    (r"emergency numbers", r"safety|emergency|health ?care|localization|internationali"),
+    (r"swift\)|voice-native", r"\bswift\b|\bios\b|macos|voice|speech|audio"),
+)]
+
+
+def on_topic(text, jd, title=""):
+    """The posting is about it: named in the title, or at least twice in the text (one mention is often boilerplate)."""
+    text = re.sub(r"<[^>]+>", "", text)
+    return all(need.search(title or "") or len(list(need.finditer(jd))) >= 2 for shows, need in SPECIALIST if shows.search(text))
+
+
 def _backed_headline(out, title, jd, want, lane, ptext):
     """Headline items must be carried by a bullet. For each one no chosen bullet shows yet, the best-ranked fact that
     does moves in for its role's weakest bullet, and _must makes it print in that wording."""
@@ -190,8 +210,14 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
         return h
     score = lambda text: len(hits(text))
     by_role = {}
+    offered = {}
     for fid, text in resume.FACTS.items():
         by_role.setdefault(fid.split("_")[0], []).append(fid)
+        offered.setdefault(fid.split("_")[0], []).append(fid)
+    if resume.SKILL_LINES:
+        for pre, fids in offered.items():  # a role never loses its last line
+            by_role[pre] = [f for f in fids if on_topic(" ".join(resume.texts(f)[-1:] + [resume.FACTS[f]]), jd, title)] or fids[:1]
+    allowed = {f for fids in by_role.values() for f in fids}
     from engine.tailoring import learn
     won = learn.weights()  # outcome-learned weight per "fid#variant" (learn.py), small next to JD matching
     jd_hits = lambda f, i: score(resume.texts(f)[i])
@@ -199,7 +225,9 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
     # the one that shares more of the posting's own words ranks first. Worth less than one technology (< 1).
     jd_words = _content_words(jd) if resume.SKILL_LINES else frozenset()
     soft = lambda text: min(0.9, 0.1 * len(_content_words(text) & jd_words))
-    best = lambda f: max(jd_hits(f, i) + soft(resume.texts(f)[i]) + won.get(f"{f}#{i}", 0.0) for i in range(len(resume.texts(f))))
+    # recruiter guides: measured results over duties, strongest first; a tie-break, below one shared technology
+    result = lambda t: 0.4 if resume.SKILL_LINES and re.search(r"\d+(\.\d+)?%|\d\+|\b\d+ (merged|tests|of)\b|from \d|no longer|zero-downtime|first green", re.sub(r"<[^>]+>", "", t)) else 0.0
+    best = lambda f: max(jd_hits(f, i) + soft(resume.texts(f)[i]) + result(resume.texts(f)[i]) + won.get(f"{f}#{i}", 0.0) for i in range(len(resume.texts(f))))
     best_fact = best  # 11-12: kept for resume._grow (the name "best" is reused below)
     fact_pick = {}
     # 11-05: every role in the bank gets a place (more real experience on the page); lane roles keep their order
@@ -214,10 +242,12 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
     roles, more = [], {}
     for rk, fids in lane_roles:
         prefix = fids[0].split("_")[0] if fids else rk[0]
+        want_n = len(fids)
+        fids = [f for f in fids if f in allowed]
         pool = list(dict.fromkeys(fids + by_role.get(prefix, [])))  # lane order first, then the rest of the role
         pos = {f: i for i, f in enumerate(pool)}
         rank = sorted(pool, key=lambda f: (-best(f), pos[f]))
-        roles.append([rk, distinct(rank, len(fids))])
+        roles.append([rk, distinct(rank, want_n)])
         more[rk] = [f for f in distinct(rank, len(rank)) if f not in roles[-1][1]]  # 11-05 reserve for resume.fit
         for f in pool:  # wordings of this fact, best JD fit (plus learned weight) first; resume.fit takes the first one-liner
             fact_pick[f] = sorted(range(len(resume.texts(f))), key=lambda i: (-(jd_hits(f, i) + won.get(f"{f}#{i}", 0.0)), i))
@@ -226,11 +256,15 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
         allp = [p for p in dict.fromkeys(projects + list(resume.PROJECTS))
                 if not (p == "os_teach" and any(r == "csuf" for r, _ in roles))]  # the role already says it
         ptxt = lambda p: " ".join([resume.PROJECTS[p][0]] + resume.PROJECTS[p][2])
+        if resume.SKILL_LINES:
+            allp = [p for p in allp if on_topic(ptxt(p), jd, title)] or allp
+        detail = lambda p: 0.6 * (min(len(resume.PROJECTS[p][2]), 3) - 1) if resume.SKILL_LINES else 0  # fuller entries first
         ppos = {p: i for i, p in enumerate(allp)}
         # 11-12: a project with a measured result or award (thesis 0.886 -> 0.023, 1st place) outranks one without
         proof = lambda p: 1 if re.search(r"\d|1st place|award", ptxt(p), re.I) else 0
-        rankp = sorted(allp, key=lambda p: (-(score(ptxt(p)) + proof(p)), ppos[p]))
-        projects, more["_projects"] = rankp[:len(projects)], rankp[len(projects):]
+        rankp = sorted(allp, key=lambda p: (-(score(ptxt(p)) + proof(p) + detail(p)), ppos[p]))
+        n = min(len(projects), resume.MAX_PROJECTS) if resume.SKILL_LINES else len(projects)
+        projects, more["_projects"] = rankp[:n], rankp[n:]
     spos = {k: i for i, k in enumerate(spec["skills"])}
     skills = sorted(spec["skills"], key=lambda k: (-score(resume.SKILLS[k][1]), spos[k]))
     # one extra skills line the lane doesn't carry, when the JD clearly asks for it (e.g. Salesforce, AI dev tools)
@@ -258,6 +292,8 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
                _score={f: best_fact(f) for f in fact_pick}, _skills_more=skills_more)
     if resume.SKILL_LINES:
         _approved_lines(out, spec, lanes, want, score)
+        out["_off_topic"] = [k for k, v in resume.SKILL_LINES.items() if not on_topic(": ".join(v), jd, title)]
+        out["skill_lines"] = [k for k in out["skill_lines"] if k not in out["_off_topic"]]
     ptext = {p: " ".join(resume.PROJECTS[p][2]) for p in list(projects) + list(more.get("_projects", []))}
     if resume.SKILL_LINES:
         out["_pscore"] = {p: score(t) for p, t in ptext.items()}

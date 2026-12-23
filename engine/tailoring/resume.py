@@ -471,6 +471,10 @@ def _pages(spec, lead, size):
     return len(PdfReader(build(spec)).pages)
 
 
+MAX_BULLETS = 9  # per job; past that the page repeats itself, so the leading opens up instead
+MAX_PROJECTS = 4  # 12-22 (user, recruiter guides): a few projects told fully beat a long list; approved-lines banks only
+
+
 def _grow(spec):
     """Next spec with one more Fact Bank entry from the ranked reserve (spec["_more"]): roles round-robin, then a
     project. None when the reserve is empty. Only bank ids are added, so validate() still holds."""
@@ -479,10 +483,14 @@ def _grow(spec):
     roles = [[rk, list(f)] for rk, f in spec["roles"]]
     used = {f for _, fids in roles for f in fids}
     projs = list(spec.get("projects") or [])
+    if spec.get("skill_lines") and len(projs) >= MAX_PROJECTS:
+        more = dict(more, _projects=[])
 
     def add_fact(relevant_only, floor=1):
         best = None
         for i, (rk, fids) in enumerate(roles):
+            if spec.get("skill_lines") and len(fids) >= MAX_BULLETS:
+                continue
             nxt = next((f for f in more.get(rk, []) if f not in used and (not relevant_only or jd_score.get(f, 1) >= floor)), None)
             if nxt and (best is None or len(fids) < len(roles[best[0]][1])):
                 best = (i, nxt)
@@ -495,7 +503,7 @@ def _grow(spec):
     grown = add_fact(True)
     if grown:
         return grown
-    unseen = [k for k in spec.get("_skill_lines_more") or [] if k not in spec["skill_lines"]]
+    unseen = [k for k in spec.get("_skill_lines_more") or [] if k not in spec["skill_lines"] and k not in (spec.get("_off_topic") or ())]
     pscore = spec.get("_pscore")
     nxt = next((p for p in more.get("_projects", []) if p not in projs and (pscore is None or pscore.get(p, 0) >= 1)), None)
     if nxt:

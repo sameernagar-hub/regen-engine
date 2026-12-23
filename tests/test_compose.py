@@ -36,3 +36,11 @@ def test_summary_keeps_voice_and_never_repeats_the_opener():
     s = compose.summary("kafka firmware c++", lane, {"a": lane, "b": other}, hits)
     assert s.count("Engineer who builds backends.") == 1
     assert "his robots" not in s  # third-person sentence never joins an "I" summary
+
+
+def test_a_phrase_needs_its_leading_word_in_the_posting():
+    from engine.tailoring import compose
+    skills = {"a": ["AI", "evaluation frameworks, Python"], "h": ["Hardware", "semiconductor evaluation, C++"]}
+    jd = "We build evaluation tools in Python. Evaluation, evaluation, evaluation frameworks."
+    head = compose.headline("Software Engineer", jd, {"evaluation", "python"}, skills, "Software Engineer | X")
+    assert "semiconductor" not in head and "evaluation frameworks" in head

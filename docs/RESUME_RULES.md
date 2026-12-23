@@ -32,6 +32,10 @@ hand-edit a PDF to get around it.
   engine picks and orders them for the posting; it never writes new ones.
 - `engine/tailoring/ats_gate.py` runs the ats-resume-builder skill's ATS checks on every PDF; one problem refuses it.
 - Headline: the role plus up to 4 terms, each carried by an experience or project line on the same page.
+- Weak matches stay off (`tailor.SPECIALIST`): hardware, Salesforce, POS, bookkeeping, OS-teaching and voice lines print
+  only when the posting names the subject in its title or at least twice. At most 9 bullets per job and 4 projects
+  (`resume.MAX_BULLETS`, `MAX_PROJECTS`), projects with fuller entries first; the leading opens up instead of padding.
+- Bullets read as result + action (12-22, recruiter guides); a line with a measured result wins a tie.
 - Bold follows the posting's terms and the metrics. Bullets rank by technologies shared with the posting, then by its
   other words. Role Keywords prints known tools only (`keywords.TOOLS`), as a labelled line of the skills list.
 - Centered bold name, contact line, bold headline; then SUMMARY, EXPERIENCE, PROJECTS, TECHNICAL SKILLS,

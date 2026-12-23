@@ -79,6 +79,9 @@ def headline(title, jd, want, skills, lane_headline, n=3, backed=None):
             break
         if backed and not backed(it):
             continue
+        lead = re.match(r"[\w+#.]+", k)
+        if " " in k and lead and not _count(lead.group(), low):
+            continue  # 12-22: "semiconductor evaluation" matched an AI posting's "evaluation"
         if any(k in s or s in k for s in seen):
             continue
         seen.add(k)
