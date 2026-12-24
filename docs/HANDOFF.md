@@ -1,3 +1,15 @@
+# Handoff: 2026-12-23 CLEAN STOP 19:39 (user asked at 70% of the 5-hour usage window)
+
+- Run: about 17:20 to 19:39, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 31 (Ashby 19, Greenhouse 11, Workday 1, the first one confirmed by the employer); answered by engine 18, shadow 11, desk 1, user 1. Verified total 1,111 -> 1,142.
+- Final statuses today: SKIPPED 149, SUBMITTED 31, NEEDS YOU 20, FAILED 13, FLAGGED 1. Outcome events: 23 confirmations, 12 rejections, 1 scam. No OA, interview or offer.
+- Correction: four older Workday records were false "sent" and now have FAILED correction events.
+- Shipped and pushed: b0b2579..dae52d4 (Workday sent check, history sections, per-employer descriptions, not-listed schools and aliases, job-scoped answers on the desk, late lists; self-ID answers from presets; Other as the last resort; wider citizenship / clearance gate; broken saved pattern no longer stops every application). 850 tests pass. Image rebuilt; the desk ran dae52d4, applier / answers / pipeline ran 4bd25e4: recreate them at the next start.
+- Open, Workday: one job is one page from done; its shift answer is now saved, but two dropdowns still sometimes open with no choices even after a 3 s wait. Two accounts need the user to sign in. Required self-ID and screening questions stopped several others.
+- Held: 45 Workday requests in workspace/held_1223_desk (about half have no resume file). Feeding the desk was off this run (REGEN_DESK_PER_PASS=0).
+- Open, other: one form needs "N/A" for an "If yes, explain" box; one asks about outside commitments and pronouns (user's answer needed).
+- Next: tell the user before any code fix; no retry chains on one job. Retry the one-page-left Workday job once, then release held jobs a few at a time.
+
 # Handoff: 2026-12-22 CLEAN STOP 16:40 (82% of the 5-hour usage window)
 
 - Run: 14:34 to 16:40, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
