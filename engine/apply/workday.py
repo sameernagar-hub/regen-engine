@@ -438,6 +438,22 @@ def pick_listed(texts, want):
     return starts[0] if len(starts) == 1 else None
 
 
+UNLISTED = re.compile(r"^\W*(other|unlisted|not listed|(my )?(school|university|college|institution)( or university)?( is)? not (listed|found)|"
+                      r"other[ ,(-]+.{0,40}(school|university|college|institution|not listed).*)\W*$", re.I)
+
+
+def pick_unlisted(page, inp):
+    """12-23 (seic): a school that is on no list takes the list's own "Other / not listed" entry, never another school."""
+    for word in ("Other", "Not Listed"):
+        inp.fill(word); inp.press("Enter"); page.wait_for_timeout(1200)
+        opts = [(o, (o.inner_text() or "").strip()) for o in page.query_selector_all(OPTIONS)]
+        hit = next((x for x in opts if UNLISTED.match(x[1])), None)
+        if hit:
+            hit[0].click(); page.wait_for_timeout(600)
+            return hit[1]
+    return None
+
+
 def fill_prompts(page, job, log):
     """Workday's multiselect "prompt" widgets (source, country phone code ...): open, search, choose. Returns the labels
     of required ones left empty."""
@@ -491,6 +507,15 @@ def fill_prompts(page, job, log):
                     done = True
                     log(f"   . {label[:60]} -> {texts[i][:30]}")
                     break
+            if not done and edu and inp and inner_id.endswith("--school"):
+                texts = [(o.inner_text() or "").strip()[:50] for o in page.query_selector_all(OPTIONS)]
+                log(f"   ? {str(want)[:40]} is not on the list; shown: {texts[:6]}")
+                name = pick_unlisted(page, inp)
+                chip = box.query_selector(AID("selectedItem"))
+                if name and chip and UNLISTED.match((chip.inner_text() or "").strip()):
+                    done = True
+                    job["_answers"][-1][1] = name  # the proof records what was chosen
+                    log(f"   . {label[:60]} -> {name[:30]} (school not listed)")
         except Exception:
             pass
         if not done:

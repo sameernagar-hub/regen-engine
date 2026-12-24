@@ -139,3 +139,25 @@ def test_each_job_is_described_only_by_its_own_lines(page, monkeypatch, tmp_path
     page.fill("[id='workExperience-2--roleDescription']", "At Acme Labs, I led everything.")  # an older draft
     W.fill_work(page, lambda s: None, {"resume": "out/Resume_x.pdf"})
     assert page.input_value("[id='workExperience-2--roleDescription']") == "- Built Beta things."
+
+
+def test_only_a_real_not_listed_entry_stands_in_for_a_missing_school():
+    for ok in ("Other", "Not Listed", "School Not Listed", "Other - School not listed", "Other University"):
+        assert W.UNLISTED.match(ok), ok
+    for bad in ("Mother Teresa University", "Otherton College", "Rutgers University", "Others Valley State"):
+        assert not W.UNLISTED.match(bad), bad
+
+
+def test_a_school_on_no_list_takes_other(page, monkeypatch):
+    monkeypatch.setattr(R, "fact_bank", lambda: {"roles": {}, "education": [], "skills": {}})
+    monkeypatch.setattr(W, "education_value", lambda el_id, order, rows=None: (True, "Far Away University") if (el_id or "").endswith("--school") else (False, None))
+    page.set_content("""<div data-automation-id='formField-school'><label for='education-1--school'>School or University</label>
+      <div data-automation-id=multiSelectContainer aria-required=true><input id='education-1--school' onkeydown="if(event.key=='Enter'){
+        document.querySelectorAll('[role=option]').forEach(e=>e.remove()); if(this.value=='Other'){for(const t of ['Mother Hill College','Other']){
+        const o=document.createElement('div'); o.setAttribute('role','option'); o.setAttribute('data-automation-id','promptOption'); o.textContent=t;
+        o.onclick=()=>{const c=document.createElement('div'); c.setAttribute('data-automation-id','selectedItem'); c.textContent=t; document.querySelector('[data-automation-id=multiSelectContainer]').append(c)};
+        document.body.append(o)}}}"></div></div>""")
+    job = {"name": "x"}
+    assert W.fill_prompts(page, job, lambda s: None) == []
+    assert page.inner_text("[data-automation-id=selectedItem]") == "Other"
+    assert job["_answers"][-1][1] == "Other"
