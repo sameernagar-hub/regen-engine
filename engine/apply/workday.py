@@ -442,12 +442,16 @@ UNLISTED = re.compile(r"^\W*(other|unlisted|not listed|(my )?(school|university|
                       r"other[ ,(-]+.{0,40}(school|university|college|institution|not listed).*)\W*$", re.I)
 
 
-def pick_unlisted(page, inp):
-    """12-23 (seic): a school that is on no list takes the list's own "Other / not listed" entry, never another school."""
-    for word in ("Other", "Not Listed"):
+def pick_unlisted(page, inp, log=lambda s: None):
+    """12-23 (seic): a school that is on no list under its first name: the same school's other official names (presets
+    school_aliases, exact match only), then the list's own "Other / not listed" entry, never another school."""
+    from engine.apply.runner import P
+    aliases = [str(a) for a in P.get("school_aliases") or []]
+    for word in aliases + ["Other", "Not Listed", "Unlisted"]:
         inp.fill(word); inp.press("Enter"); page.wait_for_timeout(1200)
         opts = [(o, (o.inner_text() or "").strip()) for o in page.query_selector_all(OPTIONS)]
-        hit = next((x for x in opts if UNLISTED.match(x[1])), None)
+        log(f"   ? school search '{word}': {[t[:50] for _, t in opts][:12]}")
+        hit = next((x for x in opts if UNLISTED.match(x[1]) or x[1] and _plain(x[1]) in map(_plain, aliases)), None)
         if hit:
             hit[0].click(); page.wait_for_timeout(600)
             return hit[1]
@@ -510,12 +514,12 @@ def fill_prompts(page, job, log):
             if not done and edu and inp and inner_id.endswith("--school"):
                 texts = [(o.inner_text() or "").strip()[:50] for o in page.query_selector_all(OPTIONS)]
                 log(f"   ? {str(want)[:40]} is not on the list; shown: {texts[:6]}")
-                name = pick_unlisted(page, inp)
+                name = pick_unlisted(page, inp, log)
                 chip = box.query_selector(AID("selectedItem"))
-                if name and chip and UNLISTED.match((chip.inner_text() or "").strip()):
+                if name and chip and _plain(chip.inner_text()) == _plain(name):
                     done = True
                     job["_answers"][-1][1] = name  # the proof records what was chosen
-                    log(f"   . {label[:60]} -> {name[:30]} (school not listed)")
+                    log(f"   . {label[:60]} -> {name[:30]} (school list)")
         except Exception:
             pass
         if not done:
@@ -608,7 +612,8 @@ def date_part_value(el_id, company, roles=None):
 def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
     from engine.apply import drafts
-    from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
+    from engine.apply.runner import MAX_Q, P, answer, note_options, other_option, pick_option
+    from engine.apply import self_id
     add_sections(page, log)
     missing, order = [], _edu_order(page)
     for aid, key in FIXED.items():
@@ -696,7 +701,7 @@ def fill_page(page, job, log):
                     ans = opts[i][0]
                     job["_answers"][-1][1] = ans  # the proof records what was chosen
             else:
-                h = pick_option(opts, str(ans)) if opts else None
+                h = (pick_option(opts, str(ans)) or other_option(opts, ans)) if opts else None
             if h:
                 _click(h, page); log(f"   . {label[:60]} -> {str(ans)[:30]}")
                 if re.fullmatch(r"select one|select|choose", (btn.inner_text() or "").strip(), re.I):
@@ -717,7 +722,7 @@ def fill_page(page, job, log):
         job.setdefault("_answers", []).append([label[:200], ans])
         opts = [((r.evaluate("e => (e.labels[0] || {}).innerText || e.value") or "").strip(), r) for r in radios]
         note_options(job, label, opts)
-        h = pick_option(opts, str(ans)) if ans else None
+        h = (pick_option(opts, str(ans)) or other_option(opts, ans)) if ans else None
         if h:
             _tick(h); log(f"   . {label[:60]} -> {str(ans)[:30]}")
         elif _required(grp):
@@ -726,6 +731,12 @@ def fill_page(page, job, log):
         if box.is_checked():
             continue
         label = _label(page, box)
+        group = box.evaluate("e => ((e.closest('fieldset') || {querySelector: () => null}).querySelector('legend') || {}).innerText || ''")
+        tok = self_id.token(group, P) or self_id.token(label, P)
+        if tok:  # 12-23: "Self Identify" lists its choices as checkboxes: tick only the user's own answer
+            if self_id.option([(label, box)], tok):
+                _tick(box); job.setdefault("_answers", []).append([label[:200], "checked"])
+            continue
         ans = answer(label, job)
         if ans == "__ACK__" or ans == "Yes":
             try:

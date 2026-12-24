@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 from engine.config import ASHBY_COOLDOWN, WORKSPACE, in_workspace, profile_file
 from engine.feedback.events import record
 from engine import override, safety
-from engine.apply import drafts
+from engine.apply import drafts, self_id
 from engine.apply.scheduler import Quantum, RoundRobin, poll
 
 P = json.load(open(os.environ.get("REGEN_PRESETS") or profile_file("presets.json")))
@@ -624,6 +624,15 @@ NOT_AN_ANSWER = re.compile(r"^\s*(drop and move|human-only|superseded)\b|no trut
 
 
 def answer_for(label, extra):
+    """The rule answer; a self-ID question that would be declined gets the user's own answer from presets when there is
+    one (12-23, engine/apply/self_id.py). Without a preset it is still a decline."""
+    ans = _rule_answer(label, extra)
+    if isinstance(ans, str) and (ans == "__DECLINE__" or len(ans) < 60 and not ans.startswith("__") and DECLINE.search(ans)):
+        return self_id.token(label, P) or ans
+    return ans
+
+
+def _rule_answer(label, extra):
     l = " ".join(label.split()).lower()
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
         return P["authorized_without_sponsorship_long_term"]  # 12-10: beats broad saved answers, see LONG_TERM_Q
@@ -1027,10 +1036,25 @@ def best_by_overlap(options, text):
     return best
 
 
+OTHER_OPTION = re.compile(r"^\W*(other|others|unlisted|not listed( here| above)?|not on (the|this) list|other\W+(not listed|please (specify|describe|explain)).{0,30}|"
+                          r"other \(?(please )?(specify|describe|explain).{0,30})\W*$", re.I)
+
+
+def other_option(options, ans):
+    """12-23 (user): a known answer that no option matches takes the list's own "Other" / "Not listed" entry, never a near
+    miss. Last resort only. Yes/No, numbers, declines, sentinels and paragraphs never become "Other"."""
+    a = str(ans or "").strip()
+    if not a or a.startswith("__") or len(a) > 80 or re.match(r"(yes|no|true|false|n/?a|none)\b", a, re.I) or DECLINE.search(a) or re.fullmatch(r"[\W\d]*k?\+?", a, re.I):
+        return None
+    return next((h for t, h in options if OTHER_OPTION.match((t or "").strip())), None)
+
+
 def pick_option(options, ans):
     """options: list of (text, handle). Return best handle for answer."""
     if ans == "__SKILLS__":
         return None  # multi-select only: handled by skill_options
+    if ans and ans.startswith("__SELF:"):
+        return self_id.option(options, ans) or pick_option(options, "__DECLINE__")
     if ans and not ans.startswith("__") and len(ans) < 60 and DECLINE.search(ans) and not any(_norm_opt(t) == _norm_opt(ans) for t, _ in options):
         ans = "__DECLINE__"  # 11-29: a saved "Decline to answer" against "I don't wish to answer" / "Prefer not to say"
     if ans == "__DECLINE__":
@@ -1444,7 +1468,7 @@ def set_field(page, f, label, ans):
             for h in hs:
                 if not h.is_checked(): h.check(force=True)
             return bool(hs)
-        if ans == "__DECLINE__" and len(opts) == 1 and re.match(r"\s*i\s+(acknowledge|have read|understand)", opts[0][0] or "", re.I):
+        if (ans == "__DECLINE__" or ans.startswith("__SELF:")) and len(opts) == 1 and re.match(r"\s*i\s+(acknowledge|have read|understand)", opts[0][0] or "", re.I):
             ans = "__ACK__"  # 12-11 (Snowflake): an information-only notice ("you may redact age ...") whose one box is "I Acknowledge"; the age word made it a decline
         h = pick_option(opts, ans)
         if not h and ans == "Company careers page":  # no careers option: "Other", then the same answer in its box
@@ -1457,6 +1481,11 @@ def set_field(page, f, label, ans):
             return h.is_checked()
         return False
     if combo:
+        if ans.startswith("__SELF:"):
+            h = pick_option(ashby_open_list(page, f) or [], ans)
+            if h: h.click(); time.sleep(0.5)
+            else: page.keyboard.press("Escape")
+            return bool(h and combo.input_value())
         if ans.startswith("__"): return False
         cur = combo.input_value()
         if cur and (cur == ans or cur.lower().startswith(ans.lower())): return True
@@ -1465,7 +1494,7 @@ def set_field(page, f, label, ans):
         # list first; a fixed list is picked from as it is, only a remote place search (empty list) is typed into.
         fixed = ashby_open_list(page, f)
         if fixed:
-            h = pick_option(fixed, ans) or region_option(fixed, ans) or (region_option(fixed, spell_state(ans)) if spell_state(ans) != ans else None)
+            h = pick_option(fixed, ans) or region_option(fixed, ans) or (region_option(fixed, spell_state(ans)) if spell_state(ans) != ans else None) or other_option(fixed, ans)
             if h:
                 h.click(); time.sleep(0.5)
                 if combo.input_value(): return True
@@ -1544,9 +1573,15 @@ def lever_apply_url(url):
 
 def set_select(sel, ans):
     opts = [(o.inner_text().strip(), o) for o in sel.query_selector_all("option") if (o.get_attribute("value") or "").strip()]
-    h = pick_option(opts, ans)
+    h = pick_option(opts, ans) or other_option(opts, ans)
     if not h: return False
     sel.select_option(value=h.get_attribute("value")); return True
+
+
+def lever_eeo(name):
+    """Lever's EEO selects are named eeo[gender] / eeo[race] / eeo[veteran] / eeo[disability]."""
+    key = re.sub(r"^eeo\[|\]$", "", name or "")
+    return self_id.token({"veteran": "Veteran status", "disability": "Disability status"}.get(key, key), P) or "__DECLINE__"
 
 
 def fill_lever(page, job, log):
@@ -1592,10 +1627,17 @@ def fill_lever(page, job, log):
             ok = False; log(f"  ! {label[:60]}: {e}")
         if not ok and req: missing.append(label[:MAX_Q]); note_field_options(page, job, label, f)
         yield  # checkpoint
-    # EEO block: always decline
+    # EEO block: the user's own self-ID answers from presets, else decline
     for sel in page.query_selector_all("select[name^='eeo']"):
-        try: set_select(sel, "__DECLINE__") or None
+        try: set_select(sel, lever_eeo(sel.get_attribute("name"))) or None
         except Exception: pass
+    if P.get("self_disability"):  # the disability form asks for a name and date once it is answered
+        for name, val in (("eeo[disabilitySignature]", P.get("full_name") or f"{P.get('first_name', '')} {P.get('last_name', '')}".strip()),
+                          ("eeo[disabilitySignatureDate]", datetime.date.today().strftime("%m/%d/%Y"))):
+            el = page.query_selector(f"input[name='{name}']")
+            try:
+                if el and el.is_visible() and not el.input_value() and val: el.fill(val)
+            except Exception: pass
     return missing
 
 
@@ -1686,7 +1728,7 @@ def fill_rippling(page, job, log):
                 el.click(); yield 0.6
                 opts = [(o.inner_text().strip(), o) for o in page.query_selector_all("[role=option]:visible")]
                 note_options(job, label, opts)
-                h = pick_option(opts, str(ans)) if opts else None
+                h = (pick_option(opts, str(ans)) or other_option(opts, ans)) if opts else None
                 if h:
                     h.click()
                 else:
@@ -1707,7 +1749,7 @@ def fill_rippling(page, job, log):
         note_options(job, label, opts)
         ans = "No" if SMS_Q.search(label + " " + " ".join(t for t, _ in opts)) else answer(label, job)
         note(label, ans)
-        h = pick_option(opts, str(ans)) if ans else None
+        h = (pick_option(opts, str(ans)) or other_option(opts, ans)) if ans else None
         if h:
             h.click()
         elif grp.get_attribute("aria-required") == "true":
@@ -1807,7 +1849,7 @@ def fill_workable(page, job, log):
         log(f"   . {label[:60]} -> {str(ans)[:30]}"); job.setdefault("_answers", []).append([label[:200], ans])
         opts = [(o.inner_text().strip(), o) for o in grp.query_selector_all("[role=radio], [role=checkbox]")]
         note_options(job, label, opts)
-        h = pick_option(opts, ans) if ans and opts else None
+        h = (pick_option(opts, ans) or other_option(opts, ans)) if ans and opts else None
         if h:
             if h.get_attribute("aria-checked") != "true": h.click()
         elif req: missing.append(label[:MAX_Q])
@@ -2228,7 +2270,7 @@ def set_gh(page, f, ans, label="", loc=""):
     if sel:
         inp = f.query_selector("input[role=combobox]") or sel
         terms = {"__DECLINE__": ["decline", "prefer not", "don't wish", "not wish"], "__ACK__": ["yes", "i acknowledge", "acknowledge", "agree", "understand", "read"],
-                 "Company careers page": ["Company Website", "Company website", "Careers", "Website", "Job Board", "Other"]}.get(ans, [ans, ans[:12]])
+                 "Company careers page": ["Company Website", "Company website", "Careers", "Website", "Job Board", "Other"]}.get("__DECLINE__" if ans.startswith("__SELF:") else ans, [ans, ans[:12]])
         def options():
             opts = menu_options(page)
             return [o for o in opts if not re.search(r"no options|loading", o.inner_text(), re.I)]
@@ -2287,6 +2329,10 @@ def set_gh(page, f, ans, label="", loc=""):
             inp.click(timeout=4000); time.sleep(0.5)
             h = pick_option([(o.inner_text(), o) for o in options()], "Other")
             if h: set_gh.other_text = ans
+        elif not h and other_option([("Other", True)], ans):  # 12-23: any known answer that is on no list
+            page.keyboard.press("Escape"); inp.click(timeout=4000); inp.fill(""); time.sleep(0.5); real = options()
+            h = other_option([(o.inner_text(), o) for o in real], ans)
+            if h: set_gh.other_text = ans
         if not h:
             page.keyboard.press("Escape"); return False
         for attempt in (0, 1):
@@ -2308,6 +2354,8 @@ def set_gh(page, f, ans, label="", loc=""):
             for h in hs: h.check(force=True)
             return bool(hs)
         h = pick_option(opts, ans) or office_option(opts, label, loc) or home_region(opts, ans)  # office lists are often checkboxes
+        if not h and other_option(opts, ans):
+            h = other_option(opts, ans); set_gh.other_text = ans
         if h: h.check(force=True); return True
         if len(choices) == 1 and not ans.startswith("__"):
             # 11-29: one checkbox with a non-boolean saved answer (an email address): tick consent to job emails, else leave it

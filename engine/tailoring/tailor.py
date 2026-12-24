@@ -333,8 +333,8 @@ def tailor(spec, jd, title=None, lanes=None, url=None):
 
 
 BLOCKERS = [
-    ("citizenship", r"u\.?s\.? citizen(ship)? (is )?(required|only)|must be (a )?u\.?s\.? citizen|requires? u\.?s\.? citizenship|us persons? only|\bitar\b|export control|green card holders? only"),
-    ("clearance", r"(active|current|obtain|eligib\w+ for)( a)? (secret|ts|top secret|security) clearance|polygraph"),
+    ("citizenship", r"u\.?s\.? citizen(ship)? (is )?(required|only)|must be (a )?u\.?s\.? citizen|requires? u\.?s\.? citizenship|u\.?s\.? citizenship (is )?(essential|mandatory|necessary|a must)|us persons? only|\bitar\b|export control|green card holders? only"),
+    ("clearance", r"(active|current|obtain|eligib\w+ for)( and maintain)?( an?)? (u\.?s\.? )?(national )?(secret|ts|top secret|security) clearance|polygraph"),
     ("defense", r"department of (defense|war)|\bdod\b|warfighters?|national security (mission|customers)|defense (tech|technology|industry|customers|sector)|military (customers|operations|end users)"),  # 10-09: defense employers got through on slug spelling
     ("no sponsorship", r"(unable|not able|will not|won.t|cannot|can.t|do(es)? not|no longer)( be able to)? (to )?(provide |offer )?(visa )?sponsor|sponsorship (is )?not (available|provided|offered)|without (the need for )?(current or future )?(visa )?sponsorship|not eligible for (visa )?sponsorship"
      # 10-18: "does not offer support or sponsorship ... You should not apply if you will require ... sponsorship"
