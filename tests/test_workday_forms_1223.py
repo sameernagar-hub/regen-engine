@@ -119,3 +119,23 @@ def test_a_list_never_takes_a_paragraph(page, monkeypatch):
     W.fill_page(page, job, lambda s: None)
     seen = dict(job["_answers"])
     assert prose not in seen.values()
+
+
+def test_each_job_is_described_only_by_its_own_lines(page, monkeypatch, tmp_path):
+    fb = {"roles": {"a": ["Acme Labs", "Engineer", "Town", "Jul 2016 - Present"], "b": ["Beta Co", "Developer", "City", "Nov 2011 - May 2014"],
+                    "c": ["Gamma", "Tutor", "City", "Nov 2010 - May 2011"]},
+          "facts": {"a1": "Built <b>Acme</b> things.", "b1": "Built Beta things."}, "education": [], "skills": {}}
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "specs" / "x.json").write_text('{"roles": [["a", ["a1"]], ["b", ["b1"]]]}', encoding="utf-8")
+    monkeypatch.setattr(W, "WORKSPACE", str(tmp_path))
+    monkeypatch.setattr(R, "fact_bank", lambda: fb)
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "At Acme Labs, I led everything.")
+    page.set_content("".join(f"<label for='workExperience-{n}--companyName'>Company</label><input id='workExperience-{n}--companyName' value='{c}'>"
+                             f"<label for='workExperience-{n}--roleDescription'>Role Description</label><textarea id='workExperience-{n}--roleDescription' {q}></textarea>"
+                             for n, c, q in ((1, "Acme Labs", ""), (2, "Beta Co", ""), (3, "Gamma", "required"))))
+    missing = W.fill_page(page, {"name": "x", "resume": "out/Resume_x.pdf"}, lambda s: None)
+    assert [e.input_value() for e in page.query_selector_all("textarea")] == ["- Built Acme things.", "- Built Beta things.", ""]
+    assert missing == ["Role Description (Gamma)"]
+    page.fill("[id='workExperience-2--roleDescription']", "At Acme Labs, I led everything.")  # an older draft
+    W.fill_work(page, lambda s: None, {"resume": "out/Resume_x.pdf"})
+    assert page.input_value("[id='workExperience-2--roleDescription']") == "- Built Beta things."

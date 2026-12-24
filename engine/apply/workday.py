@@ -237,13 +237,33 @@ def add_sections(page, log):
             log(f"   . added {name.replace('-', ' ')} {n + 1}")
 
 
-def fill_work(page, log):
+def role_lines(role, job, fb=None):
+    """The resume lines of ONE employer for its description box: the lines this job's own resume shows for that role
+    (specs/<resume>.json), plain text. "" when there are none. 12-23: the drafted answer put Saayam work under two other
+    employers, so a description never comes from anywhere else."""
+    if fb is None:
+        from engine.apply.runner import fact_bank
+        fb = fact_bank()
+    key = next((k for k, v in (fb.get("roles") or {}).items() if v[0] == role[0]), None)
+    stem = re.sub(r"^Resume_|\.pdf$", "", os.path.basename(str((job or {}).get("resume") or "")))
+    try:
+        spec = json.load(open(os.path.join(WORKSPACE, "specs", stem + ".json"), encoding="utf-8"))
+        ids = next((x[1] for x in spec.get("roles") or [] if x[0] == key), [])
+    except (OSError, ValueError, IndexError, TypeError):
+        ids = []
+    text = [re.sub(r"<[^>]+>", "", (fb.get("facts") or {}).get(i) or "").replace("&amp;", "&").strip() for i in ids if isinstance(i, str)]
+    return "\n".join("- " + t for t in text if t)
+
+
+def fill_work(page, log, job=None):
     """Company, title, location and "I currently work here" of every Work Experience section, from its Fact Bank role.
     Returns {section number: company} for the date boxes."""
     ids = [WORK_ID.match(x.get_attribute("id") or "") for x in page.query_selector_all("[id^='workExperience-']")]
     order = list(dict.fromkeys(m.group(1) for m in ids if m))
     box = lambda n, f: page.query_selector(f"[id='workExperience-{n}--{f}']")
     val = lambda e: (e.input_value() or "") if e else ""
+    from engine.apply.runner import fact_bank
+    roles_all = list((fact_bank().get("roles") or {}).values())
     out = {}
     for n, role in zip(order, work_roles([val(box(n, "companyName")) for n in order])):
         if not role:
@@ -253,6 +273,13 @@ def fill_work(page, log):
             e = box(n, f)
             if e and v and not val(e).strip():
                 e.fill(str(v)); log(f"   . work {n} {f} -> {str(v)[:30]}")
+        about, lines = box(n, "roleDescription"), role_lines(role, job)
+        old = val(about).strip()
+        wrong = old and any(r[0] != role[0] and r[0] in old for r in roles_all)  # a saved draft naming another employer
+        if wrong and not lines:
+            about.fill(""); log(f"   . work {n} description named another employer: cleared")
+        if about and lines and (wrong or not old):
+            about.fill(lines); log(f"   . work {n} description -> {lines.count(chr(10)) + 1} lines of {role[0]}")
         now = box(n, "currentlyWorkHere")
         if now and re.search(r"present", str(role[3]), re.I) and not now.is_checked():
             _tick(now); page.wait_for_timeout(300)
@@ -571,7 +598,7 @@ def fill_page(page, job, log):
             job["_uploaded"] = True
             page.wait_for_timeout(3000)  # Workday parses the resume into the experience sections
     fixed = {AID(a) for a in FIXED} | {f"[id='{a}']" for a in FIXED}
-    work = fill_work(page, log)
+    work = fill_work(page, log, job)
     for el in page.query_selector_all("input[type=text]:visible, input:not([type]):visible, textarea:visible, input[type=number]:visible, "
                                      "input[type=email]:visible, input[type=tel]:visible, input[type=url]:visible"):
         if any(el.evaluate(f"e => e.matches(\"{s}\")") for s in fixed) or (el.input_value() or "").strip():
@@ -588,6 +615,10 @@ def fill_page(page, job, log):
         if not label:
             if _required(el):
                 missing.append(_nameless(page, el, log))
+            continue
+        if wm and not re.search(r"date", el_id, re.I):  # 12-23: only fill_work writes in a work section, never a drafted answer
+            if _required(el):
+                missing.append(f"{label[:60]} ({work.get(wm.group(1)) or 'work section ' + wm.group(1)})")
             continue
         edu, val = education_value(el_id, order)
         if edu:
