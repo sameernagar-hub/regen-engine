@@ -318,13 +318,23 @@ NACK = re.compile(r"\b(do not|don.t|disagree|decline|not|no|reject)\b", re.I)
 NOTE_Q = re.compile(r"cover letter|why .{0,40}(interested|join|us|company|role|apply)|what (excites|interests|draws|attracts) you|why do you want|motivat\w* (you )?to (apply|join)|anything else|additional information", re.I)
 
 
+def _compiles(pattern):
+    """One broken saved pattern is skipped, never allowed to stop every application (12-23)."""
+    try:
+        re.compile(pattern)
+        return True
+    except re.error:
+        print(f"answer bank: skipped a broken pattern: {str(pattern)[:60]}")
+        return False
+
+
 def load_answer_bank():
     """profile/answers.json: answers you approved once, reused on every form.
     [{"pattern": "label regex", "answer": "...", "source": "where it comes from (fact ids / your approval date)"}]"""
     path = os.path.join(os.path.dirname(profile_file("presets.json")), "answers.json")
     if not os.path.exists(path):
         return []
-    return [(a["pattern"], a["answer"]) for a in json.load(open(path, encoding="utf-8")) if a.get("answer") is not None]
+    return [(a["pattern"], a["answer"]) for a in json.load(open(path, encoding="utf-8")) if a.get("answer") is not None and _compiles(a["pattern"])]
 
 
 BANK = load_answer_bank()

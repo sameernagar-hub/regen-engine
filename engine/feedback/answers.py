@@ -60,7 +60,10 @@ def latest_options():
 
 def pattern_for(question):
     q = " ".join((question or "").split()).lower().rstrip("*").strip()
-    return re.escape(q)[:300]
+    pat = re.escape(q)[:300]
+    if (len(pat) - len(pat.rstrip("\\"))) % 2:  # 12-23: the cut landed inside an escape; that one pattern crashed every fill
+        pat = pat[:-1]
+    return pat
 
 
 def missing_questions(detail):
