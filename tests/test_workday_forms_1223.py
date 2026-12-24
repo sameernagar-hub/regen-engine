@@ -161,3 +161,25 @@ def test_a_school_on_no_list_takes_other(page, monkeypatch):
     assert W.fill_prompts(page, job, lambda s: None) == []
     assert page.inner_text("[data-automation-id=selectedItem]") == "Other"
     assert job["_answers"][-1][1] == "Other"
+
+
+def test_a_list_that_loads_late_is_read_again():
+    from engine.apply import workday as W
+
+    class Opt:
+        def __init__(self, t): self.t = t
+        def inner_text(self): return self.t
+
+    class Page:
+        reads = [[], [Opt("Select One")], [Opt("Select One"), Opt("Days")]]
+        def query_selector_all(self, _): return self.reads.pop(0) if len(self.reads) > 1 else self.reads[0]
+        def wait_for_timeout(self, _): pass
+
+    assert [t for t, _ in W._open_options(Page())] == ["Select One", "Days"]
+
+
+def test_the_desk_uses_answers_saved_for_the_job(monkeypatch):
+    from engine.apply import workday as W
+    from engine.feedback import answer_queue as Q
+    monkeypatch.setattr(Q, "job_extras", lambda: {"acme - Engineer": {"shift\\ preference": "Day"}})
+    assert W.saved_for("acme - Engineer") == {"shift\\ preference": "Day"} and W.saved_for("other - Engineer") == {}

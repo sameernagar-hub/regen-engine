@@ -541,6 +541,24 @@ def settle(page, timeout=10000):
     page.wait_for_timeout(1200)
 
 
+def saved_for(name):
+    """Answers saved for this one job (12-23: the desk never read them, so a job-scoped answer never reached Workday)."""
+    from engine.feedback.answer_queue import job_extras
+    return dict(job_extras().get(name) or {})
+
+
+def _open_options(page, tries=12):
+    """The open list's choices. 12-23 (seic): they can load after the list opens, so an empty list, or one holding only
+    its "Select One" placeholder, is read again for up to ~3 s."""
+    opts = []
+    for n in range(tries):
+        opts = [(o.inner_text().strip(), o) for o in page.query_selector_all("[role=option]:visible")]
+        if any(t and not re.fullmatch(r"select one|select|choose|loading.*", t, re.I) for t, _ in opts):
+            break
+        page.wait_for_timeout(250)
+    return opts
+
+
 def _dump_empty(page, log):
     """12-12 evidence for the ringcentral / tp gap: log the automation id, name, type and label of every visible text input
     still empty after the fill rules ran, so the next failure shows the real ids. Never raises."""
@@ -692,7 +710,7 @@ def fill_page(page, job, log):
         hear = bool(HEAR_DROPDOWN.search(label or ""))
         if ans or hear:
             _click(btn, page); page.wait_for_timeout(400)
-            opts = [(o.inner_text().strip(), o) for o in page.query_selector_all("[role=option]:visible")]
+            opts = _open_options(page)
             note_options(job, label, opts)
             if hear:  # 12-21 (extraspace): an answer no option matches falls back to the 12-12 order, as in the prompt widget
                 i = pick_hear([t for t, _ in opts], str(ans) if ans else None)
@@ -707,6 +725,7 @@ def fill_page(page, job, log):
                 if re.fullmatch(r"select one|select|choose", (btn.inner_text() or "").strip(), re.I):
                     _click(h, page, script=True)  # 12-20: the option click reached nothing: once more from script
             else:
+                log(f"   ? {label[:60]}: '{str(ans)[:30]}' matches none of {[t[:40] for t, _ in opts][:12]}")
                 page.keyboard.press("Escape")
         if not h and (_required(btn) or re.search(r"\brequired\b", btn.get_attribute("aria-label") or "", re.I)):
             missing.append(label[:MAX_Q])
@@ -1421,7 +1440,7 @@ def handle(ctx, req, log=print):
             st = f"open failed: {str(e)[:80]}"
         log(f"desk: {req.get('name')} -> {st}")
         return st
-    job = {"name": req.get("name") or req["url"], "url": req["url"], "resume": req.get("resume"), "extra": {},
+    job = {"name": req.get("name") or req["url"], "url": req["url"], "resume": req.get("resume"), "extra": saved_for(req.get("name") or req["url"]),
            "note": req.get("note")}
     if job["resume"] and not os.path.isabs(job["resume"]):
         job["resume"] = os.path.join(WORKSPACE, job["resume"].replace("\\", "/"))
