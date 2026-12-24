@@ -75,3 +75,47 @@ def test_a_slow_sign_in_is_not_marked_as_failed(page, monkeypatch):
     monkeypatch.setattr(W, "_verify", late)
     assert W._login(page, "x.test", {"email": "a@b.c", "password": "pw", "status": "verified"}, lambda s: None) is None
     assert not status
+
+
+Q = "<p>current step 3 of 5</p><p>an obligation that affects the position for which you have applied?*</p>"
+
+
+def test_a_question_that_says_you_have_applied_is_not_a_confirmation(page):
+    page.set_content(Q + "<button data-automation-id='pageFooterNextButton'>Save and Continue</button>")
+    assert not W.sent(page)
+    page.set_content(Q + "<div data-automation-id='progressBarActiveStep'>Application Questions</div>")
+    assert not W.sent(page)
+    page.set_content("<h2>Thank you for applying</h2>")
+    assert W.sent(page)
+
+
+def test_a_blank_history_on_review_is_never_submitted(page):
+    page.route("https://z.test/**", lambda r: r.fulfill(content_type="text/html", body=
+        "<p>Resume_x.pdf</p><h3>Work Experience</h3><p>No Response</p><button data-automation-id='pageFooterNextButton'>Submit</button>"))
+    job = {"name": "x", "url": "https://z.test/j", "resume": "/out/Resume_x.pdf"}
+    assert "Work Experience is blank" in W.walk(page, job, lambda s: None, submit=True)
+
+
+def test_empty_sections_are_opened_and_filled(page, monkeypatch):
+    roles = {"a": ["Acme Labs", "Engineer", "Town", "Jul 2016 - Present"], "b": ["Beta Co", "Developer", "City", "Nov 2011 - May 2014"]}
+    monkeypatch.setattr(R, "fact_bank", lambda: {"roles": roles, "education": [], "skills": {}})
+    page.set_content("""<div role=group aria-labelledby='Work-Experience-section'><button data-automation-id='add-button' onclick="
+        window.n=(window.n||0)+1; const i=document.createElement('input'); i.id='workExperience-'+(window.n*7)+'--companyName'; this.parentNode.append(i)">Add</button></div>""")
+    W.add_sections(page, lambda s: None)
+    W.fill_work(page, lambda s: None)
+    got = [e.input_value() for e in page.query_selector_all("input")]
+    assert got == ["Acme Labs", "Beta Co"]
+    W.add_sections(page, lambda s: None)  # a second pass adds nothing
+    assert len(page.query_selector_all("input")) == 2
+
+
+def test_a_list_never_takes_a_paragraph(page, monkeypatch):
+    prose = "At Acme Labs, I design and ship services. I also lead the team."
+    seen = {}
+    monkeypatch.setattr(R, "fact_bank", lambda: {"roles": {}, "education": [], "skills": {}})
+    monkeypatch.setattr(R, "answer", lambda *a, **k: prose)
+    page.set_content("<label for=r>Region</label><button id=r aria-haspopup=listbox>Select One</button>")
+    job = {"name": "x"}
+    W.fill_page(page, job, lambda s: None)
+    seen = dict(job["_answers"])
+    assert prose not in seen.values()

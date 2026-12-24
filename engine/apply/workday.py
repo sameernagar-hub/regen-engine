@@ -47,6 +47,8 @@ ERRORS =", ".join(AID(a) for a in ("errorMessage", "inputAlert")) + ", [role=ale
 FILE = AID("file-upload-input-ref") + ", input[type=file]"
 DONE = re.compile(r"thank(s| you) for (applying|your application)|application (has been |was )?(submitted|received)|"
                   r"you('ve| have) (successfully )?applied", re.I)
+WIZARD = ", ".join((AID("progressBarActiveStep"), NEXT))
+BLANK_SECTION = re.compile(r"\b(Work Experience|Education)\s+No Response\b")
 # fixed fields of "My Information": automation id -> preset key (presets.json), filled only when empty
 FIXED = {"legalNameSection_firstName": "first_name", "legalNameSection_lastName": "last_name",
          "addressSection_addressLine1": "address_line1", "addressSection_city": "city",
@@ -211,6 +213,28 @@ def work_roles(companies, roles=None):
     hit = [next((r for r in rows if norm(c) and (norm(r[0]) in norm(c) or norm(c) in norm(r[0]))), None) for c in companies]
     free = [r for r in rows if not any(r is h for h in hit)]
     return [h if (c or "").strip() else (free.pop(0) if free else None) for c, h in zip(companies, hit)]
+
+
+def add_sections(page, log):
+    """Open the Work Experience and Education panels that start empty (12-23): one per Fact Bank entry, 3 and 2 at most.
+    A section that already shows a panel (parsed resume, saved draft) is left alone."""
+    from engine.apply.runner import fact_bank
+    fb = fact_bank()
+    for name, prefix, want in (("Work-Experience", "workExperience-", min(3, len(fb.get("roles") or {}))),
+                               ("Education", "education-", min(2, len(fb.get("education") or [])))):
+        if page.query_selector(f"[id^='{prefix}']"):
+            continue
+        for n in range(want):
+            btn = page.query_selector(f"[role=group][aria-labelledby='{name}-section'] {AID('add-button')}")
+            if not btn or not btn.is_visible():
+                break
+            btn.click()
+            try:
+                page.wait_for_function("([p, n]) => new Set([...document.querySelectorAll(`[id^='${p}']`)].map(e => (e.id.match(/-(\\d+)--/) || [])[1]).filter(Boolean)).size > n",
+                                       arg=[prefix, n], timeout=5000)
+            except Exception:
+                break  # the panel did not open: the Review check stops a blank section from being sent
+            log(f"   . added {name.replace('-', ' ')} {n + 1}")
 
 
 def fill_work(page, log):
@@ -533,6 +557,7 @@ def fill_page(page, job, log):
     """Fill every empty control on the current wizard page. Returns the labels of required fields left empty."""
     from engine.apply import drafts
     from engine.apply.runner import MAX_Q, P, answer, note_options, pick_option
+    add_sections(page, log)
     missing, order = [], _edu_order(page)
     for aid, key in FIXED.items():
         el = page.query_selector(f"{AID(aid)}, [id='{aid}']")  # 12-12: ringcentral / tp carry the id on the input, no automation id
@@ -599,6 +624,8 @@ def fill_page(page, job, log):
             continue
         edu, val = education_value(btn.get_attribute("id"), order)
         ans = val if edu else wd_answer(label) or preset_for_label(label, P) or answer(label, job)
+        if ans and not edu and drafts.is_prose(ans):  # 12-23 (tencent "Region"): a list never takes a drafted paragraph
+            ans = P.get("state") if re.fullmatch(r"\W*(region|state|province)\W*", label, re.I) else None
         job.setdefault("_answers", []).append([label[:200], ans])
         h = None
         hear = bool(HEAR_DROPDOWN.search(label or ""))
@@ -1107,6 +1134,13 @@ def reload_bank():
         pass  # caught mid-write: keep the last good copy
 
 
+def sent(page, body=None):
+    """True only on a real confirmation: the wording, and no wizard step left on the page. 12-23: "the position you have
+    applied for" inside a question on step 3 was recorded as SUBMITTED (4 applications that never went out)."""
+    text = page.inner_text("body") if body is None else body
+    return bool(DONE.search(text)) and not any(e.is_visible() for e in page.query_selector_all(WIZARD))
+
+
 def walk(page, job, log, submit=SUBMIT):
     """Posting -> Apply -> Apply Manually -> every wizard step. Returns the final status string."""
     page.goto(job["url"], wait_until="domcontentloaded")
@@ -1150,7 +1184,7 @@ def walk(page, job, log, submit=SUBMIT):
                 return SIGNIN_URL.format(host=re.sub(r"^https?://([^/]+).*", r"\1", page.url)) if r == "RETRY" else r
             continue
         body = page.inner_text("body")
-        if DONE.search(body):
+        if sent(page, body):
             return "SUBMITTED"
         if SECURITY_CHECK.search(body[:400]):  # 12-20: the bot wall can also stand on a later step (greenheck): back off, never solve it
             _cool_down()
@@ -1162,6 +1196,9 @@ def walk(page, job, log, submit=SUBMIT):
         sub = page.query_selector(SUBMIT_BTN)
         nxt = page.query_selector(NEXT)
         if sub and (not nxt or "submit" in (nxt.inner_text() or "").lower()):
+            blank = BLANK_SECTION.search(body)
+            if blank:  # 12-23 (regalrexnord): Review showed both sections as "No Response"
+                return f"NEEDS YOU: {blank.group(1)} is blank on the Review page; add it in the desk"
             if NAME_PROSE.search(body):  # 12-23 (raymondjames): a saved draft can hold an older wrong entry
                 return "NEEDS YOU: a sentence sits in a name box (Suffix); clear it in the desk (http://127.0.0.1:6080)"
             # 12-23 (regalrexnord): a saved draft keeps the upload, so this fill never saw the upload field
@@ -1177,7 +1214,7 @@ def walk(page, job, log, submit=SUBMIT):
             sub.click()
             for _ in range(30):
                 page.wait_for_timeout(1000)
-                if DONE.search(page.inner_text("body")):
+                if sent(page):
                     return "SUBMITTED"
             return "FAILED: no confirmation seen after submit"
         if not nxt:
