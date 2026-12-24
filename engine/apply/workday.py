@@ -28,6 +28,7 @@ DESK = os.path.join(WORKSPACE, "desk")
 INBOX = os.path.join(DESK, "inbox")
 DESK_ROLE = os.environ.get("REGEN_DESK_ROLE", "desk")  # 12-17: desk2 beats as "desk2"; fleet() keeps one row per role, so a shared "desk" hid it
 SUBMIT = os.environ.get("REGEN_WORKDAY_SUBMIT", "0") == "1"
+NAME_PROSE = re.compile(r"Legal Name\s+(?:(?!I have a preferred name|Address).){0,80}?\b(At|In|As a) [A-Z][^,]{2,50}, I ", re.S)
 MAX_STEPS = 10  # one more than the wizard: the sign-in step can take a pass
 
 AID = lambda a: f"[data-automation-id='{a}']"
@@ -231,6 +232,10 @@ def fill_work(page, log):
         now = box(n, "currentlyWorkHere")
         if now and re.search(r"present", str(role[3]), re.I) and not now.is_checked():
             _tick(now); page.wait_for_timeout(300)
+            try:  # 12-23: the end-date boxes leave the page a moment after the tick
+                page.wait_for_selector(f"[id^='workExperience-{n}--endDate']", state="hidden", timeout=4000)
+            except Exception:
+                pass
     return out
 
 
@@ -368,9 +373,14 @@ def pick_hear(texts, want=None):
     return None
 
 
+def _plain(text):
+    """A listed name without its punctuation: "State University-Fullerton" and "State University, Fullerton" are one school."""
+    return " ".join(re.findall(r"[a-z0-9+#]+", str(text).lower()))
+
+
 def pick_listed(texts, want):
     """Index of the option that is `want`: equal, else the only one starting with it. Never a near miss (another school)."""
-    w, low = str(want).strip().lower(), [t.strip().lower() for t in texts]
+    w, low = _plain(want), [_plain(t) for t in texts]
     if w in low:
         return low.index(w)
     starts = [i for i, t in enumerate(low) if t.startswith(w)]
@@ -415,7 +425,11 @@ def fill_prompts(page, job, log):
                 if hear and pick_hear([(o.inner_text() or "") for o in page.query_selector_all(OPTIONS)], want) is None:
                     # 12-22 (marmon, livenation, honorhealth): the search text is on no list: clear it and browse the categories
                     inp.fill(""); page.keyboard.press("Enter"); page.wait_for_timeout(1000)
-            for _ in range(3):  # categories expand one level at a time
+            chip = box.query_selector(AID("selectedItem"))  # 12-23: Enter selects a sole match by itself
+            done = bool(chip and want and not hear and _plain(chip.inner_text()) == _plain(want))
+            if done:
+                log(f"   . {label[:60]} -> {str(want)[:30]}")
+            for _ in range(0 if done else 3):  # categories expand one level at a time
                 opts = page.query_selector_all(OPTIONS)
                 texts = [(o.inner_text() or "") for o in opts]
                 i = pick_hear(texts, want) if hear else pick_listed(texts, want)
@@ -424,9 +438,8 @@ def fill_prompts(page, job, log):
                 opts[i].click(); page.wait_for_timeout(600)
                 if box.query_selector(AID("selectedItem")):
                     done = True
+                    log(f"   . {label[:60]} -> {texts[i][:30]}")
                     break
-            if done:
-                log(f"   . {label[:60]} -> {texts[i][:30]}")
         except Exception:
             pass
         if not done:
@@ -541,6 +554,10 @@ def fill_page(page, job, log):
         label = _label(page, el)
         el_id = el.get_attribute("id") or el.get_attribute("data-automation-id") or ""
         wm = WORK_ID.match(el_id)
+        if wm and re.search(r"(end|to)-?date", el_id, re.I):  # 12-23 (raymondjames): a current role has no end date
+            now = page.query_selector(f"[id='workExperience-{wm.group(1)}--currentlyWorkHere']")
+            if now and now.is_checked():
+                continue
         if not_a_question(label) or el.evaluate("e => !!e.closest(\"[data-automation-id='multiSelectContainer']\")"):
             continue  # a prompt's search box belongs to fill_prompts
         if not label:
@@ -800,6 +817,10 @@ def _login(page, host, row, log):
         # activation mail is opened first; the recreate / park below runs only when no mail is found.
         if _verify(page, host, _since(row, t0 - 3600), timeout=90):
             return "RETRY"
+        if _past_signin(page) and page.query_selector(NEXT):  # 12-23 (dtna): a slow sign-in that finished during the wait
+            vault.touch(host)
+            log(f"   . {host}: signed in with the vaulted account (slow page)")
+            return None
         if row["status"] == "created" and not (row.get("note") or "").startswith("recreated"):
             if page.query_selector(AID("createAccountLink")):
                 return _create(page, host, log, rearm=True)
@@ -1141,6 +1162,11 @@ def walk(page, job, log, submit=SUBMIT):
         sub = page.query_selector(SUBMIT_BTN)
         nxt = page.query_selector(NEXT)
         if sub and (not nxt or "submit" in (nxt.inner_text() or "").lower()):
+            if NAME_PROSE.search(body):  # 12-23 (raymondjames): a saved draft can hold an older wrong entry
+                return "NEEDS YOU: a sentence sits in a name box (Suffix); clear it in the desk (http://127.0.0.1:6080)"
+            # 12-23 (regalrexnord): a saved draft keeps the upload, so this fill never saw the upload field
+            if job.get("resume") and os.path.basename(job["resume"]) in body:
+                job["_uploaded"] = True
             if job.get("resume") and not job.get("_uploaded"):
                 return "NEEDS YOU: the resume was never attached (no upload field seen); attach it in the desk"
             if not submit:

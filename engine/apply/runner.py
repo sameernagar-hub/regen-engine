@@ -293,6 +293,9 @@ RULES = [
     (r"preferred (office |work )?location|location preference|which (office|location)|^office location", P.get("preferred_location")),
     (r"(open|willing|able) to travel|travel (requirement|up to|\d+ ?%)", P.get("open_to_travel")),
     (r"(18|eighteen) ?\+? (years|or older)|(over|at least) (the age of )?18|18\+ years of age", P.get("over_18")),
+    # 12-23 (ringcentral "16+ years old?"): over 18 is also over 13-17; a No preset says nothing about a lower age
+    (r"^(?!.*\b(under|younger|less than|parent|guardian)\b).*(\b1[3-7] ?\+? ?(years (of age|old|or older|of age or older))|\b1[3-7]\+ years old|\b(at least|over) the age of 1[3-7]\b)",
+     "Yes" if P.get("over_18") == "Yes" else None),
     (r"time ?zone", P.get("timezone")),
     # AI dev tools: answered only from your own resume line (Fact Bank s_aitools), never embellished
     (r"(which|what) ai (coding |dev(elopment)? )?tools|ai tools do you use", P.get("ai_tools")),
