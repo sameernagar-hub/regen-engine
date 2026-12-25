@@ -532,6 +532,28 @@ STATE_LIST_Q = re.compile(r"^(do|are) you (currently )?(live|reside|located|base
 DEGREE_YN = re.compile(r"^(do|does|have) you (hold|have|possess|earned|completed) an? (bachelor|master|undergraduate|graduate)", re.I)
 
 
+# 12-24: "Are you currently pursuing a degree?" got "Master's" from the plain "degree" rule. It is a yes/no about now.
+PURSUING_Q = re.compile(r"^\W*are you (currently |still |actively |presently )*(pursuing|working (on|towards?)|studying (for|towards?)) "
+                        r".{0,80}\b(degree|diploma|bachelor|master|ph\.?d|doctorate|undergraduate|graduate (studies|program|school)|"
+                        r"(higher|further|full.time) education)", re.I)
+# "... pursuing, or have you completed, a degree": either half can be true, so "not enrolled" is not the answer
+PURSUING_OR_DONE = re.compile(r"\bor\b.{0,40}\b(complet|h[oa]ld|have|has|had|obtain|earn|receiv|finish|graduated|recent)", re.I)
+# "Highest level of education completed? Do not include degrees ... with a future graduation date." asks for the level;
+# the graduation date is only part of the instruction
+EDU_LEVEL_Q = re.compile(r"^(?:(?!graduat|\bwhen\b|\byear\b|\bdate\b|\bgpa\b|school|universit|major).)*\bhighest\b[^.?(]*\b(education|degree)\b"
+                         r"[^.?(]*[.?(].*\b(not|don.?t|exclud\w*)\b.*graduat", re.I)
+
+
+def education_now(label):
+    """(handled, answer) for the two shapes above. (True, None) = a person or a saved answer decides."""
+    l = " ".join(label.split())
+    if PURSUING_Q.search(l):
+        return True, None if PURSUING_OR_DONE.search(l) else P.get("currently_enrolled")
+    if EDU_LEVEL_Q.search(l):
+        return True, P["degree"]
+    return False, None
+
+
 def list_or_degree(label):
     """Yes/no from presets for two shapes the generic rules answered wrongly (10-17). None when it is neither."""
     l = " ".join(label.split())
@@ -642,6 +664,12 @@ def _rule_answer(label, extra):
     fc = FOREIGN_WORK_Q.search(l)
     if fc and fc.group("c").lower() != (P.get("citizenship_country") or "").strip().lower():
         return "No"  # 12-11 musixmatch: "eligible to work in Italy?" got Yes from the US rule; OPT is US-only
+    edu, now = education_now(label)
+    if edu and not any(re.search(p, l, re.I) for p in extra):
+        if now:
+            return now  # 12-24: beats broad saved answers ("graduation date", "degree")
+        saved = [b for b in BANK if re.search(b[0], l, re.I)]
+        return max(saved, key=lambda b: len(b[0]))[1] if saved else None
     dy = domain_years(label)
     if dy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return dy
