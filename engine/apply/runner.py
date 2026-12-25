@@ -1718,7 +1718,7 @@ def fill_rippling(page, job, log):
         label = ask(el)
         req = el.get_attribute("aria-required") == "true"
         cur = ((el.input_value() if el.evaluate("e => e.tagName") == "INPUT" else el.inner_text()) or "").strip()
-        if not label or re.search(r"pronoun", label, re.I) or (cur and not re.fullmatch(r"select\.*|search", cur, re.I)):
+        if not label or (re.search(r"pronoun", label, re.I) and not self_id.token(label, P)) or (cur and not re.fullmatch(r"select\.*|search", cur, re.I)):
             continue
         ans = answer(label, job)
         note(label, ans)

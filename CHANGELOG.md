@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-24 - Pronouns from presets
+
+- `engine/apply/self_id.py`, `engine/apply/runner.py`, `tests/test_pronouns_1224.py`: a pronouns question takes the user's own answer from the `self_pronouns` preset. Without the preset, without an exact option ("He/They" is not "he/him"), or mixed with another topic, it is still declined. Why: a form with a required pronouns list parked. Verify: `python -m pytest tests/test_pronouns_1224.py`.
+
 ## [Unreleased] - 2026-12-22 - Sponsorship lists that name the visa
 
 - `engine/safety.py`, `tests/test_visa_choice_1222.py`: "H1B" or "OPT" picked for "will you require sponsorship" agrees with a Yes preset. Why: the check stopped two Notion jobs whose list has no Yes. Verify: `python -m pytest tests/test_visa_choice_1222.py`.

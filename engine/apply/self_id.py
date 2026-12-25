@@ -1,12 +1,13 @@
 """Voluntary self-identification (EEO) answers the user gave for themself. They live only in profile/presets.json
-(self_race, self_hispanic, self_gender, self_orientation, self_disability, self_veteran). No preset, a question that asks
-about something else (transgender, pronouns, a spouse, accommodations, several topics at once), or no option saying exactly
+(self_race, self_hispanic, self_gender, self_orientation, self_disability, self_veteran, self_pronouns). No preset, a question that asks
+about something else (transgender, a spouse, accommodations, several topics at once), or no option saying exactly
 the same thing -> decline, as before 12-23."""
 import re
 
 KINDS = {"race": r"\brace\b|racial|ethnic", "hispanic": r"hispanic|\blatin[oaxe]", "gender": r"\bgender\b|\bsex\b",
-         "orientation": r"sexual orientation", "disability": r"disabilit|disabled", "veteran": r"veteran|armed forces|military status"}
-OTHER_TOPIC = re.compile(r"transgender|assigned|pronoun|spouse|partner|family|communit|\blgb|accommodat|chronic|which of the (following|these)", re.I)
+         "orientation": r"sexual orientation", "disability": r"disabilit|disabled", "veteran": r"veteran|armed forces|military status",
+         "pronouns": r"pronoun(?!c)"}
+OTHER_TOPIC = re.compile(r"transgender|assigned|spouse|partner|family|communit|\blgb|accommodat|chronic|which of the (following|these)", re.I)
 REFUSAL = re.compile(r"declin|prefer not|rather not|not (wish|want|care)|choose not|no answer|not to (answer|say|disclose|identify|specify)|undisclosed|not (specified|disclosed)", re.I)
 TWIST = re.compile(r"\bbut\b|\bjust not\b|previously had|had one in the past,? but|^i am a |^i identify as (one|a )|^yes\b", re.I)
 
@@ -36,6 +37,12 @@ def _tiers(k, v):
     if k == "gender":
         w = {"male": "male|man|m", "female": "female|woman|f"}.get(v.lower(), re.escape(v.lower()))
         return [rf"^({w})$", rf"^(i am |i identify as )?(a )?({w})\b(?!.*trans)"]
+    if k == "pronouns":  # "he/him" is "He/Him/His" or "He", never "He/They"
+        forms = {"he": ("him", "his"), "she": ("her", "hers"), "they": ("them", "theirs")}
+        first = re.split(r"\W+", v.lower())[0]
+        if first not in forms or not re.fullmatch(rf"{first}(\W+{forms[first][0]})?(\W+{forms[first][1]})?", v.lower()):
+            return []
+        return [rf"^{first}(\W+{forms[first][0]})?(\W+{forms[first][1]})?\W*$"]
     if k == "orientation":
         w = "straight|heterosexual" if re.match(r"straight|hetero", v, re.I) else re.escape(v.lower())
         return [rf"^({w})\b"]
