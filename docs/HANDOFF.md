@@ -1,3 +1,17 @@
+# Handoff: 2026-12-24 CLEAN STOP 23:16 (user asked, at 56% of the 5-hour usage window)
+
+- Run: about 21:05 to 23:16, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 40 (Ashby 20, Greenhouse 20, Workday 0); answered by engine 24, shadow 15, user 1. Verified total 1,142 -> 1,182.
+- Final statuses today: SKIPPED 106, SUBMITTED 40, NEEDS YOU 12, FAILED 9, FLAGGED 4. Outcome events: 26 confirmations, 8 rejections. No OA, interview or offer.
+- Shipped and pushed: 488108e (pronouns preset), b18df20 (unrestricted / permanent work-rights questions), 6994273 (5 per company per 30 days, was 3). CI green. Applier, desk and answers ran the first two; pipeline ran all three; supervisor, mcp and the rest still ran the earlier image: recreate them at the next start.
+- Correction: 13 past applications gave a wrong "Yes" to unrestricted work rights, 2 of them tonight before the fix. The user is handling the notes.
+- Supply: the fast queue starved about 22:18 to 22:43. Adding public job lists as feeds and restarting the pipeline (its first scan looks back 30 days) took one pick from 1 job to 22. Another 192 boards were added at 23:14 and have not been scanned.
+- Workday: paused since 21:57 by its security check, 17 requests in line. Held: 40 in workspace/held_1223_desk, 4 off-target in workspace/held_1224_offtarget.
+- Open, needs a code fix (ask first): "currently pursuing a degree" is answered "Master's"; "highest education completed" with a graduation-date part is answered with a date; requeue skips labels that carry a "[sign-in screen: ...]" note; free-text pronoun boxes are not filled; one form received resume text in two unrelated fields (not investigated).
+- Crew tokens: about 698k in all (Captain 167k, Lookout 101k over its limit, Shadow 81k, Shadow aide 79k, Scout 64k + 58k, OA hunter 59k, Spreader 52k, Treasurer 37k), about 17k per submission. The main session is not included.
+- Next: start as usual, so the first 30-day scan covers the 192 new boards. Compare public lists with the watched boards before launching Scout.
+
+---
 # Handoff: 2026-12-23 CLEAN STOP 19:39 (user asked at 70% of the 5-hour usage window)
 
 - Run: about 17:20 to 19:39, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
