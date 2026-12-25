@@ -36,10 +36,10 @@ def test_recent_by_company_counts_rolling_week():
     for i in range(3):
         record("application", job=f"Initech - Engineer {i}", status="SUBMITTED", url=f"https://x/initech/{i}")
     assert pipeline.recent_by_company()[pipeline.company_slug("Initech")] >= 3
-    assert pipeline.CO_WEEK == 3 and pipeline.CO_PASS == 1
+    assert pipeline.CO_WEEK == 5 and pipeline.CO_PASS == 1
 
 
 def test_company_cap_window_is_30_days():
-    # 12-19: 3 submissions per company per 30 days (REGEN_CO_DAYS)
+    # 12-19: the per-company limit counts over 30 days (REGEN_CO_DAYS)
     from engine import pipeline
     assert pipeline.CO_DAYS == 30

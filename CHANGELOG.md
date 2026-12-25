@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-24 - Up to 5 applications per company in 30 days
+
+- `engine/pipeline.py`, `tests/test_knockout_1210.py`: the per-company limit goes from 3 to 5 per 30 days (still 1 per pass). Why: the user's choice; most usable jobs outside Workday were held by the limit. Verify: `python -m pytest tests/test_knockout_1210.py`.
+
 ## [Unreleased] - 2026-12-24 - Unrestricted work authorization
 
 - `engine/safety.py`, `engine/apply/runner.py`, `tests/test_unrestricted_1224.py`: every wording that asks for unrestricted or permanent work rights takes the `unrestricted_work_authorization` preset, and the check before submit stops an answer that disagrees with it. Why: "unrestricted work authorization" fell through to the general "authorized to work" rule and got a Yes. Verify: `python -m pytest tests/test_unrestricted_1224.py`.

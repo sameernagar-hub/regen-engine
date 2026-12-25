@@ -62,7 +62,7 @@ rate limits and bot checks see spread-out traffic.
 - Sensitive fields (SSN, bank, date of birth, driver's license, ...) → `FLAGGED`.
 - Unexpected site or redirect → `FLAGGED`.
 - Legal answers that drift from presets → `FLAGGED`.
-- Rate caps: daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 3 per company in any 7 days (`REGEN_CO_PASS`, `REGEN_CO_WEEK`).
+- Rate caps: daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days (`REGEN_CO_PASS`, `REGEN_CO_WEEK`, `REGEN_CO_DAYS`).
 - Kill switch file stops everything.
 
 ## Proof

@@ -102,7 +102,7 @@ def test_spread_caps_and_claimed(world, monkeypatch):
     park("Initech", "Backend", "NEEDS YOU: Ideal start date", U.format("b"))   # same company: one per run
     park("Capped", "SWE", "NEEDS YOU: Ideal start date")
     park("Busy", "SWE", "NEEDS YOU: Ideal start date")
-    monkeypatch.setattr(pipeline, "recent_by_company", lambda days=7: Counter({"capped": 3}))
+    monkeypatch.setattr(pipeline, "recent_by_company", lambda days=7: Counter({"capped": pipeline.CO_WEEK}))
     os.makedirs(tmp / "claimed")
     json.dump([{"name": "Busy - SWE"}], open(tmp / "claimed" / "x.json", "w"))
     from engine import shadow

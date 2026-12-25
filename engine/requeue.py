@@ -7,7 +7,7 @@ The batch goes out through answer_queue._retry (same dedupe, SUBMITTED / walled-
 
 Left alone: CAPTCHA / human-click / account / email-code / no-confirmation rows, airbag and cap rows, legal-only
 questions without a preset, jobs already queued, claimed or submitted, and anything the spread caps refuse (one job per
-company per run, REGEN_CO_WEEK per 7 days, employer-limit and user-blocked companies, Ashby per pass, the daily cap).
+company per run, REGEN_CO_WEEK per REGEN_CO_DAYS days, employer-limit and user-blocked companies, Ashby per pass, the daily cap).
 Idempotent: a `requeue` event marks the parking it served, so a second run finds nothing new.
 
 Dead parks (12-13, user: "drop and move, we need moving things"): a parked posting of a role already SUBMITTED at that

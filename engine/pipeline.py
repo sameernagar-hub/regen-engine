@@ -242,9 +242,9 @@ def pregate_ids(queue, limit):
     return out
 
 
-CO_WEEK = int(os.environ.get("REGEN_CO_WEEK", "3"))  # 12-10 user: never apply to one company often (flags); spread out
+CO_WEEK = int(os.environ.get("REGEN_CO_WEEK", "5"))  # 12-10 user: never apply to one company often (flags); 12-24 user: 3 -> 5
 CO_PASS = int(os.environ.get("REGEN_CO_PASS", "1"))
-CO_DAYS = int(os.environ.get("REGEN_CO_DAYS", "30"))  # 12-19: the CO_WEEK cap counts over 30 days (3 per company per 30 days)
+CO_DAYS = int(os.environ.get("REGEN_CO_DAYS", "30"))  # 12-19: the CO_WEEK cap counts over 30 days (5 per company per 30 days)
 
 
 def recent_by_company(days=None):
