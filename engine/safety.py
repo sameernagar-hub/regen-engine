@@ -103,7 +103,15 @@ SPONSOR_AWARE = (r"authori[sz]ed to work.{0,120}(for any employer|without (any )
                  r"|authori[sz]ed.{0,160}\bindefinite\b.{0,60}sponsorship"
                  r"|without .{0,30}(current or future|or future|future).{0,30}sponsorship")
 
+# 12-24: "unrestricted work authorization" fell through to "authorized to work" -> Yes. Any wording that asks for
+# unrestricted / permanent work rights is answered by its own preset. A "will you require sponsorship" question is not one.
+UNRESTRICTED = (r"^(?!.*\b(do|does|will|would) you\b.{0,60}\b(require|need)\b.{0,60}sponsor)(?=.*(\bwork|employ)).*?("
+                r"\b(unlimited|unrestricted)\W+(\w+\W+){0,3}?(authori[sz]ation|rights?|permission|permit|eligibility)\b"
+                r"|\bwork(ing)? (authori[sz]ation|rights?|permit|eligibility)\b.{0,40}(\bunrestricted\b|without (any )?restrictions?)"
+                r"|\bpermanent (legal )?(rights? to work|work (authori[sz]ation|rights?)|authori[sz]ation to work))")
+
 LEGAL = [  # question regex -> preset key whose value the answer must equal
+    (re.compile(UNRESTRICTED, re.I | re.S), "unrestricted_work_authorization"),
     (re.compile(SPONSOR_AWARE, re.I), "authorized_without_sponsorship_long_term"),
     (re.compile(r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|future|foreseeable|indefinitely|duration)|"
                 r"(next \d+ years|long.?term|indefinitely).{0,60}without .{0,40}sponsorship", re.I), "authorized_without_sponsorship_long_term"),

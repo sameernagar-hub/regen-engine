@@ -73,6 +73,7 @@ LONG_TERM = (r"without .{0,40}sponsorship.{0,60}(next \d+|\d+ years|long.?term|f
              # 12-10: "without Visa Sponsorship or EAD" - a work-permit (EAD) holder answers it like the long-term one
              r"|without .{0,40}sponsorship,? (or|and/or|nor) (an )?ead\b"
              "|" + safety.SPONSOR_AWARE)  # 12-14: "for any employer / without restriction / indefinite basis"
+UNRESTRICTED_Q = re.compile(safety.UNRESTRICTED, re.I)
 # 12-10 knockout audit: a broad saved answer ("are you legally authorized to work in the united states" -> Yes) or the
 # right-to-work rule answered "...without sponsorship, now or in the future?" with Yes. False for a candidate who
 # needs sponsorship later, and a knockout either way. This guard runs before the bank and every rule.
@@ -634,6 +635,8 @@ def answer_for(label, extra):
 
 def _rule_answer(label, extra):
     l = " ".join(label.split()).lower()
+    if UNRESTRICTED_Q.search(l) and P.get("unrestricted_work_authorization") and not OPEN_Q.search(l):
+        return P["unrestricted_work_authorization"]  # 12-24: beats broad saved answers, see safety.UNRESTRICTED
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
         return P["authorized_without_sponsorship_long_term"]  # 12-10: beats broad saved answers, see LONG_TERM_Q
     fc = FOREIGN_WORK_Q.search(l)

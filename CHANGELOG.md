@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-24 - Unrestricted work authorization
+
+- `engine/safety.py`, `engine/apply/runner.py`, `tests/test_unrestricted_1224.py`: every wording that asks for unrestricted or permanent work rights takes the `unrestricted_work_authorization` preset, and the check before submit stops an answer that disagrees with it. Why: "unrestricted work authorization" fell through to the general "authorized to work" rule and got a Yes. Verify: `python -m pytest tests/test_unrestricted_1224.py`.
+
 ## [Unreleased] - 2026-12-24 - Pronouns from presets
 
 - `engine/apply/self_id.py`, `engine/apply/runner.py`, `tests/test_pronouns_1224.py`: a pronouns question takes the user's own answer from the `self_pronouns` preset. Without the preset, without an exact option ("He/They" is not "he/him"), or mixed with another topic, it is still declined. Why: a form with a required pronouns list parked. Verify: `python -m pytest tests/test_pronouns_1224.py`.
