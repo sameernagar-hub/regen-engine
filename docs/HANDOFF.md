@@ -1,3 +1,16 @@
+# Handoff: 2026-12-25 CLEAN STOP 19:33 (user asked, at 65% of the 5-hour usage window)
+
+- Run: about 16:28 to 19:33, gear 3, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 27 (Ashby 11, Greenhouse 11, Workday 5); answered by engine 12, shadow 9, desk 5, user 1. Verified total 1,182 -> 1,209 (previous total plus today's 27).
+- Final statuses today: SKIPPED 100, SUBMITTED 27, NEEDS YOU 21, FAILED 7, FLAGGED 6, ERROR 6. Outcome events: 31 confirmations, 4 rejections. No OA, interview or offer.
+- Shipped and pushed up to 1e747e9: relocation and nationality answers, Workday source list, degree short names, visa follow-ups from presets, one reopen of an empty dropdown. 960 tests pass locally. In the image; desk, applier and answers run it; recreate the other containers at the next start.
+- Correction: one Workday application went out with a wrong "Yes" to "younger than 18"; the saved answers are fixed and the user has been told. One application gave the annual salary figure to a monthly EUR question.
+- Dropped for good: Workday jobs stopped by form problems after one fix and one retry (user's rule today). About 93 Workday requests remain in the desk line.
+- Open, needs a code fix (ask first): unusual degree questions ("is your degree completed", "degree GPA") are answered "Master's"; monthly or non-USD salary questions get the annual USD figure; race checkboxes with a country suffix are not matched.
+- Crew tokens: Captain 228k, Shadow aide 122k + 95k, Scout 70k, about 515k in all, about 19k per submission. The Captain's own helpers (about 96k) and the main session are not included.
+- Next: recreate all containers, then let the desk work its line. Drop, do not fix, any job that stops twice.
+
+---
 # Handoff: 2026-12-24 CLEAN STOP 23:16 (user asked, at 56% of the 5-hour usage window)
 
 - Run: about 21:05 to 23:16, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
