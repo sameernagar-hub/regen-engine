@@ -72,6 +72,45 @@ def test_a_list_that_draws_only_the_rows_in_view_is_read_to_its_end(page, monkey
         assert any("Seek.com" in line for line in log)
 
 
+# aampower: "Job Board" holds only named boards; the back arrow leads to the company's website
+GROUPS = """<div data-automation-id='formField-source'><label for='source--source'>How Did You Hear About Us?*</label>
+<div data-automation-id='multiSelectContainer' id=box><input id='source--source'></div></div><div id=list></div>
+<script>(() => {
+const TREE = {'Job Board': ['Glassdoor', 'Indeed', 'Monster'], 'Referral': ['Employee'], GROUP: ['Company Website']};
+const list = document.getElementById('list'), box = document.getElementById('box');
+const draw = (rows, back) => { list.innerHTML = (back ? '<button data-automation-id=backButton>&lt;</button>' : '') + rows.map(t => `<div data-automation-id=promptOption>${t}</div>`).join(''); };
+box.onclick = () => { if (!list.children.length) draw(Object.keys(TREE)); };
+list.onclick = e => { if (e.target.dataset.automationId === 'backButton') { setTimeout(() => draw(Object.keys(TREE)), 400); return; }
+  const t = e.target.innerText; if (TREE[t] && !list.querySelector('button')) { draw(TREE[t], true); return; }
+  list.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div data-automation-id=selectedItem>${t}</div>`); };
+})();</script>"""
+
+
+@pytest.mark.parametrize("group, chosen", [("'Company Website'", "Company Website"), ("'Campus Event'", None)])
+def test_a_group_of_named_boards_leads_back_to_the_company_website(page, monkeypatch, group, chosen):
+    page.set_content(GROUPS.replace("GROUP", group))
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "Company careers website")
+    assert W.fill_prompts(page, {"name": "x"}, lambda s: None) == ([] if chosen else ["How Did You Hear About Us?"])
+    chip = page.query_selector("#box [data-automation-id=selectedItem]")
+    assert (chip and chip.inner_text().strip()) == chosen
+
+
+EDU = [["M.S. Physics -- North State University | GPA 3.00", "2014 - 2016"], ["B.Tech. Physics -- Hill University, India | GPA 3.10", "2010 - 2014"]]
+
+
+@pytest.mark.parametrize("texts, ms, btech", [
+    (["Select One", "HS", "B. A.", "B. Eng.", "B. Sc.", "M. A.", "M. Eng.", "M. Sc."], "M. Sc.", "B. Sc."),
+    (["MIT", "BSc (Hons)", "BTech", "MS", "PhD"], "MS", "BTech"),
+    (["Select One", "GED", "BA", "BS", "MA", "MS", "MBA"], "MS", "BS"),
+    (["Master of Science (M.S.)", "Bachelor of Technology", "MBA"], "Master of Science (M.S.)", "Bachelor of Technology"),
+    (["MBA", "M. Eng.", "B.E.", "BA"], None, None)])
+def test_a_short_degree_name_is_matched_only_when_it_is_the_same_degree(texts, ms, btech):
+    opts, order = [(t, t) for t in texts], ["4", "5"]
+    assert W.degree_option(opts, "education-4--degree", order, EDU) == ms
+    assert W.degree_option(opts, "education-5--degree", order, EDU) == btech
+    assert W.degree_option(opts, "education-4--fieldOfStudy", order, EDU) is None
+
+
 BOXES = """<fieldset data-automation-id='formField-status'><legend>Please check one of the boxes below:*</legend>
 <div><input type=checkbox id=a required><label for=a>Yes, I have a disability, or have had one in the past</label></div>
 <div><input type=checkbox id=b required><label for=b>No, I do not have a disability and have not had one in the past</label></div>

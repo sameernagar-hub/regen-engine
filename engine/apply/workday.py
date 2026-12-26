@@ -179,8 +179,27 @@ def education(n=0, rows=None):
         return {}
     deg, gpa, years = m.group(1), re.search(r"GPA ([\d.]+)", name), re.findall(r"(?:19|20)\d\d", span)
     return {"school": m.group(2).strip(), "degree": "Master's" if re.match(r"M", deg) else "Bachelor's" if re.match(r"B", deg) else None,
-            "major": re.sub(r"^\S+\s+", "", deg).strip(), "gpa": gpa.group(1) if gpa else None,
+            "short": deg.split()[0], "major": re.sub(r"^\S+\s+", "", deg).strip(), "gpa": gpa.group(1) if gpa else None,
             "start": years[0] if years else None, "end": years[-1] if len(years) > 1 else None}
+
+
+# the same degree under another official spelling, never another degree (an M.S. is not an M.Eng.)
+SAME_DEGREE = ({"ms", "msc", "masterofscience", "mastersofscience"},
+               {"btech", "bacheloroftechnology", "bachelorsoftechnology"})
+# 12-25 (user): a list without B.Tech. takes BS for it
+INSTEAD = {"btech": {"bs", "bsc", "bachelorofscience", "bachelorsofscience"}}
+
+
+def degree_option(options, el_id, order, rows=None):
+    """12-25 (kiongroup, broadridge): a Degree list with only short names ("M. Sc.", "MS", "BTech"): the option that is the
+    Fact Bank's own degree, then the user's choice in INSTEAD, else None. `options` = [(text, handle)]."""
+    m = EDU_ID.match(el_id or "")
+    if not m or not m.group(2).lower().startswith("degree"):
+        return None
+    letters = lambda t: re.sub(r"[^a-z]", "", re.sub(r"\(.*?\)", "", str(t)).lower())
+    own = letters(education(order.index(m.group(1)) if m.group(1) in order else 0, rows).get("short") or "")
+    names = next((g for g in SAME_DEGREE if own in g), {own} - {""})
+    return next((h for g in (names, INSTEAD.get(own, set())) for t, h in options if letters(t) in g), None)
 
 
 def education_value(el_id, order, rows=None):
@@ -542,12 +561,25 @@ def choose_hear(page, box, want, log):
 
     if not opened():
         return None
-    for _ in range(4):
-        texts = list_texts(page)
+    group, dead = None, set()  # the group that is open; groups that held no neutral choice
+    for _ in range(8):
+        texts = [t for t in list_texts(page) if group or t not in dead]
         i = pick_hear(texts, want)
         if i is None:
-            log(f"   ? source list has no neutral choice: {[t[:30] for t in texts][:40]}")
-            return None
+            log(f"   ? source list has no neutral choice{' in ' + group if group else ''}: {[t[:30] for t in texts][:40]}")
+            back = page.query_selector(AID("backButton") + ":visible") if group else None
+            if not back:
+                return None
+            # 12-25 (aampower): "Job Board" held only named boards; go back for the next group in the order (company website)
+            dead.add(group)
+            group, held = None, [t for _, t in _listed(page)]
+            back.click(timeout=3000)
+            for _ in range(20):
+                page.wait_for_timeout(300)
+                now = [t for _, t in _listed(page)]
+                if now and now != held:
+                    break
+            continue
         text, row = texts[i], find_row(page, texts[i])
         if not row:
             continue
@@ -564,6 +596,7 @@ def choose_hear(page, box, want, log):
                 break
             now = [t for _, t in _listed(page)]
             if now and now != before:
+                group = text
                 break
         got = chip()
         if got:
@@ -572,6 +605,7 @@ def choose_hear(page, box, want, log):
                 return text
             if not drop(got, f"instead of '{text[:40]}'"):
                 return None
+            group = None
             box.click(); page.wait_for_timeout(500)
             if not opened():
                 return None
@@ -842,13 +876,14 @@ def fill_page(page, job, log):
                     ans = opts[i][0]
                     job["_answers"][-1][1] = ans  # the proof records what was chosen
             else:
-                h = (pick_option(opts, str(ans)) or other_option(opts, ans)) if opts else None
+                h = (pick_option(opts, str(ans)) or edu and degree_option(opts, btn.get_attribute("id"), order)
+                     or other_option(opts, ans)) if opts else None
             if h:
                 _click(h, page); log(f"   . {label[:60]} -> {str(ans)[:30]}")
                 if re.fullmatch(r"select one|select|choose", (btn.inner_text() or "").strip(), re.I):
                     _click(h, page, script=True)  # 12-20: the option click reached nothing: once more from script
             else:
-                log(f"   ? {label[:60]}: '{str(ans)[:30]}' matches none of {[t[:40] for t, _ in opts][:12]}")
+                log(f"   ? {label[:60]}: '{str(ans)[:30]}' matches none of {[t[:40] for t, _ in opts][:60 if edu else 12]}")
                 page.keyboard.press("Escape")
         if not h and (_required(btn) or re.search(r"\brequired\b", btn.get_attribute("aria-label") or "", re.I)):
             missing.append(label[:MAX_Q])
