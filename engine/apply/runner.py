@@ -691,6 +691,9 @@ def _rule_answer(label, extra):
     age = re.search(r"\byears?( of)? (age|old)\b|\b(18|eighteen|21) years?,? or (older|over|above)\b", l)
     if not age and YEARS_YN.search(" ".join(label.split())) and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return years_yesno(label)  # yes/no, never the "years of experience" number; None -> you (a saved answer wins)
+    move = relocation_needed(label)
+    if move and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        return move
     # per-job extras first, then your approved answer bank, then the built-in rules. 10-28: within the bank the most
     # specific (longest) matching pattern wins: an older broad entry answered "Yes" to a Hardware/Software/Both
     # question and the home city to a state dropdown that had its own exact entry
@@ -845,6 +848,25 @@ def area_answer(label):
     if not m:
         return None
     return P.get("based_in_bay_area") if HOME_METRO.search(m.group(5)) else P.get("based_in_other_city")
+
+
+# 12-25: "Would you require relocation to Irvine, CA?" asks whether you would have to move there, not whether you want
+# help with it; the assistance rule answered No. Only a named place counts: "to work here" says nothing about where.
+MOVE_Q = re.compile(r"^\W*(will|would|do) you (currently )?(require|need) (a |to )?relocat(ion|e) to (the )?"
+                    r"(?!(?:the )?(?:work|perform|be|join|take|do|our|this|that|your|a|an|job|role|position|office|area|location|company|"
+                    r"u\.?s\b|usa\b|united states)\b)(?P<place>[a-z][a-z .,/&'-]{1,60}?)\s*(\?|\*|$)", re.I)
+
+
+def relocation_needed(label):
+    """Yes for a named place away from home, No for the user's own metro or state. None: not that question, it is about
+    help with the move, or the presets do not say where home is."""
+    l = " ".join((label or "").split())
+    m = MOVE_Q.search(l)
+    if not m or P.get("based_in_bay_area") != "Yes" or re.search(r"assist|support|package|reimburs|stipend|sponsor|\bpaid\b", l, re.I):
+        return None
+    place = m.group("place").strip(" .,").lower()
+    home = place in ("ca", "california") or re.search(BAY_AREA, place) or HOME_METRO.search(place)
+    return "No" if home else "Yes"
 
 
 # 10-17: "Why Nox Metals? Please do not use AI." got a Fact Bank draft. Machine-assembled text is not what was asked for.

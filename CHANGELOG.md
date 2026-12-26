@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-25 - Relocation to a named place, container memory
+
+- `engine/apply/runner.py`, `tests/test_relocation_1225.py`: "Would you require relocation to <city>?" is Yes for a place away from home and No for the home metro or state. Questions about relocation assistance keep their preset. Why: the assistance rule answered No for Irvine. Verify: `python -m pytest tests/test_relocation_1225.py`.
+- `deploy/bank.compose.yml`: `answers` 256 -> 384 MB, `mcp` 512 -> 768 MB. Why: they sat at 252 and 509 MB. Verify: `docker stats --no-stream`.
+
 ## [Unreleased] - 2026-12-24 - Education questions
 
 - `engine/apply/runner.py`, `tests/test_education_1224.py`: "Are you currently pursuing a degree?" takes the `currently_enrolled` preset, and "highest level of education" stays a level when its instructions mention a graduation date. "Pursuing or completed" is left to a saved answer or a person. Why: the first got the degree name and the second got a date. Verify: `python -m pytest tests/test_education_1224.py`.
