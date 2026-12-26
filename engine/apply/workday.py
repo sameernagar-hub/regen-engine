@@ -486,16 +486,25 @@ def choose_hear(page, box, want, log):
             charm.click(timeout=3000); page.wait_for_timeout(600)
         return bool(charm)
 
-    if chip():  # 12-25 (spscommerce): Enter in the search box took the nearest match, "Career Builder"
-        name = (chip().inner_text() or "").strip()
-        if pick_hear([name], want) == 0:
-            return name
-        drop(chip(), "by itself")
+    # 12-25 (desk): the list can open seconds after the click. It was read as empty, a search was typed instead, and Enter
+    # took the nearest match ("Career Builder") later still. So: wait for the list, and never search here.
+    def opened():
+        for n in range(24):  # up to 12 s, one more click half way
+            if _listed(page):
+                return True
+            if n == 12:
+                box.click()
+            page.wait_for_timeout(500)
+        log("   ? source list did not open")
+        return False
+
+    if not opened():
         return None
     for _ in range(4):
         opts = _listed(page)
         i = pick_hear([t for _, t in opts], want)
         if i is None:
+            log(f"   ? source list has no neutral choice: {[t[:30] for _, t in opts][:12]}")
             return None
         text, before = opts[i][1], [t for _, t in opts]
         opts[i][0].scroll_into_view_if_needed(timeout=3000)
@@ -518,7 +527,9 @@ def choose_hear(page, box, want, log):
                 return text
             if not drop(got, f"instead of '{text[:40]}'"):
                 return None
-            box.click(); page.wait_for_timeout(800)
+            box.click(); page.wait_for_timeout(500)
+            if not opened():
+                return None
     return None
 
 
@@ -563,9 +574,6 @@ def fill_prompts(page, job, log):
                 log(f"   . {label[:60]} -> {str(want)[:30]}")
             if hear and not done:
                 name = choose_hear(page, box, want, log)
-                if not name and want and inp:  # not in the list as shown: search for it
-                    inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12]); page.keyboard.press("Enter"); page.wait_for_timeout(1500)
-                    name = choose_hear(page, box, want, log)
                 if name:
                     done = True
                     job["_answers"][-1][1] = name  # the proof records what was chosen
@@ -590,8 +598,8 @@ def fill_prompts(page, job, log):
                     done = True
                     job["_answers"][-1][1] = name  # the proof records what was chosen
                     log(f"   . {label[:60]} -> {name[:30]} (school list)")
-        except Exception:
-            pass
+        except Exception as e:
+            log(f"   ? {label[:60]}: {type(e).__name__} {str(e)[:160]!r}")
         if not done:
             try:
                 page.keyboard.press("Escape")
