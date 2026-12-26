@@ -478,6 +478,20 @@ def choose_hear(page, box, want, log):
     the list redraws its rows while it scrolls, so the click landed on another board ("djnni (Kyiv)") and its late chip was
     read as nothing chosen. Now the row is scrolled first, found again by its text, and a chip with another text is removed."""
     chip = lambda: box.query_selector(AID("selectedItem"))
+
+    def drop(got, why):
+        log(f"   ? source list chose '{(got.inner_text() or '').strip()[:40]}' {why}; removed")
+        charm = got.query_selector(AID("DELETE_charm"))
+        if charm:
+            charm.click(timeout=3000); page.wait_for_timeout(600)
+        return bool(charm)
+
+    if chip():  # 12-25 (spscommerce): Enter in the search box took the nearest match, "Career Builder"
+        name = (chip().inner_text() or "").strip()
+        if pick_hear([name], want) == 0:
+            return name
+        drop(chip(), "by itself")
+        return None
     for _ in range(4):
         opts = _listed(page)
         i = pick_hear([t for _, t in opts], want)
@@ -502,11 +516,8 @@ def choose_hear(page, box, want, log):
             name = (got.inner_text() or "").strip()
             if _plain(name) == _plain(text):
                 return text
-            log(f"   ? source list chose '{name[:40]}' instead of '{text[:40]}'; removed")
-            charm = got.query_selector(AID("DELETE_charm"))
-            if not charm:
+            if not drop(got, f"instead of '{text[:40]}'"):
                 return None
-            charm.click(timeout=3000); page.wait_for_timeout(600)
             box.click(); page.wait_for_timeout(800)
     return None
 
@@ -544,17 +555,17 @@ def fill_prompts(page, job, log):
         try:
             box.click(); page.wait_for_timeout(500)
             inp = box.query_selector("input")
-            if want and inp:
-                inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12 if hear else 60]); page.keyboard.press("Enter"); page.wait_for_timeout(1200)
-                if hear and pick_hear([(o.inner_text() or "") for o in page.query_selector_all(OPTIONS)], want) is None:
-                    # 12-22 (marmon, livenation, honorhealth): the search text is on no list: clear it and browse the categories
-                    inp.fill(""); page.keyboard.press("Enter"); page.wait_for_timeout(1000)
+            if want and inp and not hear:
+                inp.fill(re.sub(r"\s*\(.*", "", str(want))[:60]); page.keyboard.press("Enter"); page.wait_for_timeout(1200)
             chip = box.query_selector(AID("selectedItem"))  # 12-23: Enter selects a sole match by itself
             done = bool(chip and want and not hear and _plain(chip.inner_text()) == _plain(want))
             if done:
                 log(f"   . {label[:60]} -> {str(want)[:30]}")
             if hear and not done:
                 name = choose_hear(page, box, want, log)
+                if not name and want and inp:  # not in the list as shown: search for it
+                    inp.fill(re.sub(r"\s*\(.*", "", str(want))[:12]); page.keyboard.press("Enter"); page.wait_for_timeout(1500)
+                    name = choose_hear(page, box, want, log)
                 if name:
                     done = True
                     job["_answers"][-1][1] = name  # the proof records what was chosen

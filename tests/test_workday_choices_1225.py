@@ -12,6 +12,8 @@ LIST = """<div data-automation-id='formField-phone'><ul data-automation-id='sele
 <div id=list style='height:60px;overflow:auto'></div>
 <script>(() => {
 const TOP = ['Agency', 'Employee Referral', 'Job Board'], SUB = ['BuiltIn', 'CareerBuilder', 'Circa', 'djnni (Kyiv)', 'Glassdoor', 'Indeed', 'Other Job Board'];
+document.getElementById('source--source').onkeydown = e => { if (e.key === 'Enter') box.insertAdjacentHTML('beforeend',
+  '<div data-automation-id=selectedItem>Career Builder<b data-automation-id=DELETE_charm style="display:inline-block;width:9px;height:9px" onclick="event.stopPropagation(); this.parentNode.remove()"></b></div>'); };
 const list = document.getElementById('list'), box = document.getElementById('box'); let moved = false, wrong = WRONG;
 function draw(rows) { list.innerHTML = rows.map(t => `<div data-automation-id=promptOption style='height:30px'>${t}</div>`).join(''); }
 box.onclick = () => { if (!box.querySelector('[data-automation-id=selectedItem]') && !list.children.length) draw(TOP); };
@@ -35,7 +37,7 @@ def test_the_source_list_ends_on_the_board_that_was_meant(page, monkeypatch, wro
     assert job["_answers"] == [["How Did You Hear About Us?", "Other Job Board"]]
 
 
-def test_a_source_list_with_only_people_stays_open(page, monkeypatch):
+def test_a_board_the_search_took_by_itself_is_removed(page, monkeypatch):
     page.set_content(LIST.replace("WRONG", "false").replace("'Job Board']", "'Recruiter']"))
     monkeypatch.setattr(R, "answer", lambda *a, **k: "Company careers website")
     assert W.fill_prompts(page, {"name": "x"}, lambda s: None) == ["How Did You Hear About Us?"]

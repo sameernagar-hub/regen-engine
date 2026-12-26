@@ -6,7 +6,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased] - 2026-12-25 - Workday source list and disability boxes
 
-- `engine/apply/workday.py`, `tests/test_workday_choices_1225.py`: "How Did You Hear About Us?" finds its row again after scrolling, waits up to 6 s for the choice to show, and removes a choice that is not the one meant. Why: the list redraws while it scrolls, so forms got another board and stopped. Verify: `python -m pytest tests/test_workday_choices_1225.py`.
+- `engine/apply/workday.py`, `tests/test_workday_choices_1225.py`: "How Did You Hear About Us?" finds its row again after scrolling, waits up to 6 s for the choice to show, and removes a choice that is not the one meant. It browses the list first and searches only when that finds nothing. Why: the list redraws while it scrolls and the search took its nearest match, so forms got another board and stopped. Verify: `python -m pytest tests/test_workday_choices_1225.py`.
 - `engine/apply/workday.py`: "I do not want to answer" is no longer reported as a question when another box of its group is ticked. Why: it stopped finished disability pages. Verify: same tests.
 
 ## [Unreleased] - 2026-12-25 - Permanent work rights, years for a named tool or industry
