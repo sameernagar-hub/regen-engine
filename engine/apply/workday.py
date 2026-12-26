@@ -473,6 +473,48 @@ def _listed(page):
     return out
 
 
+def _reveal(page, end):
+    """Scroll the open list by its last (or first) drawn row; the rows drawn afterwards."""
+    rows = _listed(page)
+    try:
+        if rows:
+            rows[-1 if end else 0][0].scroll_into_view_if_needed(timeout=2000)
+    except Exception:
+        pass  # redrawn while it scrolled: the next look sees the new rows
+    page.wait_for_timeout(300)
+    return _listed(page)
+
+
+def list_texts(page):
+    """Every text of the open list, in order. 12-25 (lnw): only the rows in view are drawn, and they come a few at a time, so
+    one look saw 4 of 14 boards. Waits until two looks agree, then scrolls until three looks add nothing new."""
+    last = None
+    for _ in range(12):
+        now = [t for _, t in _listed(page)]
+        if now and now == last:
+            break
+        last = now
+        page.wait_for_timeout(400)
+    seen, still = dict.fromkeys(last or []), 0
+    for _ in range(40):
+        n = len(seen)
+        seen.update(dict.fromkeys(t for _, t in _reveal(page, True)))
+        still = still + 1 if len(seen) == n else 0
+        if still == 3:
+            break
+    return [t for t in seen if t]
+
+
+def find_row(page, text):
+    """The drawn row with this text, scrolling back up for it; None when it is not in the list."""
+    for _ in range(40):
+        row = next((o for o, t in _listed(page) if t == text), None)
+        if row:
+            return row
+        _reveal(page, False)
+    return None
+
+
 def choose_hear(page, box, want, log):
     """Browse the source list level by level; returns the chosen text once its chip shows, else None. 12-25 (lnw, spscommerce):
     the list redraws its rows while it scrolls, so the click landed on another board ("djnni (Kyiv)") and its late chip was
@@ -501,17 +543,20 @@ def choose_hear(page, box, want, log):
     if not opened():
         return None
     for _ in range(4):
-        opts = _listed(page)
-        i = pick_hear([t for _, t in opts], want)
+        texts = list_texts(page)
+        i = pick_hear(texts, want)
         if i is None:
-            log(f"   ? source list has no neutral choice: {[t[:30] for _, t in opts][:12]}")
+            log(f"   ? source list has no neutral choice: {[t[:30] for t in texts][:40]}")
             return None
-        text, before = opts[i][1], [t for _, t in opts]
-        opts[i][0].scroll_into_view_if_needed(timeout=3000)
+        text, row = texts[i], find_row(page, texts[i])
+        if not row:
+            continue
+        row.scroll_into_view_if_needed(timeout=3000)
         page.wait_for_timeout(500)
         row = next((o for o, t in _listed(page) if t == text), None)
         if not row:
             continue
+        before = [t for _, t in _listed(page)]
         row.click(timeout=5000)
         for _ in range(20):  # up to 6 s: the chip, or the next level of the list
             page.wait_for_timeout(300)

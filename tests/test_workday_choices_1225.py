@@ -44,6 +44,34 @@ def test_nothing_is_searched_or_chosen_when_the_list_has_only_people(page, monke
     assert "Recruiter" in page.inner_text("#list") and not page.query_selector("#box [data-automation-id=selectedItem]")
 
 
+# Only the rows in view exist, and the second level draws in two steps (the desk saw 4 of 14 boards)
+DRAWN = """<div data-automation-id='formField-source'><label for='source--source'>How Did You Hear About Us?*</label>
+<div data-automation-id='multiSelectContainer' id=box><input id='source--source'></div></div>
+<div id=list style='height:120px;overflow:auto;position:relative'></div>
+<script>(() => {
+const SUB = ['BuiltIn', 'CareerBuilder', 'Circa', 'djnni (Kyiv)', 'Facebook Company Page', 'Geektime', 'Glassdoor', 'Handshake', 'HitMarker', 'Indeed', 'LAST', 'PlaceIL', 'Seek.com'];
+const list = document.getElementById('list'), box = document.getElementById('box'); let rows = [], cap = 99;
+function draw() { const a = Math.max(0, Math.floor(list.scrollTop / 30) - 1); list.innerHTML = `<div style='height:${rows.length * 30}px'></div>` +
+  rows.slice(a, Math.min(a + 6, cap)).map((t, i) => `<div data-automation-id=promptOption style='position:absolute;height:30px;top:${(a + i) * 30}px'>${t}</div>`).join(''); }
+list.onscroll = draw;
+box.onclick = () => { if (!rows.length) { rows = ['Agency', 'Job Board']; draw(); } };
+list.onclick = e => { const t = e.target.innerText; if (t === 'Job Board') { rows = SUB; cap = 4; list.scrollTop = 0; draw(); setTimeout(() => { cap = 99; draw(); }, 300); return; }
+  list.innerHTML = ''; box.insertAdjacentHTML('beforeend', `<div data-automation-id=selectedItem>${t}</div>`); };
+})();</script>"""
+
+
+@pytest.mark.parametrize("last, chosen", [("Other Job Board", "Other Job Board"), ("Refer a friend", None)])
+def test_a_list_that_draws_only_the_rows_in_view_is_read_to_its_end(page, monkeypatch, last, chosen):
+    page.set_content(DRAWN.replace("LAST", last))
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "Company careers website")
+    log = []
+    assert W.fill_prompts(page, {"name": "x"}, log.append) == ([] if chosen else ["How Did You Hear About Us?"])
+    chip = page.query_selector("#box [data-automation-id=selectedItem]")
+    assert (chip and chip.inner_text().strip()) == chosen
+    if not chosen:
+        assert any("Seek.com" in line for line in log)
+
+
 BOXES = """<fieldset data-automation-id='formField-status'><legend>Please check one of the boxes below:*</legend>
 <div><input type=checkbox id=a required><label for=a>Yes, I have a disability, or have had one in the past</label></div>
 <div><input type=checkbox id=b required><label for=b>No, I do not have a disability and have not had one in the past</label></div>
