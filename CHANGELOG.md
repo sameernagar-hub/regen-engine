@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-25 - Permanent work rights, years for a named tool or industry
+
+- `engine/safety.py`, `tests/test_named_years_1225.py`: "without sponsorship (a US citizen or Permanent Resident)" takes the `unrestricted_work_authorization` preset, and the check before submit stops a Yes. Why: one form got a false Yes. A list that also names OPT, an EAD or "otherwise authorized" is unchanged.
+- `engine/apply/runner.py`: years for a named tool or industry the Fact Bank does not show are 0, even when a broad "years of experience" answer is saved. Why: the broad answer hid the existing check, so forms got 3 years of WebRTC, Django or C#. Verify: `python -m pytest tests/test_named_years_1225.py`.
+
 ## [Unreleased] - 2026-12-25 - Nationality
 
 - `engine/apply/runner.py`, `tests/test_nationality_1225.py`: a field that is only "Nationality" takes the `citizenship_country` preset. Why: a form received a resume paragraph there. Verify: `python -m pytest tests/test_nationality_1225.py`.

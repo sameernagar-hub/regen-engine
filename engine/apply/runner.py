@@ -627,6 +627,59 @@ def domain_years(label):
     return None
 
 
+# 12-25 (Prevail): "years testing WebRTC" and "years in legal tech or another regulated industry" got the flat "3", because
+# the broad saved answer ("how many years of experience") hid the checks above. A saved answer counts here only when its
+# pattern names the same tool or industry.
+YEARS_Q = re.compile(r"\W*(approximately )?(how many )?(total )?years\b", re.I)
+YEARS_INDUSTRY = re.compile(r"\b(legal ?tech|legal|law firm|fintech|finance|financial services|bank|banking|hedge fund|trading|brokerage|insurance|"
+                            r"healthcare|health care|pharma|biotech|government|public sector|defen[cs]e|airline|aviation|aerospace|automotive|"
+                            r"telecom|retail|e-?commerce|cyber ?security|mechanical engineering|physical product)\b", re.I)
+NOT_A_TOOL = set("""how many years approximately do you have a an the of in with and or as i software engineer engineers engineering developer
+development full stack fullstack web data analyst analytics scientist science solution solutions sales hardware quality assurance qa sre devops
+infrastructure infra platform ml ai ai/ml llm genai it saas b2b b2c api apis ui ux us usa u.s phd ms bs senior junior lead manager architect technical
+account services service systems system cloud backend frontend back-end front-end security support test automation product company team role position
+excluding including internships please professional experience similar related e.g i.e etc microsoft google amazon apache total years""".split())
+
+
+def _named_tools(text):
+    """Product names in a years question: acronyms, CamelCase, "C#" / ".NET" / "Node.js", or a capitalized word that is not
+    a job title or an everyday word."""
+    out = []
+    for w in re.findall(r"\.?[A-Za-z][\w.+#-]*", text):
+        w = w.rstrip(".,-")
+        if w.lower() not in NOT_A_TOOL and (re.search(r"[A-Z]", w) or re.search(r"[+#]", w)):
+            out.append(w)
+    return out
+
+
+def subject_years(label):
+    """"0" when a years question names tools or an industry and the Fact Bank shows none of them; else None (the other
+    years rules answer). One backed tool or industry is enough: the question then has a true total.
+    Otherwise an answer saved for that very tool or industry is used before "0"."""
+    l = " ".join(label.split())
+    if not YEARS_Q.match(l) or not str(P.get("years_experience", "")).isdigit():
+        return None
+    if re.search(r"\bsoftware (industry|or|and)\b|\btech(nology)? industry\b", l, re.I):
+        return None
+    text = _fact_text()
+    fields = {w.lower() for w in YEARS_INDUSTRY.findall(l)}
+    tools = _named_tools(re.sub(r"^\W*\w+", "", l))
+    if "Power" in tools and "BI" in tools and not re.search(r"\bpower bi\b", text):
+        tools = [t for t in tools if t not in ("Power", "BI")] + ["Power BI"]  # "power" alone is an everyday word
+    if not fields and not tools:
+        return None
+    if any(re.search(r"\b" + re.escape(f) + r"\b", text) for f in fields):
+        return None
+    if any(re.search(r"(?<![\w#+.])" + re.escape(t.lower()) + r"(?![\w#+])", text)
+           or experience_answer(f"Do you have experience with {t}?") == "Yes" for t in tools):
+        return None
+    for pat, saved in sorted(BANK, key=lambda b: -len(b[0])):  # saved for this very tool or industry
+        names = sorted(fields) or tools[:1]
+        if all(re.search(r"\b" + re.escape(w.lower()), pat.replace("\\", ""), re.I) for w in names) and re.search(pat, l, re.I):
+            return saved
+    return "0"
+
+
 LICENSE_LIST_Q = re.compile(r"list of .{0,40}licen[sc]es|licen[sc]es .{0,60}(currently )?(hold|held)|(hold|held) .{0,30}licen[sc]es", re.I)
 
 
@@ -670,6 +723,9 @@ def _rule_answer(label, extra):
             return now  # 12-24: beats broad saved answers ("graduation date", "degree")
         saved = [b for b in BANK if re.search(b[0], l, re.I)]
         return max(saved, key=lambda b: len(b[0]))[1] if saved else None
+    own = subject_years(label)
+    if own is not None and not any(re.search(p, l, re.I) for p in extra):
+        return own
     dy = domain_years(label)
     if dy is not None and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return dy

@@ -105,10 +105,14 @@ SPONSOR_AWARE = (r"authori[sz]ed to work.{0,120}(for any employer|without (any )
 
 # 12-24: "unrestricted work authorization" fell through to "authorized to work" -> Yes. Any wording that asks for
 # unrestricted / permanent work rights is answered by its own preset. A "will you require sponsorship" question is not one.
+# 12-25: "eligible to work without sponsorship (a US citizen or Permanent Resident)?" got Yes. When the question itself
+# explains "without sponsorship" as citizen / permanent resident it asks for permanent rights; a list that also names OPT,
+# an EAD or "otherwise authorized" does not.
 UNRESTRICTED = (r"^(?!.*\b(do|does|will|would) you\b.{0,60}\b(require|need)\b.{0,60}sponsor)(?=.*(\bwork|employ)).*?("
                 r"\b(unlimited|unrestricted)\W+(\w+\W+){0,3}?(authori[sz]ation|rights?|permission|permit|eligibility)\b"
                 r"|\bwork(ing)? (authori[sz]ation|rights?|permit|eligibility)\b.{0,40}(\bunrestricted\b|without (any )?restrictions?)"
-                r"|\bpermanent (legal )?(rights? to work|work (authori[sz]ation|rights?)|authori[sz]ation to work))")
+                r"|\bpermanent (legal )?(rights? to work|work (authori[sz]ation|rights?)|authori[sz]ation to work)"
+                r"|\bwithout (?:\w+ ){0,5}?sponsorship\b(?!.*\b(opt|ead|f-?1|otherwise|other)\b)\W+(\w+\W+){0,6}?(citizens?|permanent residents?|green ?card))")
 
 LEGAL = [  # question regex -> preset key whose value the answer must equal
     (re.compile(UNRESTRICTED, re.I | re.S), "unrestricted_work_authorization"),
