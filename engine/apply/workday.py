@@ -868,6 +868,10 @@ def fill_page(page, job, log):
         if ans or hear:
             _click(btn, page); page.wait_for_timeout(400)
             opts = _open_options(page)
+            if not opts:  # 12-25 (msk, aampower): the click did not open the list: once more
+                page.keyboard.press("Escape"); page.wait_for_timeout(300)
+                _click(btn, page); page.wait_for_timeout(400)
+                opts = _open_options(page)
             note_options(job, label, opts)
             if hear:  # 12-21 (extraspace): an answer no option matches falls back to the 12-12 order, as in the prompt widget
                 i = pick_hear([t for t, _ in opts], str(ans) if ans else None)

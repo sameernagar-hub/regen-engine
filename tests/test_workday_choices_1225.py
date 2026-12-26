@@ -111,6 +111,32 @@ def test_a_short_degree_name_is_matched_only_when_it_is_the_same_degree(texts, m
     assert W.degree_option(opts, "education-4--fieldOfStudy", order, EDU) is None
 
 
+def test_a_dropdown_whose_first_click_did_nothing_is_opened_again(page, monkeypatch):
+    page.set_content("""<div data-automation-id='formField-w'><label for=w>Have you worked for Acme?*</label>
+<button id=w aria-haspopup=listbox aria-label='Have you worked for Acme? Select One Required'>Select One</button></div><div id=l></div>
+<script>(() => { let n = 0; const b = document.getElementById('w'), l = document.getElementById('l');
+b.onclick = () => { if (++n < 2) return; l.innerHTML = '<div role=option>Yes</div><div role=option>No</div>'; };
+l.onclick = e => { b.innerText = e.target.innerText; l.innerHTML = ''; }; })();</script>""")
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "No")
+    assert W.fill_page(page, {"name": "x"}, lambda s: None) == []
+    assert page.inner_text("#w") == "No"
+
+
+IF = "If yes to require sponsorship: "
+
+
+@pytest.mark.parametrize("q, want", [
+    (IF + "Do you have an approved I-140 from a previous employer?", "No"), (IF + "Is there a Max-out Date?", "No"),
+    ("Do you have an approved I-140?", "No"), ("Has an I-140 been filed for you?", "No"),
+    ("Will you now or in the future require sponsorship (H-1B, I-140, green card)?", None),
+    ("Do you require sponsorship, for example an I-140 petition?", None), ("Do you require sponsorship now or in the future?", None)])
+def test_a_visa_follow_up_is_not_the_sponsorship_question(monkeypatch, q, want):
+    monkeypatch.setattr(R, "P", {**R.P, "held_h1b": "No", "active_immigration_case": "No"})
+    assert R.petition_answer(q) == want
+    if want:
+        assert R.answer_for(q, {}) == want
+
+
 BOXES = """<fieldset data-automation-id='formField-status'><legend>Please check one of the boxes below:*</legend>
 <div><input type=checkbox id=a required><label for=a>Yes, I have a disability, or have had one in the past</label></div>
 <div><input type=checkbox id=b required><label for=b>No, I do not have a disability and have not had one in the past</label></div>

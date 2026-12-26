@@ -712,6 +712,9 @@ def _rule_answer(label, extra):
     l = " ".join(label.split()).lower()
     if UNRESTRICTED_Q.search(l) and P.get("unrestricted_work_authorization") and not OPEN_Q.search(l):
         return P["unrestricted_work_authorization"]  # 12-24: beats broad saved answers, see safety.UNRESTRICTED
+    pet = petition_answer(label)
+    if pet and not any(re.search(p, l, re.I) for p in extra):
+        return pet
     if LONG_TERM_Q.search(l) and P.get("authorized_without_sponsorship_long_term") and not OPEN_Q.search(l):
         return P["authorized_without_sponsorship_long_term"]  # 12-10: beats broad saved answers, see LONG_TERM_Q
     fc = FOREIGN_WORK_Q.search(l)
@@ -910,6 +913,17 @@ def area_answer(label):
 
 # 12-25: a bare "Nationality" box got a drafted resume paragraph. The whole label has to be that question: a sentence that
 # only mentions the word (dual nationality, a spouse's, an equal-opportunity line) is not.
+# 12-25 (archwell): "If yes to require sponsorship: Do you have an approved I-140?" got Yes from the sponsorship rule
+PETITION_Q = re.compile(r"^(do|did|have|has|had|is|are|was|were)\b(?!.*\b(sponsor|require|need)).*(?P<case>\bi-?140\b|\bgreen card (petition|process)\b)"
+                        r"|^(do|is|have|has)\b(?!.*\b(sponsor|require|need)).*(?P<h1b>\bmax-?\s?out\b)", re.I)
+
+
+def petition_answer(label):
+    """Yes/No for a visa follow-up about an existing petition (I-140, H-1B max-out date) from the presets, else None."""
+    m = PETITION_Q.search(re.sub(r"^\W*if (yes|so|you)\b[^:?]*[:,]\s*", "", " ".join(label.split()), flags=re.I))
+    return P.get("active_immigration_case" if m.group("case") else "held_h1b") if m else None
+
+
 NATIONALITY_Q = re.compile(r"^\W*((what is|please (enter|select|state|provide|indicate)) )?(your )?((current|primary) )?"
                            r"(country of )?nationality( ?[/(] ?(citizenship|country( of citizenship)?) ?\)?)?\W*$", re.I)
 
