@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-25 - Nationality
+
+- `engine/apply/runner.py`, `tests/test_nationality_1225.py`: a field that is only "Nationality" takes the `citizenship_country` preset. Why: a form received a resume paragraph there. Verify: `python -m pytest tests/test_nationality_1225.py`.
+
 ## [Unreleased] - 2026-12-25 - Relocation to a named place, container memory
 
 - `engine/apply/runner.py`, `tests/test_relocation_1225.py`: "Would you require relocation to <city>?" is Yes for a place away from home and No for the home metro or state. Questions about relocation assistance keep their preset. Why: the assistance rule answered No for Irvine. Verify: `python -m pytest tests/test_relocation_1225.py`.

@@ -691,6 +691,8 @@ def _rule_answer(label, extra):
     age = re.search(r"\byears?( of)? (age|old)\b|\b(18|eighteen|21) years?,? or (older|over|above)\b", l)
     if not age and YEARS_YN.search(" ".join(label.split())) and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return years_yesno(label)  # yes/no, never the "years of experience" number; None -> you (a saved answer wins)
+    if NATIONALITY_Q.search(l) and P.get("citizenship_country") and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
+        return P["citizenship_country"]
     move = relocation_needed(label)
     if move and not any(re.search(p, l, re.I) for p, _ in list(extra.items()) + BANK):
         return move
@@ -848,6 +850,12 @@ def area_answer(label):
     if not m:
         return None
     return P.get("based_in_bay_area") if HOME_METRO.search(m.group(5)) else P.get("based_in_other_city")
+
+
+# 12-25: a bare "Nationality" box got a drafted resume paragraph. The whole label has to be that question: a sentence that
+# only mentions the word (dual nationality, a spouse's, an equal-opportunity line) is not.
+NATIONALITY_Q = re.compile(r"^\W*((what is|please (enter|select|state|provide|indicate)) )?(your )?((current|primary) )?"
+                           r"(country of )?nationality( ?[/(] ?(citizenship|country( of citizenship)?) ?\)?)?\W*$", re.I)
 
 
 # 12-25: "Would you require relocation to Irvine, CA?" asks whether you would have to move there, not whether you want
