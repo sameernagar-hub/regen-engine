@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-25 - Workday source list and disability boxes
+
+- `engine/apply/workday.py`, `tests/test_workday_choices_1225.py`: "How Did You Hear About Us?" finds its row again after scrolling, waits up to 6 s for the choice to show, and removes a choice that is not the one meant. Why: the list redraws while it scrolls, so forms got another board and stopped. Verify: `python -m pytest tests/test_workday_choices_1225.py`.
+- `engine/apply/workday.py`: "I do not want to answer" is no longer reported as a question when another box of its group is ticked. Why: it stopped finished disability pages. Verify: same tests.
+
 ## [Unreleased] - 2026-12-25 - Permanent work rights, years for a named tool or industry
 
 - `engine/safety.py`, `tests/test_named_years_1225.py`: "without sponsorship (a US citizen or Permanent Resident)" takes the `unrestricted_work_authorization` preset, and the check before submit stops a Yes. Why: one form got a false Yes. A list that also names OPT, an EAD or "otherwise authorized" is unchanged.

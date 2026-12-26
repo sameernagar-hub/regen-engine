@@ -438,6 +438,9 @@ def pick_listed(texts, want):
     return starts[0] if len(starts) == 1 else None
 
 
+# true when the nearest block holding other checkboxes already has a ticked one
+ANSWERED_GROUP = """e => { let n = e.parentElement; for (let i = 0; i < 8 && n; i++, n = n.parentElement) {
+    const o = [...n.querySelectorAll('input[type=checkbox]')].filter(x => x !== e); if (o.length) return o.some(x => x.checked); } return false; }"""
 UNLISTED = re.compile(r"^\W*(other|unlisted|not listed|(my )?(school|university|college|institution)( or university)?( is)? not (listed|found)|"
                       r"other[ ,(-]+.{0,40}(school|university|college|institution|not listed).*)\W*$", re.I)
 
@@ -455,6 +458,56 @@ def pick_unlisted(page, inp, log=lambda s: None):
         if hit:
             hit[0].click(); page.wait_for_timeout(600)
             return hit[1]
+    return None
+
+
+def _listed(page):
+    """[(handle, text)] of the open list's options, without the chips of values already chosen elsewhere on the page."""
+    out = []
+    for o in page.query_selector_all(OPTIONS):
+        try:
+            if not o.evaluate("e => !!e.closest(\"[data-automation-id='selectedItemList'], [data-automation-id='selectedItem']\")"):
+                out.append((o, (o.inner_text() or "").strip()))
+        except Exception:
+            continue  # redrawn while it was read
+    return out
+
+
+def choose_hear(page, box, want, log):
+    """Browse the source list level by level; returns the chosen text once its chip shows, else None. 12-25 (lnw, spscommerce):
+    the list redraws its rows while it scrolls, so the click landed on another board ("djnni (Kyiv)") and its late chip was
+    read as nothing chosen. Now the row is scrolled first, found again by its text, and a chip with another text is removed."""
+    chip = lambda: box.query_selector(AID("selectedItem"))
+    for _ in range(4):
+        opts = _listed(page)
+        i = pick_hear([t for _, t in opts], want)
+        if i is None:
+            return None
+        text, before = opts[i][1], [t for _, t in opts]
+        opts[i][0].scroll_into_view_if_needed(timeout=3000)
+        page.wait_for_timeout(500)
+        row = next((o for o, t in _listed(page) if t == text), None)
+        if not row:
+            continue
+        row.click(timeout=5000)
+        for _ in range(20):  # up to 6 s: the chip, or the next level of the list
+            page.wait_for_timeout(300)
+            if chip():
+                break
+            now = [t for _, t in _listed(page)]
+            if now and now != before:
+                break
+        got = chip()
+        if got:
+            name = (got.inner_text() or "").strip()
+            if _plain(name) == _plain(text):
+                return text
+            log(f"   ? source list chose '{name[:40]}' instead of '{text[:40]}'; removed")
+            charm = got.query_selector(AID("DELETE_charm"))
+            if not charm:
+                return None
+            charm.click(timeout=3000); page.wait_for_timeout(600)
+            box.click(); page.wait_for_timeout(800)
     return None
 
 
@@ -500,10 +553,16 @@ def fill_prompts(page, job, log):
             done = bool(chip and want and not hear and _plain(chip.inner_text()) == _plain(want))
             if done:
                 log(f"   . {label[:60]} -> {str(want)[:30]}")
-            for _ in range(0 if done else 3):  # categories expand one level at a time
+            if hear and not done:
+                name = choose_hear(page, box, want, log)
+                if name:
+                    done = True
+                    job["_answers"][-1][1] = name  # the proof records what was chosen
+                    log(f"   . {label[:60]} -> {name[:30]}")
+            for _ in range(0 if done or hear else 3):  # categories expand one level at a time
                 opts = page.query_selector_all(OPTIONS)
                 texts = [(o.inner_text() or "") for o in opts]
-                i = pick_hear(texts, want) if hear else pick_listed(texts, want)
+                i = pick_listed(texts, want)
                 if i is None:
                     break
                 opts[i].click(); page.wait_for_timeout(600)
@@ -765,6 +824,8 @@ def fill_page(page, job, log):
                     raise
                 continue  # an optional opt-in that will not tick stays unticked: the job goes on
             job.setdefault("_answers", []).append([label[:200], "checked"])
+        elif self_id.REFUSAL.search(label) and box.evaluate(ANSWERED_GROUP):
+            continue  # 12-25 (ringcentral, integritymarketing): "I do not want to answer" beside the ticked answer is no question
         elif _required(box):
             missing.append(label[:MAX_Q])
     return [m for m in missing if not not_a_question(m)]

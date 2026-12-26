@@ -1,0 +1,63 @@
+"""12-25: the two Workday stops (source list, "I do not want to answer"), rebuilt from the saved pages."""
+import pytest
+
+from engine.apply import runner as R
+from engine.apply import workday as W
+from tests.test_workday_forms_1223 import page  # noqa: F401  (the shared browser fixture)
+
+# Two levels, rows that move when the list scrolls, and a chip that comes late (as on lnw and spscommerce).
+LIST = """<div data-automation-id='formField-phone'><ul data-automation-id='selectedItemList'><li data-automation-id='selectedItem' role=option>Job Board (+1)</li></ul></div>
+<div data-automation-id='formField-source'><label for='source--source'>How Did You Hear About Us?*</label>
+<div data-automation-id='multiSelectContainer' id=box><input id='source--source'></div></div>
+<div id=list style='height:60px;overflow:auto'></div>
+<script>(() => {
+const TOP = ['Agency', 'Employee Referral', 'Job Board'], SUB = ['BuiltIn', 'CareerBuilder', 'Circa', 'djnni (Kyiv)', 'Glassdoor', 'Indeed', 'Other Job Board'];
+const list = document.getElementById('list'), box = document.getElementById('box'); let moved = false, wrong = WRONG;
+function draw(rows) { list.innerHTML = rows.map(t => `<div data-automation-id=promptOption style='height:30px'>${t}</div>`).join(''); }
+box.onclick = () => { if (!box.querySelector('[data-automation-id=selectedItem]') && !list.children.length) draw(TOP); };
+list.onscroll = () => { if (!moved && list.children.length > 3) { moved = true;
+  const t = [...list.children].map(e => e.innerText), last = t.pop(); t.splice(4, 0, last); [...list.children].forEach((e, i) => e.innerText = t[i]); } };
+list.onclick = e => { const t = e.target.innerText; if (t === 'Job Board') { setTimeout(() => draw(SUB), 900); return; }
+  const name = wrong ? 'djnni (Kyiv)' : t; wrong = false; list.innerHTML = '';
+  setTimeout(() => { box.insertAdjacentHTML('beforeend', `<div data-automation-id=selectedItem>${name}<b data-automation-id=DELETE_charm>&#8203;x</b></div>`);
+    const c = box.querySelector('[data-automation-id=DELETE_charm]'); c.innerText = ''; c.style.cssText = 'display:inline-block;width:9px;height:9px';
+    c.onclick = ev => { ev.stopPropagation(); c.parentNode.remove(); }; }, 1500); };
+})();</script>"""
+
+
+@pytest.mark.parametrize("wrong", ["false", "true"])
+def test_the_source_list_ends_on_the_board_that_was_meant(page, monkeypatch, wrong):
+    page.set_content(LIST.replace("WRONG", wrong))
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "Company careers website")
+    job = {"name": "x"}
+    assert W.fill_prompts(page, job, lambda s: None) == []
+    assert page.inner_text("#box [data-automation-id=selectedItem]").strip() == "Other Job Board"
+    assert job["_answers"] == [["How Did You Hear About Us?", "Other Job Board"]]
+
+
+def test_a_source_list_with_only_people_stays_open(page, monkeypatch):
+    page.set_content(LIST.replace("WRONG", "false").replace("'Job Board']", "'Recruiter']"))
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "Company careers website")
+    assert W.fill_prompts(page, {"name": "x"}, lambda s: None) == ["How Did You Hear About Us?"]
+    assert "Recruiter" in page.inner_text("#list") and not page.query_selector("#box [data-automation-id=selectedItem]")
+
+
+BOXES = """<fieldset data-automation-id='formField-status'><legend>Please check one of the boxes below:*</legend>
+<div><input type=checkbox id=a required><label for=a>Yes, I have a disability, or have had one in the past</label></div>
+<div><input type=checkbox id=b required><label for=b>No, I do not have a disability and have not had one in the past</label></div>
+<div><input type=checkbox id=c required><label for=c>I do not want to answer</label></div></fieldset>"""
+
+
+def test_the_refusal_box_beside_a_ticked_answer_is_no_question(page, monkeypatch):
+    monkeypatch.setattr(R, "answer", lambda *a, **k: None)
+    monkeypatch.setitem(R.P, "self_disability", "No")
+    page.set_content(BOXES)
+    assert W.fill_page(page, {"name": "x"}, lambda s: None) == []
+    assert [page.is_checked(s) for s in ("#a", "#b", "#c")] == [False, True, False]
+
+
+def test_the_refusal_box_is_still_reported_when_nothing_is_ticked(page, monkeypatch):
+    monkeypatch.setattr(R, "answer", lambda *a, **k: None)
+    monkeypatch.setitem(R.P, "self_disability", "")
+    page.set_content(BOXES)
+    assert "I do not want to answer" in W.fill_page(page, {"name": "x"}, lambda s: None)
