@@ -4,6 +4,12 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-26 - Any employer, Field of Study, open to relocating
+
+- `engine/safety.py`, `tests/test_any_employer_1226.py`: "authorized to work for any employer in the US" is Yes on a time-limited work permit (the user's decision); wordings that say permanent, unrestricted or indefinite stay No. Why: the check before submit blocked the Yes. Verify: `python -m pytest tests/test_any_employer_1226.py`.
+- `engine/apply/workday.py`, `tests/test_field_of_study_1226.py`: Field of Study takes the listed name of the same field ("Computer and Information Science" for "Computer Science"), never a neighbouring field. Why: schools without the short name stopped every form there. Verify: `python -m pytest tests/test_field_of_study_1226.py`.
+- `engine/apply/runner.py`, `tests/test_relocation_open_1226.py`: "If you are not located in that area, are you open to relocation?" is about the move, so it takes the relocation preset. Why: the area rule answered No over the preset and any saved answer. Verify: `python -m pytest tests/test_relocation_open_1226.py`.
+
 ## [Unreleased] - 2026-12-25 - Workday source list and disability boxes
 
 - `engine/apply/workday.py`, `tests/test_workday_choices_1225.py`: "How Did You Hear About Us?" finds its row again after scrolling, waits up to 6 s for the choice to show, and removes a choice that is not the one meant. It waits up to 12 s for the list to open, scrolls through all of it before choosing, never types a search there, and logs an error instead of hiding it. Why: the list redraws while it scrolls and a search takes its nearest match, so forms got another board and stopped. Verify: `python -m pytest tests/test_workday_choices_1225.py`.

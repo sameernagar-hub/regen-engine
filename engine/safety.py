@@ -98,7 +98,10 @@ def check_rate(company, max_per_day=None, max_per_company=3):
 
 # 12-14: authorization questions that are really "no sponsorship now or later" (OPT: needs it later), whatever the wording.
 # Shared by the runner (answer) and the airbag below (a Yes here stops the submit).
-SPONSOR_AWARE = (r"authori[sz]ed to work.{0,120}(for any employer|without (any )?restrictions?|unrestricted|indefinite)"
+# 12-26 (user, Akuna): plain "authorized to work for any employer in the US" is Yes on OPT, which is not tied to one
+# employer. It stays No when the question also asks for permanent, unrestricted, indefinite or sponsor-free-forever rights.
+SPONSOR_AWARE = (r"authori[sz]ed to work.{0,120}(without (any )?restrictions?|unrestricted|indefinite)"
+                 r"|authori[sz]ed to (?=.{0,160}\bpermanent)(work|permanent).{0,120}for any employer"
                  r"|(do|does|will) not (offer|provide) (visa |employment )?sponsorship.{0,160}authori[sz]ed"
                  r"|authori[sz]ed.{0,160}\bindefinite\b.{0,60}sponsorship"
                  r"|without .{0,30}(current or future|or future|future).{0,30}sponsorship")

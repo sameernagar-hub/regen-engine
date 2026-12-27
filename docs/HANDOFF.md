@@ -1,3 +1,18 @@
+# Handoff: 2026-12-26 CLEAN STOP 21:52 (user asked, at 23% of the 5-hour usage window)
+
+- Run: about 19:25 to 21:52, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 47 (Greenhouse 33, Ashby 9, Workday 5); answered by engine 22, shadow 18, desk 5, user 2. Verified total 1,209 -> 1,256 (previous total plus today's 47).
+- Final statuses today: SKIPPED 113, SUBMITTED 47, NEEDS YOU 26, FAILED 12, ERROR 3, FLAGGED 3. Outcome events: 24 confirmations, 3 rejections. No OA, interview or offer.
+- Shipped in this commit: any employer, Field of Study, open to relocating (see CHANGELOG). 982 tests pass. In the image; only the desk ran it. Applier, pipeline and the rest still ran the earlier image: recreate all containers at the next start.
+- Correction: one Workday application (abercrombie) was sent after the relocation fix but most likely still said No: a trial fill had saved that page in the Workday draft, and the final fill did not answer it again.
+- Correction: the desk was stopped in the middle of a form (Caterpillar, not submitted). A `.taken` file in desk/inbox is removed as soon as a job is claimed, so its absence does not show the desk is idle. Use the desk heartbeat (state "filling" / "pacing") before a restart or stop.
+- Workday requests since 12-24 with no result, no place in line and no hold: 10 records, 9 jobs (Caterpillar, everestre, snapchat, thomsonreuters, bakertilly DevSecOps Engineer II, kla, carislifesciences, litera, broadridge). Some may have been lost at a restart; the cause of each is not checked.
+- Waiting: 38 Workday requests, 2 answered batches in batches/inbox, about 446 older open postings in the queue as `lead:backfill`. One Greenhouse job (Future) timed out waiting for its email code. Lever is held: its CAPTCHA stops every form.
+- Open, needs a code fix (ask first): a saved Workday draft keeps old answers and the record does not show them; a job in hand is lost when the desk stops; "authorized to work permanently" should be No; 21 old resume specs fail `skill_line_text:ai`.
+- Crew tokens: Captain 161k + 161k, Shadow aide about 110k, Scout 81k, OA hunter 57k, about 570k in all, about 12k per submission. Spreader, Lookout and Treasurer did not run. The main session is not included.
+- Next: recreate all containers with the full env, read Caterpillar's full relocation question before sending it, then work the Workday line and the older postings.
+
+---
 # Handoff: 2026-12-25 CLEAN STOP 19:33 (user asked, at 65% of the 5-hour usage window)
 
 - Run: about 16:28 to 19:33, gear 3, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.

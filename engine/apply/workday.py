@@ -457,6 +457,18 @@ def pick_listed(texts, want):
     return starts[0] if len(starts) == 1 else None
 
 
+# 12-26 (nba, abercrombie, omnissa): these lists have no "Computer Science"; the same field is listed as "Computer and
+# Information Science". Same field under another name only, never a neighbour (Computer Engineering, Information Systems).
+SAME_FIELD = {"computer science": {"computer sciences", "computer and information science", "computer and information sciences",
+                                   "computer information science", "computer information sciences", "science computer science"}}
+
+
+def same_field(texts, want):
+    """Index of the listed field of study that is `want` under another name, else None."""
+    names = SAME_FIELD.get(_plain(want), set())
+    return next((i for i, t in enumerate(texts) if _plain(t) in names), None)
+
+
 # true when the nearest block holding other checkboxes already has a ticked one
 ANSWERED_GROUP = """e => { let n = e.parentElement; for (let i = 0; i < 8 && n; i++, n = n.parentElement) {
     const o = [...n.querySelectorAll('input[type=checkbox]')].filter(x => x !== e); if (o.length) return o.some(x => x.checked); } return false; }"""
@@ -648,9 +660,23 @@ def fill_prompts(page, job, log):
             if want and inp and not hear:
                 inp.fill(re.sub(r"\s*\(.*", "", str(want))[:60]); page.keyboard.press("Enter"); page.wait_for_timeout(1200)
             chip = box.query_selector(AID("selectedItem"))  # 12-23: Enter selects a sole match by itself
-            done = bool(chip and want and not hear and _plain(chip.inner_text()) == _plain(want))
+            got = (chip.inner_text() or "").strip() if chip else ""
+            done = bool(chip and want and not hear and _plain(got) == _plain(want))
+            study = edu and re.search(r"--(field|major)", inner_id, re.I)
+            if study and not done:  # 12-26: the list's own name for the same field, already selected or still to pick
+                if not chip:
+                    rows = _listed(page)
+                    i = pick_listed([t for _, t in rows], want)
+                    i = same_field([t for _, t in rows], want) if i is None else i
+                    if i is not None:
+                        rows[i][0].click(); page.wait_for_timeout(600)
+                        chip = box.query_selector(AID("selectedItem"))
+                        got = (chip.inner_text() or "").strip() if chip else ""
+                done = bool(chip and (_plain(got) == _plain(want) or same_field([got], want) is not None))
+                if done:
+                    job["_answers"][-1][1] = got  # the proof records what was chosen
             if done:
-                log(f"   . {label[:60]} -> {str(want)[:30]}")
+                log(f"   . {label[:60]} -> {(got or str(want))[:40]}")
             if hear and not done:
                 name = choose_hear(page, box, want, log)
                 if name:

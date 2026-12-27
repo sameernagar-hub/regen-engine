@@ -902,11 +902,17 @@ HOME_METRO = re.compile(r"bay area|san jose|silicon valley|san francisco|sf\b|so
 AREA_Q = re.compile(r"(currently )?(based|located|living|reside|live) (in|near|within) (the )?(?!u\.?s|united states|us\b)([a-z .,/&-]{2,60}?) (area|region|metro|metropolitan)", re.I)
 
 
+# 12-26 (abercrombie, tennr, interface-ai): "If you are not currently located in that area, are you open to relocation?" asks
+# about the move, not where you live: the area rule answered No over the preset and any saved answer.
+RELOCATE_WILLING = re.compile(r"\b(open|willing|able|prepared|ready|happy|consider\w*|commit\w*)\b.{0,40}\b(relocat|mov(e|ing) (to|there|here)\b)", re.I)
+
+
 def area_answer(label):
     """"Are you currently based in the <metro> area?" -> presets: based_in_bay_area for the user's own metro,
     based_in_other_city for any other one. Never a guess beyond those two presets."""
-    m = AREA_Q.search(" ".join((label or "").split()))
-    if not m:
+    l = " ".join((label or "").split())
+    m = AREA_Q.search(l)
+    if not m or RELOCATE_WILLING.search(l):
         return None
     return P.get("based_in_bay_area") if HOME_METRO.search(m.group(5)) else P.get("based_in_other_city")
 
