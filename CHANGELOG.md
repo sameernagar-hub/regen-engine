@@ -4,6 +4,11 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-28 - Relocation need, follow-up boxes, code mail for dashed employer names
+
+- `engine/apply/runner.py`: "I will need relocation" follows the job's location (Yes outside the Bay Area, No in it or remote, yours when unknown); a bare "Please specify" is never drafted from the resume; "From where do you intend to work?" takes the home city. Why: a wrong No and resume text in follow-up boxes. Verify: `python -m pytest tests/test_form_fixes_1228.py`.
+- `engine/apply/codes.py`: the code mail's company matches any leading " - " part of the job name. Why: an employer name containing " - " never got its code. Verify: same test file.
+
 ## [Unreleased] - 2026-12-26 - Any employer, Field of Study, open to relocating
 
 - `engine/safety.py`, `tests/test_any_employer_1226.py`: "authorized to work for any employer in the US" is Yes on a time-limited work permit (the user's decision); wordings that say permanent, unrestricted or indefinite stay No. Why: the check before submit blocked the Yes. Verify: `python -m pytest tests/test_any_employer_1226.py`.

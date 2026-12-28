@@ -24,7 +24,7 @@ def waiting(workspace=None):
         for f in sorted(os.listdir(d)):
             if f.endswith(".wait") and not os.path.exists(os.path.join(d, f[:-5] + ".txt")):
                 first = open(os.path.join(d, f), encoding="utf-8", errors="replace").read().splitlines()[:1]
-                out.append((f[:-5], (first[0] if first else "").split(" - ")[0]))
+                out.append((f[:-5], first[0] if first else ""))
     return out
 
 
@@ -52,13 +52,16 @@ def match(codes, workspace=None):
     # oldest waiter first; each code goes to one job only, and a job never gets a code it already bounced
     # (two applications to one company wait at once: Gmail may thread both codes, so the order alone can't be trusted)
     for slug, company in sorted(waiting(workspace), key=lambda w: os.path.getmtime(os.path.join(d, w[0] + ".wait"))):
-        want = _norm(company) or _norm(slug.split("_")[0])
+        # an employer name can hold " - " itself ("Acme Early Career - North America 2027 - Engineer"): any leading
+        # part of the job name may be the company the mail names
+        parts = company.split(" - ")
+        want = {_norm(" - ".join(parts[:i])) for i in range(1, len(parts) + 1)} - {""} or {_norm(slug.split("_")[0])}
         tried_f = os.path.join(d, slug + ".tried")
         tried = set(open(tried_f).read().split()) if os.path.exists(tried_f) else set()
         since = os.path.getmtime(os.path.join(d, slug + ".wait"))
         if tried:
             since -= 600  # a re-wait after a bounced code: the right code arrived before this .wait was rewritten
-        hit = next((c for c in reversed(codes) if _norm(c.get("company")) == want and re.fullmatch(r"[A-Za-z0-9]{8}", c.get("code", ""))
+        hit = next((c for c in reversed(codes) if _norm(c.get("company")) in want and re.fullmatch(r"[A-Za-z0-9]{8}", c.get("code", ""))
                     and c["code"] not in tried and c["code"] not in written.values() and fresh(c, since)), None)
         if hit:
             open(os.path.join(d, slug + ".txt"), "w").write(hit["code"])

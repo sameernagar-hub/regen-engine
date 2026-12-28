@@ -270,6 +270,7 @@ RULES = [
     (r"^city$", P["city"]), (r"^state$", P["state"]),
     (r"previously worked (at|for)|worked at .{0,30} (before|previously)", P.get("previous_employer_of_company")),
     (r"processing of personal data|personal data|ai policy|data privacy|privacy notice|candidate privacy|(authori[sz]e|consent).{0,80}(use|process|store|retain).{0,40}(information|data)", "__ACK__"),
+    (r"from where (do|will|would) you .{0,20}work|where (do|will) you (intend|plan) (to work|on working)", f"{P['city']}, {P['state']}"),
     (r"relocation assistance|require relocation|need relocation", P.get("needs_relocation_assistance")),
     (r"accept the (listed )?salary|comfortable with the (salary|pay|compensation) range", P.get("accept_posted_salary_range")),
     (r"at least 18|18 years of age|over 18", P.get("over_18")),
@@ -953,6 +954,30 @@ def relocation_needed(label):
     return "No" if home else "Yes"
 
 
+# 12-28: "I will need relocation to work on-site." (Austin) got "No". With no place in the question, the
+# need follows the job's own location. Help with the move (assistance, package, stipend) is a different question.
+NEED_MOVE_Q = re.compile(r"\b(i|you)\b[^.?!]{0,30}\b(need|require)s? (a |to )?relocat(e|ion)\b", re.I)
+NOT_A_PLACE = re.compile(r"assist|support|package|reimburs|stipend|sponsor|benefit|\bpaid\b", re.I)
+CITY_STATE = re.compile(r"[A-Za-z][A-Za-z .'-]+, *(?!US\b)([A-Z]{2}\b|(?i:alabama|arizona|colorado|connecticut|florida|georgia|illinois|"
+                        r"indiana|maryland|massachusetts|michigan|minnesota|missouri|nevada|new jersey|new mexico|new york|north carolina|"
+                        r"ohio|oregon|pennsylvania|tennessee|texas|utah|virginia|washington|wisconsin)\b)")
+
+
+def needs_move(label):
+    l = " ".join((label or "").split())
+    return bool(NEED_MOVE_Q.search(l)) and not (NOT_A_PLACE.search(l) or RELOCATE_WILLING.search(l))
+
+
+def relocation_by_job(location):
+    """"No" for a Bay Area or remote job, "Yes" for a named city elsewhere, None when the location does not say."""
+    loc = " ".join((location or "").split())
+    if P.get("based_in_bay_area") != "Yes" or not loc:
+        return None
+    if re.search(r"\bremote\b", loc, re.I) or re.search(BAY_AREA, loc, re.I) or HOME_METRO.search(loc):
+        return "No"
+    return "Yes" if CITY_STATE.search(loc) else None
+
+
 # 10-17: "Why Nox Metals? Please do not use AI." got a Fact Bank draft. Machine-assembled text is not what was asked for.
 NO_AI_Q = re.compile(r"(do not|don.t|please don.t|without( using)?|no) (use )?(ai|a\.i\.|chat ?gpt|llms?|generative ai|ai tools)\b", re.I)
 LIVE_ONLY = re.compile(r"^[^.?!]{0,40}\b(during|in|for) (your |the |any |our )?(live\b|real-?time|(technical |video |phone )?(interviews?|assessments?)\b)", re.I)
@@ -986,6 +1011,7 @@ def ai_allowed(label):
 
 # a follow-up to a question answered just before it. 12-09: "If you answered <Company> Employee, ... or Other, please
 # specify here" got a drafted paragraph
+BARE_FOLLOWUP = re.compile(r"^\W*(if (yes|so|other|applicable)\W+)?(please )?(specify|explain|elaborate|describe)( here| below| further)?\W*$", re.I)
 IF_YES_Q = re.compile(r"\W*if (yes|so|applicable|other|you (answered|selected|chose|checked|picked))\b", re.I)
 
 
@@ -1090,7 +1116,12 @@ def _answer(label, job, field=None):
         return "__DECLINE__"  # 11-22: "What is your current age?" got a drafted job title; age is never drafted
     if IF_YES_Q.match(label) and not answer_for(label, job.get("extra", {})):
         return None  # 10-18: "If yes, please provide your LDAP." (after a No) got a drafted paragraph: a follow-up stays blank
+    if needs_move(label) and not relocation_needed(label) and not any(
+            re.search(p, " ".join(label.split()), re.I) for p in list(job.get("extra") or {}) + [b[0] for b in BANK]):
+        return relocation_by_job(job.get("_location") or job.get("location"))  # unknown: yours, never guessed
     ans = answer_for(label, job.get("extra", {}))
+    if BARE_FOLLOWUP.match(label):
+        return ans  # 12-28: "Please specify" depends on the question before it: never a draft from the resume
     if ans is None:
         ans = job_status_answer(label)
     if PRIVACY_NOTICE.search(label) and len(label) > 150 and ans is None and not re.search(r"arbitrat|text messag|\bsms\b", label, re.I):
@@ -2268,6 +2299,7 @@ def fill_gh(page, job, log):
             except Exception as e: log(f"  ! phone country: {str(e)[:160]}")
     yield from fill_employment(page, log)
     loc = page.evaluate("() => (document.querySelector('.job__location, .location') || {}).innerText || ''").strip()
+    job["_location"] = loc
     seen = set()
     for f in page.query_selector_all(".field-wrapper, fieldset, .checkbox, [class*=demographic] .select, .eeoc__question, .eeoc__question__wrapper, .education--form .select__container, .education--form .text-input-wrapper"):
         key = f.evaluate(GH_FIELD_KEY)
