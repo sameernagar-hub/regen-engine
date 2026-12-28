@@ -49,3 +49,20 @@ def test_code_normal_and_other_employer(tmp_path):
     _wait(tmp_path, "redwood_1", "Redwood Materials - Engineer")
     assert codes.match([{"company": "Redwood", "code": "abcd1234"}], str(tmp_path)) == {}
     assert list(codes.match([{"company": "Redwood Materials", "code": "abcd1234"}], str(tmp_path))) == ["redwood_1"]
+
+
+def test_sponsor_free_later_wordings_share_one_rule():
+    from engine import safety
+    pre = {"needs_sponsorship_now_or_future": "Yes", "authorized_without_sponsorship": "Yes", "work_authorized_us": "Yes",
+           "authorized_without_sponsorship_long_term": "No"}
+    for q in ("I am authorized to work in the United States and do not require current or future visa sponsorship.",
+              "Are you legally authorized to work in the United States without employer-sponsored visa support now or in the future?",
+              "Are you able to work in the US without requiring immigration support now or in the future?"):
+        assert safety.check_answers([[q, "No"]], pre) == []
+        assert safety.check_answers([[q, "Yes"]], pre), q
+    for q in ("Will you now or in the future require visa sponsorship?", "Are you legally authorized to work in the United States?",
+              "Do you now or in the future require immigration support or visa sponsorship to continue working in the United States?",
+              "Do you require sponsorship to work in the United States now or in the future?",
+              "Are you authorized to work in the United States without sponsorship now?"):
+        assert safety.check_answers([[q, "Yes"]], pre) == []
+        assert safety.check_answers([[q, "No"]], pre), q

@@ -100,11 +100,19 @@ def check_rate(company, max_per_day=None, max_per_company=3):
 # Shared by the runner (answer) and the airbag below (a Yes here stops the submit).
 # 12-26 (user, Akuna): plain "authorized to work for any employer in the US" is Yes on OPT, which is not tied to one
 # employer. It stays No when the question also asks for permanent, unrestricted, indefinite or sponsor-free-forever rights.
+_HELP = r"(sponsor\w*|visa support|immigration (support|assistance)|employer support)"
+_LATER = r"\b(future|at any (time|point)|ever|later)\b"
+_NO_HELP = (r"\b(authori[sz]ed|eligible|able|permitted|legally|right|work)\b.{0,160}"
+            r"\b(without|(do|does|will|would) not (now )?(need|require)|not (needing|requiring))\b")
 SPONSOR_AWARE = (r"authori[sz]ed to work.{0,120}(without (any )?restrictions?|unrestricted|indefinite)"
                  r"|authori[sz]ed to (?=.{0,160}\bpermanent)(work|permanent).{0,120}for any employer"
                  r"|(do|does|will) not (offer|provide) (visa |employment )?sponsorship.{0,160}authori[sz]ed"
                  r"|authori[sz]ed.{0,160}\bindefinite\b.{0,60}sponsorship"
-                 r"|without .{0,30}(current or future|or future|future).{0,30}sponsorship")
+                 r"|without .{0,30}(current or future|or future|future).{0,30}sponsorship"
+                 # 12-28: "authorized ... without employer-sponsored visa support now or in the future" got Yes, and "authorized
+                 # ... and do not require current or future visa sponsorship", rightly No, was stopped as a "require" question
+                 r"|" + _NO_HELP + r".{0,100}" + _HELP + r".{0,100}" + _LATER +
+                 r"|" + _NO_HELP + r".{0,60}" + _LATER + r".{0,100}" + _HELP)
 
 # 12-24: "unrestricted work authorization" fell through to "authorized to work" -> Yes. Any wording that asks for
 # unrestricted / permanent work rights is answered by its own preset. A "will you require sponsorship" question is not one.
