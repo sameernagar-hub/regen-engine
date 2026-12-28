@@ -1,3 +1,17 @@
+# Handoff: 2026-12-28 CLEAN STOP 14:31 (80% of the 5-hour usage window)
+
+- Run: about 11:55 to 14:31, eco mode (gear 2 at most). Reset at the stop: gear N, cap 0, keywords off, stack stopped.
+- Submitted today: 90 (Greenhouse 60, Ashby 28, Workday 2); answered by engine 50, shadow 34, user 4, not logged 2. Verified total 1,256 -> 1,346 (previous total plus today's 90).
+- Final statuses today: SKIPPED 212, SUBMITTED 90, FAILED 27, NEEDS YOU 26, FLAGGED 1, ERROR 1. Outcome events: 66 confirmations, 11 rejections, 2 actions. One "interview" event is a misread thank-you mail: no interview or offer.
+- Shipped: 873cfee (relocation need follows the job's place, no resume text in follow-up boxes, code mail for dashed employer names) and 598db57 (one rule for sponsor-free-later wordings). 989 tests passed. In the image; applier, answers, supervisor and desk ran it. Recreate the other containers at the next start.
+- Correction: some sent applications held wrong answers: one sponsorship "No" today and eight older entries, one commuting-distance "Yes", one SQL "No", two source answers, two text boxes with resume lines, one untrue "how did you hear". The saved answers behind the sponsorship, SQL and source ones are fixed.
+- Correction: stopping the supervisor in mid-batch lost three email codes; all three were sent again. It reads the codes, so never stop it while a form waits.
+- Supply: a slow read of 123 Greenhouse boards (14 days back) gave no new job, then HTTP 429. The engine's own full scan of 9,893 boards kept about 6 jobs per pick. Queue 966, of which 817 Workday. Desk line 36.
+- Open, needs a code fix (ask first): race box that appears only after the Hispanic answer; one Workday sign-in page not opened by email; "commuting distance"; Ashby multi-select; some Yes / No button groups read as one option; job location missing for Ashby and Lever relocation questions; a "Transcript" box filled with a paragraph; a form that parks with no question named; Greenhouse 429s hidden by the scan; thank-you mails read as interviews.
+- Crew tokens: lookout 96k (S, over soft); scout 81k (S, over soft); shadow 76k (S, over soft); captain 199k (M, over soft); oa-hunter 58k (S, over soft); spreader 62k (S, over soft); captain 200k (M, over soft); mechanic 100k (M); captain 213k (M, over soft); captain 242k (M, over soft). Total 1331k, about 14k per submission (one Captain run was portfolio work, not applying). The main session is not included.
+- Next: recreate all containers with the full env, then find supply outside Greenhouse (Lever and Ashby early-career, QA, data, embedded at mid-size companies).
+
+---
 # Handoff: 2026-12-26 CLEAN STOP 21:52 (user asked, at 23% of the 5-hour usage window)
 
 - Run: about 19:25 to 21:52, gear 3, Role Keywords on, cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped.
