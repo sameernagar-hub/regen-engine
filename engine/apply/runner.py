@@ -201,7 +201,7 @@ RULES = [
     (r"which .{0,40}(location|office|site)s? .{0,30}(closest|nearest|near)", P.get("preferred_location")),
     (r"(currently )?(based|located|living|reside) in .{0,25}\b" + re.escape(P.get("city", "").lower() or "\x00") + r"\b", "Yes" if P.get("city") else None),  # B2: your own city (before the Bay Area rule)
     (r"are you (currently )?(based|located|living) in (the )?(" + BAY_AREA + r"|bay area|silicon valley|california)", P.get("based_in_bay_area")),
-    (r"are you (currently )?(based|located|living) in (?!(the )?(u\.?s\.?|us|usa|united|america|and)\b)[a-z][a-z .,]{1,30}\?", P.get("based_in_other_city")),  # another city: No (relocation is asked separately)
+    (r"are you (currently )?(based|located|living) in (?!(the )?(u\.?s\.?|us|usa|united|america|and)\b)[a-z][a-z .,]{1,30}\?(?!.*\b(open|willing|able|prepared|ready|happy)\b.{0,40}\brelocat)", P.get("based_in_other_city")),  # another city: No (relocation is asked separately)
     (r"(currently|now) (in|on) (a period of )?(stem )?(optional practical training|opt)\b|period of optional practical training", P.get("on_opt")),  # presets
     (r"degree in a (science, technology, engineering|stem)|stem (field|degree)", P.get("stem_degree")),  # presets (M.S. Computer Science)
     (r"able to begin a new opportunity|when (would|could) you (be able to )?(begin|start)", P.get("start_date")),
@@ -814,6 +814,16 @@ def place_into_yesno(pat, ans, label):
             and not re.match(r"(yes|no)\b", ans, re.I))
 
 
+def yesno_tail(label):
+    """The closing yes/no question of a label that opens with a statement ("We often work late. Are you ready for this?"),
+    else None. 12-29: only the start was read, so the question got a paragraph from the resume."""
+    parts = re.split(r"(?<=[.?!:])\s+", " ".join((label or "").split()))
+    last = parts[-1]
+    if len(parts) < 2 or not last.endswith("?") or not drafts.YESNO_SHAPE.search(last):
+        return None
+    return None if drafts.ASKS_STORY.search(last) or re.search(r"\b(any|some)thing\b", last, re.I) else last
+
+
 def autofill_yesno(label):
     """Yes/no questions no rule answered. Willingness (relocate, onsite, travel...) -> Yes, matching the presets'
     open-to-onsite stance. "Have you / do you have / did you" -> Yes only when a Fact Bank entry backs the claim
@@ -1030,7 +1040,9 @@ AGE_Q = re.compile(r"\b(current|your) age\b|\bhow old are you\b|\bdate of birth\
 # 11-23: a field only a human is told to leave blank ("If you're a human, leave this line blank") is a bot check. The
 # engine never works around one: it does not fill it AND does not submit; the job waits for the user (form filled).
 HUMAN_ONLY_Q = re.compile(r"if you('| a)re (a )?human,? (please )?leave (this|it)( line| field| box)? (blank|empty)|"
-                          r"leave (this|it)( line| field)? (blank|empty) if you('| a)re (a )?human|\bhoneypot\b", re.I)
+                          r"leave (this|it)( line| field)? (blank|empty) if you('| a)re (a )?human|\bhoneypot\b|"
+                          # 12-29: "Due to ... bot applications, ... type in the 9th word from the paragraph"
+                          r"\b(type|enter|write|provide|copy)\b.{0,30}\b(\d+(st|nd|rd|th)|first|second|third|fourth|fifth|last) word\b", re.I)
 
 
 MEMBERSHIP_Q = re.compile(r"member(ship)?s? (of|in)\b.{0,60}(organi[sz]ations?|associations?|societ|bod(y|ies))|"
@@ -1150,13 +1162,15 @@ def _answer(label, job, field=None):
         return None  # a file-upload control, not a question
     if ans is None and ADDR_BLANK.search(" ".join(label.split())):
         return None  # Line 2 / another country's box: left empty, never drafted or overridden (10-26)
+    tail = yesno_tail(label)
+    yes_no = bool(YESNO_Q.search(label) or tail)
     if ans is None and (override.on() or job.get("shadow")):  # Shadow: mode "always", or this job after two unanswered calls (engine/shadow.py)
         ans = override.answer(label, P)
         if ans is not None:
             job.setdefault("_drafted", []).append([" ".join(label.split())[:200], ans, ["shadow"]])
             return ans
         # never a paragraph into a yes/no question (10-17): those fall through to the Fact Bank yes/no autofill below
-        if not override.blocked(label) and DRAFT and not STATUS_Q.search(label) and not YESNO_Q.search(label):
+        if not override.blocked(label) and DRAFT and not STATUS_Q.search(label) and not yes_no:
             d = drafts.draft(label, job, fact_bank(), WORKSPACE, P, force=True)
             if d:
                 ans, fids = d
@@ -1165,10 +1179,10 @@ def _answer(label, job, field=None):
                 return ans
     if ans is None and DRAFT:
         # 12-11: a yes/no question never gets a drafted paragraph; the yes/no autofill (or you) answers it
-        d = None if YESNO_Q.search(label) else drafts.draft(label, job, fact_bank(), WORKSPACE, P)
+        d = None if yes_no else drafts.draft(label, job, fact_bank(), WORKSPACE, P)
         if d is None and AUTOFILL and not STATUS_Q.search(label):
-            ans = autofill_yesno(label)
-            if ans is None and not YESNO_Q.search(label):
+            ans = autofill_yesno(label) or (autofill_yesno(tail) if tail else None)
+            if ans is None and not yes_no:
                 d = drafts.draft(label, job, fact_bank(), WORKSPACE, P, force=True)
         if d:
             ans, fids = d
@@ -1491,6 +1505,16 @@ def letter_pdf(job, text):
     return out
 
 
+def ashby_refind(page, label):
+    """The field now on the page with exactly this label (its old handle was redrawn), else None."""
+    want = " ".join(label.split())
+    for f in page.query_selector_all(".ashby-application-form-field-entry, fieldset[class*=fieldEntry]"):
+        lab = f.query_selector("label, legend")
+        if lab and " ".join(lab.inner_text().split()).rstrip("*").strip() == want:
+            return f
+    return None
+
+
 def ashby_fields(page, job, log, first=True):
     """One pass over the visible Ashby fields. Required = a '*' in the label text, a [required] input, a 'required'
     label class, or a '*' drawn by CSS (seen 10-07: one board's asterisks were CSS-only, so blanks went to submit)."""
@@ -1549,6 +1573,11 @@ def ashby_fields(page, job, log, first=True):
                 job["_other_hear"] = ans
         except Exception as e:
             ok = False; log(f"  ! {label[:60]}: {e}")
+            again = ashby_refind(page, label) if "not attached" in str(e) else None
+            if again:  # 12-29: the page redrew the question while it was being answered
+                try:
+                    f = again; ok = yield from set_field(page, f, label, ans)
+                except Exception as e2: log(f"  ! {label[:60]} (again): {e2}")
         if not ok and req: missing.append(label[:MAX_Q]); note_field_options(page, job, label, f)
         yield  # checkpoint: the scheduler may switch jobs between fields
     return missing
@@ -1562,6 +1591,8 @@ def date_answer(label, ans, today=None):
     s = str(ans or "")
     m = re.fullmatch(r"\s*(\d{1,2})/(\d{1,2})/(\d{4})\s*", s)
     if m: return f"{int(m[1]):02d}/{int(m[2]):02d}/{m[3]}"
+    if re.search(r"graduat", label or "", re.I):  # 12-29: the exact day only when the user gave it
+        return date_answer("", P.get("graduation_date")) if P.get("graduation_date") else None
     if not re.search(r"start|available|availability|join|begin", label or "", re.I): return None
     w = re.search(r"(\d+)\s*weeks?", s, re.I); d = re.search(r"(\d+)\s*days?", s, re.I)
     days = int(w[1]) * 7 if w else int(d[1]) if d else 14 if re.search(r"immediate|asap|now", s, re.I) else None
@@ -2248,6 +2279,24 @@ def upload_doc(label):
     return p if os.path.exists(p) else None
 
 
+GH_FIELDS = (".field-wrapper, fieldset, .checkbox, [class*=demographic] .select, .eeoc__question, .eeoc__question__wrapper, .eeoc__question__wrapper .select, "
+             ".education--form .select__container, .education--form .text-input-wrapper")
+
+
+def gh_fields(page, seen, passes=3):
+    """Each Greenhouse field once, then the ones that appeared meanwhile. 12-29: the required race box is
+    drawn only after the Hispanic answer, so a list read once never held it."""
+    for n in range(passes):
+        if n: time.sleep(0.5)
+        new = False
+        for f in page.query_selector_all(GH_FIELDS):
+            key = f.evaluate(GH_FIELD_KEY)
+            if key in seen: continue
+            seen.add(key); new = True
+            yield f
+        if not new: return
+
+
 def fill_gh(page, job, log):
     url = gh_embed_url(job["url"])
     page.goto(url); page.wait_for_selector("#application-form, form", timeout=30000)
@@ -2301,10 +2350,7 @@ def fill_gh(page, job, log):
     loc = page.evaluate("() => (document.querySelector('.job__location, .location') || {}).innerText || ''").strip()
     job["_location"] = loc
     seen = set()
-    for f in page.query_selector_all(".field-wrapper, fieldset, .checkbox, [class*=demographic] .select, .eeoc__question, .eeoc__question__wrapper, .education--form .select__container, .education--form .text-input-wrapper"):
-        key = f.evaluate(GH_FIELD_KEY)
-        if key in seen: continue
-        seen.add(key)
+    for f in gh_fields(page, seen):
         lab_el = f.query_selector("label, legend")
         if not lab_el: continue
         label = lab_el.inner_text().strip(); req = "*" in label

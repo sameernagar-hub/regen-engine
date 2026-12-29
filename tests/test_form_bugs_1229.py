@@ -1,0 +1,128 @@
+"""12-29: wrong or missing form answers found in the day's records."""
+import json
+
+import pytest
+
+from engine.apply import runner as R
+from engine.feedback import answers as A
+
+JOB = {"name": "Acme - Engineer", "url": "https://example.com/1"}
+STATEMENT_FIRST = ("While Acme doesn't have set working hours, as a Series A startup in an increasingly competitive field, nights and "
+          "weekend hours are not uncommon. Are you ready for or excited to work in this type of environment?")
+
+
+@pytest.fixture(autouse=True)
+def presets(monkeypatch):
+    for k, v in {"based_in_bay_area": "Yes", "based_in_other_city": "No", "open_to_onsite_or_relocation": "Yes"}.items():
+        monkeypatch.setitem(R.P, k, v)
+    monkeypatch.delitem(R.P, "graduation_date", raising=False)
+
+
+def test_located_or_willing_to_relocate_is_about_the_move():
+    assert R.answer("Are you located in the Reno Nevada area? If not, are you willing to relocate?", dict(JOB)) != "No"
+
+
+@pytest.mark.parametrize("shadow", [False, True])
+def test_a_yes_no_question_after_a_statement_never_gets_a_paragraph(shadow):
+    a = R.answer(STATEMENT_FIRST, dict(JOB, shadow=shadow))
+    assert a is None or len(a) < 10
+
+
+def test_yesno_tail():
+    assert R.yesno_tail(STATEMENT_FIRST).startswith("Are you ready")
+    for q in ("Are you ready?", "We build robots. Can you describe a project you shipped?", "Thanks for applying. Is there anything else we should know?",
+              "We use Kafka. What did you build with it?"):
+        assert R.yesno_tail(q) is None
+
+
+def test_word_from_the_posting_is_a_human_check():
+    job = dict(JOB)
+    q = "Due to a high volume of bot applications, please look at the Job Description and type in the 9th word from the paragraph 'About Us'"
+    assert R.answer(q, job) is None and job["_human_check"]
+    assert not R.HUMAN_ONLY_Q.search("Provide your first and last name")
+
+
+class Field:
+    def __init__(self, key): self.key = key
+    def evaluate(self, js): return self.key
+
+
+def test_fields_drawn_after_an_answer_are_visited_once(monkeypatch):
+    monkeypatch.setattr(R.time, "sleep", lambda s: None)
+    fields = [Field("c:1"), Field("c:2")]
+    page = type("Page", (), {"query_selector_all": lambda self, sel: list(fields)})()
+    got = []
+    for f in R.gh_fields(page, set()):
+        got.append(f.key)
+        if f.key == "c:2": fields.append(Field("c:3"))
+    assert got == ["c:1", "c:2", "c:3"]
+
+
+def test_race_box_drawn_inside_the_hispanic_wrapper_is_its_own_field():
+    """A live form's markup: the race select is added to the wrapper that already holds the answered Hispanic select."""
+    sync = pytest.importorskip("playwright.sync_api")
+    sel = "<div class='select'><label>{0}</label><input id='{0}' role='combobox'></div>"
+    with sync.sync_playwright() as pw:
+        try:
+            b = pw.chromium.launch()
+        except Exception as e:
+            pytest.skip(f"no browser: {str(e)[:60]}")
+        page = b.new_page()
+        page.set_content(f"<form><div class='eeoc__question__wrapper'>{sel.format('hispanic')}</div></form>")
+        got = []
+        for f in R.gh_fields(page, set()):
+            got.append(f.query_selector("label").inner_text())
+            if len(got) == 1:
+                page.evaluate("h => document.querySelector('.eeoc__question__wrapper').insertAdjacentHTML('beforeend', h)", sel.format("race"))
+        b.close()
+    assert got == ["hispanic", "race"]
+
+
+class Label:
+    def inner_text(self): return "Need sponsorship?*"
+
+
+class Entry:
+    def __init__(self, name): self.name = name
+    def evaluate(self, js): return "tagName" not in js
+    def query_selector(self, sel): return Label() if sel == "label, legend" else None
+
+
+def test_a_redrawn_ashby_question_is_answered_on_its_new_element(monkeypatch):
+    old, new = Entry("old"), Entry("new")
+    lists = [[old], [new]]
+    page = type("Page", (), {"query_selector_all": lambda self, sel: lists.pop(0)})()
+
+    def set_field(page, f, label, ans):
+        yield
+        if f is old: raise RuntimeError("ElementHandle.click: Element is not attached to the DOM")
+        return True
+    monkeypatch.setattr(R, "set_field", set_field)
+    monkeypatch.setattr(R, "answer", lambda *a, **k: "Yes")
+    g = R.ashby_fields(page, dict(JOB), lambda *_: None)
+    try:
+        while True: next(g)
+    except StopIteration as e:
+        assert e.value == [] and lists == []
+
+
+def test_graduation_date_needs_the_users_exact_day(monkeypatch):
+    assert R.date_answer("Graduation Date", "May 2026") is None
+    monkeypatch.setitem(R.P, "graduation_date", "5/20/2026")
+    assert R.date_answer("Graduation Date", "May 2026") == "05/20/2026"
+
+
+def test_the_sign_in_note_is_not_part_of_the_question():
+    assert A.missing_questions("NEEDS YOU: Language | OVERALL [sign-in screen: direct-form]") == ["Language", "OVERALL"]
+    assert A.missing_questions("NEEDS YOU: Pick one [A or B]") == ["Pick one [A or B]"]
+
+
+def test_a_one_word_question_is_saved_for_its_job_only(tmp_path, monkeypatch):
+    from engine.feedback import answer_queue as Q
+    kept = []
+    monkeypatch.setattr(A, "record", lambda *a, **k: None)
+    monkeypatch.setattr(Q, "keep_for_job", lambda *a: kept.append(a))
+    A.save("Acme - Engineer", "Language", "English", profile=str(tmp_path), workspace=str(tmp_path), requeue_job=False, by="shadow")
+    assert kept == [("Acme - Engineer", "Language", "English")] and not (tmp_path / "answers.json").exists()
+    A.save("Acme - Engineer", "Ideal start date", "Immediately", profile=str(tmp_path), workspace=str(tmp_path), requeue_job=False, by="shadow")
+    assert len(json.load(open(tmp_path / "answers.json", encoding="utf-8"))) == 1

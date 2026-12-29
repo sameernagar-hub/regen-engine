@@ -66,9 +66,12 @@ def pattern_for(question):
     return pat
 
 
+SCREEN_TAG = re.compile(r"\s*\[sign-in screen: [^\]]*\]\s*$")
+
+
 def missing_questions(detail):
     """'NEEDS YOU: Q1 | Q2' -> ['Q1', 'Q2'] (the labels the runner could not answer)."""
-    d = detail or ""
+    d = SCREEN_TAG.sub("", detail or "")  # 12-29: the desk's note was saved as part of the last question, which then never matched
     if not d.startswith("NEEDS YOU:"):
         return []
     return [q.strip() for q in d[len("NEEDS YOU:"):].split(" | ") if q.strip() and not q.strip().startswith(("no adapter", "Ashby cooldown"))]
@@ -98,6 +101,12 @@ def job_scoped(question):
     return bool(LEGAL_OR_SENSITIVE.search(q) or re.match(r"\W*cover letter\b", q, re.I) or own_words(q))
 
 
+def bare(question):
+    """12-29 ("Language", "OVERALL"): a one-word label says too little to answer other employers' questions with it
+    (a saved pattern is searched inside every label), so its answer stays with that one job."""
+    return len(re.findall(r"\w+", question or "")) == 1
+
+
 def own_words(question):
     """12-22: "Why us? (DO NOT use AI)" and "Did you use AI?" take the user's own text only, for that one job."""
     from engine.apply.runner import AI_USED_Q, ai_allowed, no_ai
@@ -114,7 +123,7 @@ def save(job, question, answer, profile=None, workspace=None, requeue_job=True, 
     profile, workspace = profile or PROFILE, workspace or WORKSPACE
     if own_words(question) and by not in ("user", "web app"):
         raise ValueError("this question asks for the candidate's own words: only the user can answer it")
-    if job_scoped(question) and (by in TRUSTED or own_words(question)):
+    if bare(question) or job_scoped(question) and (by in TRUSTED or own_words(question)):
         question, answer = validate(question, answer, allow_legal=True)
         from engine.feedback.answer_queue import keep_for_job
         keep_for_job(job, question, answer)

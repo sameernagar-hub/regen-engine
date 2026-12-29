@@ -37,7 +37,7 @@ PERSIST_FACT = re.compile(r"rebuil|failing|failure|incident|silent|root cause|ou
 # 11-29: forced drafts were landing in boxes that want a fact, not a story ("Twitter" / "Google Scholar" got a
 # paragraph, "What languages do you speak?" got a pitch, "Are you residing in Bangalore?" got a work blurb).
 # These are never drafted, forced or not: Fact Bank / presets / Shadow answer them, or they stay blank / park.
-NOT_ESSAY = re.compile(r"twitter|^\W*x\W*(url|handle|profile)?\W*$|scholar|portfolio|\bhandle\b|"
+NOT_ESSAY = re.compile(r"twitter|^\W*street\W*$|^\W*x\W*(url|handle|profile)?\W*$|scholar|portfolio|\bhandle\b|"
                        r"languages? (do |can )?you (speak|read|write)|spoken languages?|\bfluen|\breside|residing|"
                        r"\blocated\b|\blocation\b|relocat|commut|\bcity\b|what state|which state|country|zip|postal|"
                        r"attended .{0,40}event|which event|career fair|hear about|"

@@ -4,6 +4,13 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-29 - Yes/no questions after a statement, late fields, the sign-in note
+
+- `engine/apply/runner.py`: "located in <place>? If not, willing to relocate?" follows the relocation preset; a yes/no question after a statement is never drafted from the resume (no answer: it parks); "type in the 9th word" is a human check; Greenhouse fields drawn after an earlier answer are filled; an Ashby question redrawn while being answered is found again; a graduation date picker takes the preset `graduation_date` only. Why: a wrong No, resume text in two forms, a race box left empty, a sponsorship question that always parked.
+- `engine/apply/drafts.py`: a "Street" box is never drafted.
+- `engine/feedback/answers.py`: the desk's "[sign-in screen: ...]" note is not part of the question; a one-word question's answer stays with its job. Why: such saved answers never matched the form again.
+- Verify: `python -m pytest tests/test_form_bugs_1229.py`.
+
 ## [Unreleased] - 2026-12-28 - Relocation need, follow-up boxes, code mail for dashed employer names
 
 - `engine/apply/runner.py`: "I will need relocation" follows the job's location (Yes outside the Bay Area, No in it or remote, yours when unknown); a bare "Please specify" is never drafted from the resume; "From where do you intend to work?" takes the home city. Why: a wrong No and resume text in follow-up boxes. Verify: `python -m pytest tests/test_form_fixes_1228.py`.
