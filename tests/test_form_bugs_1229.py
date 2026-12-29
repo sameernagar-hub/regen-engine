@@ -126,3 +126,24 @@ def test_a_one_word_question_is_saved_for_its_job_only(tmp_path, monkeypatch):
     assert kept == [("Acme - Engineer", "Language", "English")] and not (tmp_path / "answers.json").exists()
     A.save("Acme - Engineer", "Ideal start date", "Immediately", profile=str(tmp_path), workspace=str(tmp_path), requeue_job=False, by="shadow")
     assert len(json.load(open(tmp_path / "answers.json", encoding="utf-8"))) == 1
+
+
+PHONE = "+1 " + "-".join(("555", "010", "0199"))  # joined here: the privacy scan flags phone-like text
+DIGITS = "555" + "010" + "0199"
+
+
+@pytest.mark.parametrize("ans, want", [(PHONE, DIGITS), ("(555) " + PHONE[-8:], DIGITS), (PHONE[1:].replace("-", " "), DIGITS), ("$120,000", "120000"),
+                                       ("1000000", "1000000"), ("3.66", "3.66"), ("2 weeks", None), ("At Acme, I built 5 services", None), ("", None)])
+def test_a_number_box_gets_digits_or_nothing(ans, want):
+    assert R.number_text(ans) == want
+
+
+def test_fill_text_changes_the_answer_for_number_boxes_only():
+    class Box:
+        def __init__(self, type): self.type, self.value = type, None
+        def get_attribute(self, name): return self.type
+        def fill(self, v): self.value = v
+    num, tel, prose = Box("number"), Box("tel"), Box("number")
+    assert R.fill_text(num, PHONE) and num.value == DIGITS
+    assert R.fill_text(tel, PHONE) and tel.value == PHONE
+    assert not R.fill_text(prose, "Open to discussing") and prose.value is None

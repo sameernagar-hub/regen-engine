@@ -448,6 +448,24 @@ def text_ok(label, ans):
     return (bool(YESNO_SHORT.search(label or "")) or any(YESNO_TEXT.search(x) for x in sentences)) and not (ans == "Yes" and WHO_NEXT.search(label or ""))
 
 
+def number_text(ans):
+    """The answer as a number box accepts it: a US phone number as its 10 digits, an amount without "$" and commas.
+    None when the answer is not one plain number."""
+    s = str(ans or "").strip()
+    if re.fullmatch(r"\(?\d{3}\)?[\s.-]*\d{3}[\s.-]*\d{4}", re.sub(r"^\+?1[\s.-]*(?=\(?\d{3})", "", s)):
+        return re.sub(r"\D", "", s)[-10:]
+    return re.sub(r"[$,\s]", "", s) if re.fullmatch(r"\$?\s?\d[\d,]*(\.\d+)?", s) else None
+
+
+def fill_text(el, ans):
+    """Type an answer into a text box. 12-29: an <input type=number> phone box refuses "+1 ...", so the form parked."""
+    if (el.get_attribute("type") or "").lower() == "number":
+        ans = number_text(ans)
+        if ans is None: return False
+    el.fill(ans)
+    return True
+
+
 EXPERIENCE_Q = re.compile(r"^(do|have) you (have |possess )?(?:\d+\+? (?:or more )?years? of )?"
                           r"(any |professional |hands.on |industry |internship or industry |prior |an? |working |strong |solid |good )*"
                           r"(?:experience|understanding|knowledge|familiarity|proficiency) "  # 10-17: "an understanding of IaC"
@@ -1650,7 +1668,7 @@ def set_field(page, f, label, ans):
                 return h.is_checked()
         return False
     if txt and not ans.startswith("__") and ans not in ("Yes", "No"):
-        txt.fill(ans); return True
+        return fill_text(txt, ans)
     if btns:
         h = pick_option([(b.inner_text().strip().title(), b) for b in btns], "Yes" if ans in ("__ACK__",) else ans)
         if not h: return False
@@ -1726,7 +1744,7 @@ def set_field(page, f, label, ans):
     if txt:
         ans = attest_text(label, ans) or ans
         if ans.startswith("__") or not text_ok(label, ans): return False
-        txt.fill(ans); return True
+        return fill_text(txt, ans)
     return False
 
 # a human check that is on screen (reCAPTCHA image grid, hCaptcha, Turnstile): never worked around, never retried blind
@@ -2036,7 +2054,7 @@ def fill_workable(page, job, log):
         ans = answer(label, job)
         log(f"   . {label[:60]} -> {str(ans)[:30]}"); job.setdefault("_answers", []).append([label[:200], ans])
         ok = bool(ans) and not ans.startswith("__") and text_ok(label, ans)
-        if ok: el.fill(ans)
+        if ok: ok = fill_text(el, ans)
         if not ok and req: missing.append(label[:MAX_Q])
         yield  # checkpoint
     # single / multiple choice
@@ -2583,7 +2601,7 @@ def set_gh(page, f, ans, label="", loc=""):
         ans = attest_text(label, ans) or ans
         if ans.startswith("__") or not text_ok(label, ans): return False
         if txt.input_value(): return True
-        txt.fill(ans); return True
+        return fill_text(txt, ans)
     return False
 
 def code_slug(page_url):
