@@ -15,7 +15,7 @@ DEFAULT_DOMAIN = {
     "require_us": True,
 }
 US_STATES = set("AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC".split())
-US_WORDS = re.compile(r"united states|\bUSA?\b|\bU\.S\.|americas?\b|north america|san francisco|new york|nyc|seattle|austin|boston|los angeles|palo alto|mountain view|san jose|sunnyvale|bay area|chicago|denver|atlanta|miami|washington|san diego|menlo park|redwood city|santa clara|cupertino|oakland|brooklyn|philadelphia|pittsburgh|portland|salt lake|raleigh|durham|nashville|dallas|houston|phoenix|detroit|minneapolis|columbus|irvine|santa monica|boulder|cambridge, ma|california|texas|massachusetts|illinois|colorado|virginia|georgia|florida|oregon|arizona|north carolina|pennsylvania|ohio|michigan|minnesota|utah|maryland|new jersey|tennessee", re.I)
+US_WORDS = re.compile(r"united states|\bUSA?\b|\bU\.S\.|(?<!latin )(?<!south )(?<!central )americas?\b|north america|san francisco|new york|nyc|seattle|austin|boston|los angeles|palo alto|mountain view|san jose|sunnyvale|bay area|chicago|denver|atlanta|miami|washington|san diego|menlo park|redwood city|santa clara|cupertino|oakland|brooklyn|philadelphia|pittsburgh|portland|salt lake|raleigh|durham|nashville|dallas|houston|phoenix|detroit|minneapolis|columbus|irvine|santa monica|boulder|cambridge, ma|california|texas|massachusetts|illinois|colorado|virginia|georgia|florida|oregon|arizona|north carolina|pennsylvania|ohio|michigan|minnesota|utah|maryland|new jersey|tennessee", re.I)
 NON_US = re.compile(r"\bUK\b|united kingdom|england|london|canada|toronto|vancouver|montreal|ontario|india|bangalore|bengaluru|hyderabad|pune|gurgaon|gurugram|noida|chennai|mumbai|dublin|ireland|germany|berlin|munich|paris|france|singapore|tokyo|japan|sydney|australia|amsterdam|netherlands|poland|warsaw|krakow|mexico|brazil|são paulo|sao paulo|israel|tel aviv|portugal|lisbon|spain|madrid|barcelona|italy|milan|romania|ukraine|serbia|argentina|colombia|chile|philippines|vietnam|korea|seoul|china|beijing|shanghai|hong kong|taiwan|emea|apac|latam|europe|switzerland|zurich|sweden|stockholm|denmark|copenhagen|norway|finland|belgium|austria|vienna|czech|prague|estonia|lithuania|greece|turkey|istanbul|egypt|nigeria|kenya|south africa|dubai|uae|saudi|new zealand|costa rica|pakistan|bangladesh|indonesia|malaysia|thailand|"
                     # 10-28: a "(Remote Eligible in Bulgaria)" role was submitted
                     r"bulgaria|\bsofia\b|hungary|budapest|croatia|zagreb|slovakia|bratislava|slovenia|ljubljana|latvia|\briga\b|cyprus|\bmalta\b|"
@@ -27,7 +27,17 @@ NON_US = re.compile(r"\bUK\b|united kingdom|england|london|canada|toronto|vancou
                     r"hamburg|frankfurt|cologne|stuttgart|lyon|marseille|valencia|seville|porto|rotterdam|utrecht|eindhoven|"
                     r"antwerp|brussels|geneva|lausanne|basel|gothenburg|oslo|helsinki|tallinn|vilnius|wroclaw|gdansk|"
                     r"manchester|cambridge, uk|oxford|bristol|belfast|cork|galway|ottawa|calgary|waterloo|"
-                    r"bangkok|jakarta|manila|ho chi minh|hanoi|karachi|lahore|dhaka|cairo|lagos|nairobi|cape town|johannesburg", re.I)
+                    r"bangkok|jakarta|manila|ho chi minh|hanoi|karachi|lahore|dhaka|cairo|lagos|nairobi|cape town|johannesburg|"
+                    # 12-29: a role for 80 North African towns, "... (Algeria) (Remote)", was queued: no name here matched
+                    r"\bafrica\b|maghreb|\bmena\b|middle east|(latin|south|central) america|algeria|algiers|tunisia|\btunis\b|casablanca|marrakech|"
+                    r"\blibya\b|ethiopia|addis ababa|uganda|kampala|tanzania|rwanda|kigali|senegal|dakar|cameroon|ivory coast|zambia|zimbabwe|angola|"
+                    r"qatar|\bdoha\b|kuwait|bahrain|\boman\b|jordan|\bamman\b|beirut|\biraq\b|\biran\b|abu dhabi|riyadh|"
+                    r"uzbekistan|tashkent|azerbaijan|\bbaku\b|tbilisi|belarus|\bminsk\b|moldova|chisinau|albania|tirana|kosovo|macedonia|skopje|"
+                    r"montenegro|bosnia|sarajevo|russia|moscow, ru|cambodia|myanmar|mongolia|\blaos\b|"
+                    r"bolivia|paraguay|venezuela|panama(?! city, fl)|honduras|el salvador|nicaragua|dominican republic|jamaica|trinidad|"
+                    # Workday sites that start with a country code: "CAN-ON-Remote", "IND-Remote", "DE-NW-Remote" (a German state)
+                    r"^(can|ind|gbr|deu|fra|esp|ita|irl|nld|bel|che|aut|pol|prt|rou|cze|hun|swe|dnk|nor|fin|mex|bra|arg|col|chl|cri|"
+                    r"aus|nzl|sgp|phl|mys|idn|tha|vnm|jpn|kor|chn|twn|hkg|isr|are|sau|egy|zaf|tur)-|^de-(bw|by|be|he|hh|ni|nw|sn)-", re.I)
 
 
 # Non-software engineering disciplines. Broad title words ("engineering lead", "programmer", "developer") only count

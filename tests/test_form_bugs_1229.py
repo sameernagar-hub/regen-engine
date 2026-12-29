@@ -202,3 +202,19 @@ def test_a_waiting_desk_request_is_read_without_being_claimed(tmp_path):
     f.write_text(json.dumps({"url": "https://a.wd1.myworkdayjobs.com/x", "kind": "fill"}), encoding="utf-8")
     assert W.paced_fill(W._peek(str(f))) and f.exists()
     assert W._peek(str(tmp_path / "gone.json")) is None and not W.paced_fill(None)
+
+
+@pytest.mark.parametrize("loc, ok", [
+    ("Oran / Tunis / Sfax / Rabat (Algeria) (Remote)", False), ("Tunisia - Remote", False), ("Latin America (Remote)", False), ("Remote, South America", False),
+    ("Africa / Middle East - Remote", False), ("Americas - Remote", True), ("North America (Remote)", True), ("Remote - United States / Latin America", True),
+    ("Lebanon, TN", True), ("Panama City, FL", True), ("Jordan, MN", True), ("Remote", True), ("Boise (Remote)", True),
+    ("CAN-ON-Remote", False), ("IND-Remote", False), ("DE-NW-Remote", False), ("USA-NY-Remote-US03K", True), ("US-IL-Remote Location", True)])
+def test_places_outside_the_us_are_not_us_remote(loc, ok):
+    from engine.discovery.filters import us_location
+    assert us_location(loc) is ok
+
+
+def test_a_foreign_region_in_the_title_is_dropped():
+    from engine.discovery.filters import keep, load_domain
+    assert keep(load_domain(), "Software Engineer - North Africa", "Remote") == "non-US"
+    assert keep(load_domain(), "Software Engineer", "Remote") is None
