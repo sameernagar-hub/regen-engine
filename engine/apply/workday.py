@@ -1377,6 +1377,14 @@ def paced_fill(req):
     return bool(req) and req.get("kind", "fill") == "fill" and bool(WORKDAY_HOST.search(req.get("url") or ""))
 
 
+def _peek(path):
+    """A waiting request, read without claiming it; None when it is unreadable or another desk just took it."""
+    try:
+        return json.load(open(path, encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
 # 12-21 (snhu, securian, honorhealth): a pulled posting renders this sentence. Only the sentence counts: a slow load, a
 # blank page or a bot wall must never read as closed.
 GONE = re.compile(r"the page you are looking for doesn['\u2019]t exist", re.I)
@@ -1415,6 +1423,21 @@ def sent(page, body=None):
     applied for" inside a question on step 3 was recorded as SUBMITTED (4 applications that never went out)."""
     text = page.inner_text("body") if body is None else body
     return bool(DONE.search(text)) and not any(e.is_visible() for e in page.query_selector_all(WIZARD))
+
+
+def retype_dates(page, log):
+    """12-29: the signature date showed 12/29/2026 and Workday still said "The field Date is required";
+    fill_page skips a box that has a value. Type the same digits again as key presses and leave the box, so the widget
+    takes them. Work-section dates are fill_work's."""
+    last = None
+    for el in page.query_selector_all("input[id*='dateSection']:visible"):
+        v = (el.input_value() or "").strip()
+        if not v or WORK_ID.match(el.get_attribute("id") or ""):
+            continue
+        el.click(); el.press("Control+a"); el.press("Backspace"); el.type(v, delay=60)
+        last = el
+    if last:
+        last.press("Tab"); page.wait_for_timeout(500); log("   . date typed again (Workday had not taken it)")
 
 
 def walk(page, job, log, submit=SUBMIT):
@@ -1500,6 +1523,8 @@ def walk(page, job, log, submit=SUBMIT):
         if errs and any("required" in e.lower() for e in errs) and not job.get("_refilled_" + str(step)):
             job["_refilled_" + str(step)] = True  # a field rendered late or a widget missed: one more pass over this page
             settle(page, 4000)
+            if any(re.search(r"\bdate\b", e, re.I) for e in errs):
+                retype_dates(page, log)
             again = fill_page(page, job, log)
             if not again and not page.query_selector(SIGN_IN):
                 nxt = page.query_selector(NEXT)
@@ -1689,6 +1714,12 @@ def loop(poll=3):
                 beat(DESK_ROLE, state="cooling (Workday security check)", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
                 time.sleep(60)
                 continue
+            # 12-20: space Workday fills out (bot wall). 12-29: wait BEFORE claiming; the claim removes the request, so a
+            # restart during the gap lost the job
+            if reqs and time.time() < next_wd and paced_fill(_peek(os.path.join(INBOX, reqs[0]))):
+                beat(DESK_ROLE, state="pacing Workday", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
+                time.sleep(max(0.5, min(15.0, next_wd - time.time())))
+                continue
             beat(DESK_ROLE, state="filling" if reqs else "ready", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
             for f in reqs[:1]:
                 # 12-13 (user: split the desk in two): desk and desk2 share this inbox. The rename is the claim (atomic
@@ -1704,9 +1735,6 @@ def loop(poll=3):
                     req = None
                 os.remove(path)
                 if req and req.get("url") and not (req.get("kind", "fill") == "fill" and _dropped(req["url"])):
-                    while paced_fill(req) and time.time() < next_wd:  # 12-20: space Workday fills out (bot wall)
-                        beat(DESK_ROLE, state="pacing Workday", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
-                        time.sleep(max(0.5, min(15.0, next_wd - time.time())))
                     reload_bank()
                     last = handle(ctx, req)  # 12-18: a request queued before its job was dropped is discarded
                     if paced_fill(req):

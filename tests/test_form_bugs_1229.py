@@ -172,3 +172,33 @@ def test_an_agreement_that_restricts_you_is_the_non_compete_answer(q):
 def test_other_agreement_questions_keep_their_own_answer(q):
     new = next(p for p, a in R.RULES if "preclud" in p and "contractual" in p)
     assert not re.search(new, q, re.I)
+
+
+def test_a_rejected_date_is_typed_again_outside_work_sections():
+    from engine.apply import workday as W
+
+    class Part:
+        def __init__(self, id, v): self.id, self.v, self.keys = id, v, []
+        def input_value(self): return self.v
+        def get_attribute(self, n): return self.id
+        def click(self): self.keys.append("click")
+        def press(self, k): self.keys.append(k)
+        def type(self, v, delay=0): self.keys.append(v)
+
+    class Page:
+        def __init__(self, parts): self.parts = parts
+        def query_selector_all(self, sel): return self.parts
+        def wait_for_timeout(self, ms): pass
+    sig = [Part(f"selfIdentify--date-dateSection{n}-input", v) for n, v in (("Month", "12"), ("Day", "29"), ("Year", "2026"))]
+    work = Part("workExperience-3--startDate-dateSectionMonth-input", "7")
+    W.retype_dates(Page([work] + sig), lambda m: None)
+    assert work.keys == [] and [p.keys[3] for p in sig] == ["12", "29", "2026"]
+    assert sig[-1].keys[-1] == "Tab"
+
+
+def test_a_waiting_desk_request_is_read_without_being_claimed(tmp_path):
+    from engine.apply import workday as W
+    f = tmp_path / "r.json"
+    f.write_text(json.dumps({"url": "https://a.wd1.myworkdayjobs.com/x", "kind": "fill"}), encoding="utf-8")
+    assert W.paced_fill(W._peek(str(f))) and f.exists()
+    assert W._peek(str(tmp_path / "gone.json")) is None and not W.paced_fill(None)
