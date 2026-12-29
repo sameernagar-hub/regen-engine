@@ -236,7 +236,13 @@ RULES = [
     # "What company are you currently employed at?" must not reach the previous-employer rule below (it answered "No")
     (r"(what|which) (company|organi[sz]ation|employer) .{0,30}(employed|work(ing)?) (at|for)|(currently|presently) employed (at|by|with)\b.{0,10}\?|worked (at|for) most recently", P["current_employer"]),
     (r"(ever )?(been )?(previously )?employed (by|at)|worked (for|at) .{0,30} before|former employee|previous employee|(currently|previously|ever).{0,30}work(ed)? (at|for) (?!(a|an|any|or|with|the|one|another)\b)", P.get("previous_employer_of_company", "No")),
-    (r"non-?compete|non-?solicit|subject to any agreement", P.get("non_compete")),
+    (r"non[-\u2010\u2011\u2013 ]?compet|non[-\u2010\u2011\u2013 ]?solicit|(agreements?|covenants?) not to compete|subject to any agreement", P.get("non_compete")),
+    # 12-29: the same question without the word non-compete ("bound by any agreements with another employer that might
+    # restrict ...") fell to the "agree" catch-all below, whose acknowledgment ticks Yes. Not: willing to sign one, visa limits.
+    (r"^(?!.*\b(willing|able|agree|consent) to\b)(?!.*\b(visa|immigration|sponsor\w*|free (of|from)|not (subject|bound|under))\b)"
+     r"(?=\W*(are|do|does|have|is)\b)(?=.*\b(agreements?|contracts?|contractual|covenants?|commitments?|obligations?)\b)"
+     r"(?=.*\b(employers?|employment|another (person|company|organi[sz]ation|entity|party)|compete)\b)"
+     r".*\b(restrict\w*|limit(s|ed|ing)?|prevent\w*|preclud\w*|prohibit\w*|affect\w*|impact\w*|imped\w*|hinder\w*|interfer\w*|conflicts?)\b", P.get("non_compete")),
     (r"government|public official|family members", P.get("government_official_or_family")),
     (r"security clearance|active clearance", P.get("security_clearance")),
     (r"city,? (and |& |/ ?)?state|state (and|&|/) city", f"{P['city']}, {P['state']}"),  # before the state-only rule

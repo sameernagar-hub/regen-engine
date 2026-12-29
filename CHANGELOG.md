@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 - `engine/apply/runner.py`: "located in <place>? If not, willing to relocate?" follows the relocation preset; a yes/no question after a statement is never drafted from the resume (no answer: it parks); "type in the 9th word" is a human check; Greenhouse fields drawn after an earlier answer are filled; an Ashby question redrawn while being answered is found again; a graduation date picker takes the preset `graduation_date` only. Why: a wrong No, resume text in two forms, a race box left empty, a sponsorship question that always parked.
 - `engine/apply/runner.py`: a number-only box gets a phone number as 10 digits and an amount without "$" or commas; anything else is left for you. Why: "+1 ..." was refused and the form parked.
+- `engine/apply/runner.py`: "bound by any agreements with another employer that might restrict ..." gets your non-compete answer. Why: "agree" inside "agreement" made it an acknowledgment, which ticks Yes.
 - `engine/apply/drafts.py`: a "Street" box is never drafted.
 - `engine/feedback/answers.py`: the desk's "[sign-in screen: ...]" note is not part of the question; a one-word question's answer stays with its job. Why: such saved answers never matched the form again.
 - Verify: `python -m pytest tests/test_form_bugs_1229.py`.

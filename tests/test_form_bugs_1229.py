@@ -1,5 +1,6 @@
 """12-29: wrong or missing form answers found in the day's records."""
 import json
+import re
 
 import pytest
 
@@ -147,3 +148,27 @@ def test_fill_text_changes_the_answer_for_number_boxes_only():
     assert R.fill_text(num, PHONE) and num.value == DIGITS
     assert R.fill_text(tel, PHONE) and tel.value == PHONE
     assert not R.fill_text(prose, "Open to discussing") and prose.value is None
+
+
+@pytest.mark.parametrize("q", [
+    "Are you currently bound by any agreements with another employer or organization that might restrict your ability to work or compete in a similar field?",
+    "Are you subject to a non-competition agreement or other agreement that would preclude or restrict your employment at Acme?",
+    "Do you have an agreement between you and your current or former employer that may restrict your ability to accept this offer of employment?",
+    "Are you bound by any commitments, contracts or agreements with your current or former employer(s) that might affect your employment with Acme?",
+    "Are you prohibited or limited in your performance of any job duties by any restrictive covenants not to compete or any other contractual obligations?",
+    "Are you subject to any restrictive covenants from prior employment, such as agreements not to compete?",
+    "Do you have any contractual obligations, agreements, relationships, or commitments to another person or entity that would impact, impede or interfere with your work?"])
+def test_an_agreement_that_restricts_you_is_the_non_compete_answer(q):
+    rule = next(a for p, a in R.RULES if re.search(p, q, re.I))
+    assert rule == R.P.get("non_compete") and rule != "__ACK__"
+
+
+@pytest.mark.parametrize("q", [
+    "I acknowledge and agree to the terms of the applicant agreement",
+    "Do you agree to the arbitration agreement as a condition of employment, which limits class actions?",
+    "Are you willing to sign a confidentiality agreement that limits what you share with another company?",
+    "Are you free of any agreement with an employer that would restrict your work here?",
+    "Do you have a visa or employment contract that would restrict where you can work?"])
+def test_other_agreement_questions_keep_their_own_answer(q):
+    new = next(p for p, a in R.RULES if "preclud" in p and "contractual" in p)
+    assert not re.search(new, q, re.I)
