@@ -1,3 +1,19 @@
+# Handoff: 2026-12-29 CLEAN STOP 16:48 (user asked, at 65% of the 5-hour usage window)
+
+- Run: about 13:19 to 16:48, gear 2 (user), cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped. No form was open and no job was claimed at the stop.
+- Submitted today: 59 (Ashby 49, Greenhouse 7, Workday 3); answered by engine 23, shadow 28, user 5, not logged 3. Verified total 1,346 -> 1,405 (previous total plus today's 59). `engine status` and the trend report count differently (1,437 and 1,448).
+- Final statuses today: SKIPPED 121, SUBMITTED 59, FAILED 31, NEEDS YOU 28, FLAGGED 2, ERROR 1. Outcome events: 52 confirmations, 16 rejections. No OA, interview or offer.
+- Shipped, CI green on the last three: 0feb837, b2812a6, 58b2d80, 205d18c, 926eb10 (US filter), 4d45246 (own 30-day limit per company), 43c5255 (upload, name and state boxes). 1,056 tests pass. All in the image; the applier ran 43c5255, the pipeline 4d45246, the desk 205d18c. Recreate the other containers at the next start.
+- New setting: `workspace/company_caps_30d.json` gives two recruiters 15 per 30 days (user, 12-29); everyone else stays at 5.
+- Correction: 18 applications sent before 58b2d80 probably answered a non-compete question with an acknowledgment or "Yes". The user knows; no correction note is written yet.
+- Correction: a retry asked for while Ashby is paused is thrown away, not kept (`answer_queue._retry`). Three retries were lost that way today and had not run at the stop.
+- Workday: the desk met the security wall at 15:18 and pauses for 6 hours, until about 21:18. 87 requests older than 30 days moved to `desk/held_old_1229/` (69% of such postings were closed); move them back only after the fresh ones. The date fix (205d18c) is not proven on a live form.
+- Supply: 16 selectable of 927 queued at the end, 848 of them Workday. Two Scout runs added 2 boards; board names are nearly exhausted.
+- Open, needs a code fix (ask first): retries dropped during an Ashby pause; one Ashby text box stays empty although it has an answer (sponsorship type); schedule questions can get resume text; semver alert 4 in apps/web.
+- Crew tokens: captain 180k (M, over soft), scout 80k (S, over soft), scout 65k (S, over soft). Total 325k, about 5.5k per submission. The main session is not included.
+- Next: recreate all containers with the full env, retry the waiting Ashby jobs once, let the desk work its line (the job queued first tests the date fix), then supply from investor portfolio job pages.
+
+---
 # Handoff: 2026-12-28 CLEAN STOP 14:31 (80% of the 5-hour usage window)
 
 - Run: about 11:55 to 14:31, eco mode (gear 2 at most). Reset at the stop: gear N, cap 0, keywords off, stack stopped.
