@@ -244,3 +244,59 @@ def test_a_company_can_have_its_own_30_day_limit(tmp_path, monkeypatch):
     assert pick() == ["Big Recruiter"]
     counts[slug("Big Recruiter")] = 15
     assert pick() == []
+
+
+@pytest.mark.parametrize("label, ok", [
+    ("Your Resume/CV", True), ("Resume", True), ("Upload your resume", True), ("Please attach your résumé", True),
+    ("Cover Letter", False), ("Additional Attachments", False), ("Your Name", False),
+    ("Undergraduate Transcript", False), ("What does your resume not tell us?", False)])
+def test_resume_upload_labels(label, ok):
+    assert R.is_resume_label(label) is ok
+
+
+def test_name_and_state_boxes_that_say_your_or_or():
+    job = dict(JOB)
+    full = f"{R.P['first_name']} {R.P['last_name']}"
+    assert R.answer("Your Name", job) == full and R.answer("Your Full Name", job) == full
+    assert R.answer("Your Preferred Name", job) == R.P["first_name"]
+    assert R.answer("State or Province", job) == R.answer("State", job) == R.P["state"]
+
+
+def test_ashby_upload_boxes_are_never_answered_with_text(monkeypatch):
+    sync_api = pytest.importorskip("playwright.sync_api")
+    entry = "<div class='ashby-application-form-field-entry'><label>{}</label><input type='{}'></div>"
+    asked = []
+
+    def answer(label, job, *a, **k):
+        asked.append(label)
+        return "Some text"
+    monkeypatch.setattr(R, "answer", answer)
+    monkeypatch.setattr(R, "upload_doc", lambda label: None)
+    with sync_api.sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch()
+        except Exception as e:
+            pytest.skip(f"no browser: {e}")
+        page = browser.new_page()
+        page.set_content("<form>" + "".join(entry.format(*x) for x in (
+            ("Your Resume/CV *", "file"), ("Additional Attachments", "file"), ("Work sample *", "file"),
+            ("Portfolio note", "text"))) + "</form>")
+        job, g = dict(JOB), None
+        g = R.ashby_fields(page, job, lambda *_: None)
+        try:
+            while True: next(g)
+        except StopIteration as e:
+            missing = e.value
+        typed = page.input_value("input[type=text]")
+        browser.close()
+    assert asked == ["Portfolio note"] and typed == "Some text"
+    assert missing == ["Work sample (file upload)"]
+    assert [a[0] for a in job["_answers"]] == ["Portfolio note"]
+
+
+def test_a_communities_survey_question_is_declined_not_drafted():
+    job = dict(JOB)
+    for q in ("Which of the following communities do you belong to? Please select all that apply.",
+              "Do you consider yourself a member of the Lesbian, Gay or Bisexual (LGB) community?"):
+        assert str(R.answer(q, job)).startswith("__"), q
+    assert R.answer_for("Which developer communities do you contribute to?", {}) != "__DECLINE__"

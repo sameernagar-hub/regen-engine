@@ -157,7 +157,7 @@ RULES = [
     (r"transitioning (service ?member|military)", P.get("transitioning_service_member", P.get("us_military_reserve"))),  # B2: before the EEO decline  # acknowledgements, not salary/degree answers
     (r"(unlimited|unrestricted) (and (unlimited|unrestricted) )?(authori[sz]ation|right) to work", P.get("unrestricted_work_authorization")),  # OPT is time-limited
     # demographic / EEO questions are always declined, and checked before anything else can match their long labels
-    (r"gender|\bsex\b|\brace\b|racial|ethnic|hispanic|latin[oax]|veteran|disab|sexual orientation|transgender|lgb|lesbian|bisexual|communities you|which communit|^i identify|pronoun(?!c)|chronic condition|armed forces|military status", "__DECLINE__"),
+    (r"gender|\bsex\b|\brace\b|racial|ethnic|hispanic|latin[oax]|veteran|disab|sexual orientation|transgender|lgb|lesbian|bisexual|communities you|communit(y|ies) do you (belong|identify)|which communit|^i identify|pronoun(?!c)|chronic condition|armed forces|military status", "__DECLINE__"),
     # "If you were referred, the referring individual's first and last name": the engine applies cold, so this is never
     # the candidate's own name (v0.8 bug: matched "last name" below)
     (r"(?<![a-z])referr(ed|ing|er|al)\b.{0,80}(name|individual)|name of .{0,30}referr", "N/A"),  # (?<![a-z]): not "preferred"
@@ -176,7 +176,7 @@ RULES = [
     (r"preferred (first )?name", P["first_name"]),
     # 10-19: "what is the phonetic spelling of your name?" parked a job; the name as written is the truthful answer
     (r"phonetic|pronounc\w* (of )?your name|how (do|to) (you )?(pronounce|say) your name", P["first_name"] + " " + P["last_name"]),
-    (r"^(full )?name|legal (full )?name|full (legal )?name", P["first_name"] + " " + P["last_name"]),
+    (r"^(your )?(full )?name|legal (full )?name|full (legal )?name", P["first_name"] + " " + P["last_name"]),
     (r"^\W*(home|residential|current|permanent) (home )?address\W*$", ", ".join(x for x in (P.get("address_line1"), P.get("city"), P.get("state_abbr")) if x) if P.get("address_line1") else None),  # one box for the whole address (10-09)
     (r"(are you )?(currently )?an? (current )?(employee|contractor)( or (employee|contractor))? (at|of|for|with)\b", P.get("previous_employer_of_company", "No")),  # "currently an employee or contractor at <co>?"
     (r"(5|five) days a week .{0,30}(in person|in-person|in the office|onsite|on-site)|(in person|in-person|onsite|on-site) .{0,30}(5|five) days", P.get("open_to_onsite_or_relocation")),
@@ -226,7 +226,7 @@ RULES = [
     (r"(what is|describe|state) (your )?(current )?(us |u\.s\. )?(work authori[sz]ation|immigration status|visa (status|type))|(current|present) (work authori[sz]ation|visa|immigration) status|(please )?(enter|specify|list) (the )?visa type|what (kind|type) of visa", P.get("work_auth_status")),
     (r"(currently|presently) (in|on|hold(ing)?) (an? )?f-?1( status| visa)?|(currently )?on (optional practical training|\(?opt\)?)\b", P.get("f1_status")),  # student-visa practical training
     (r"^(what is )?your country\W*$|^country of residence", P["country"]),
-    (r"^(what is )?your state\b|state ?/ ?province", P["state"]),
+    (r"^(what is )?your state\b|state ?/ ?province|^(your )?(state or province|province or state)\W*$", P["state"]),
     # 10-30: "authorized to reside and work in ...", "authorized under U.S. immigration laws to work" parked jobs
     (r"authori[sz]ed (under [a-z. ]{0,30}laws? )?to (reside and )?work|eligible to work|legally (authori|work|permitted)|work authori", P.get("work_authorized_us")),
     # 12-23: "legal rights to work in the USA", "legal right and necessary documents to work in the U.S.", "legal right to
@@ -1495,7 +1495,7 @@ def fill_ashby(page, job, log):
     if not fi:
         for f in page.query_selector_all(".ashby-application-form-field-entry"):
             l = f.query_selector("label")
-            if l and re.match(r"\s*resume", l.inner_text(), re.I) and f.query_selector("input[type=file]"):
+            if l and is_resume_label(l.inner_text()) and f.query_selector("input[type=file]"):
                 fi = f.query_selector("input[type=file]"); break
     if not fi: fi = page.query_selector_all("input[type=file]")[-1]
     fi.set_input_files(job["resume"])
@@ -1557,7 +1557,8 @@ def ashby_fields(page, job, log, first=True):
         label = lab_el.inner_text().strip()
         req = "*" in label or f.evaluate(ASHBY_REQUIRED)
         label = label.rstrip("*").strip()
-        if re.search(r"^resume", label, re.I): continue
+        fin = f.query_selector("input[type=file]")
+        if re.search(r"^resume", label, re.I) or (fin and is_resume_label(label)): continue
         if is_cv_label(label) and f.query_selector("input[type=file]"):
             if first:  # 11-28: a CV upload is the tailored resume
                 try:
@@ -1579,6 +1580,18 @@ def ashby_fields(page, job, log, first=True):
                 job.setdefault("_answers", []).append([label[:200], ans])
                 job["_letter_ok"] = ok
             if not job.get("_letter_ok") and req: missing.append(label[:MAX_Q])
+            continue
+        if fin and not f.query_selector(TEXT_BOX):
+            # 12-29: "Additional Attachments" (an upload, nothing to type in) got a drafted resume paragraph as its answer
+            doc = upload_doc(label)
+            if first and doc:
+                try:
+                    fin.set_input_files(doc); log(f"   . {label[:60]} -> {os.path.basename(doc)}")
+                    job.setdefault("_answers", []).append([label[:200], os.path.basename(doc)])
+                    yield 2.5
+                except Exception as e:
+                    doc = None; log(f"  ! {label[:60]} upload: {str(e)[:80]}")
+            if req and not doc: missing.append(f"{label[:80]} (file upload)")
             continue
         if first or label[:200] not in seen:
             ans = answer(label, job)
@@ -2287,6 +2300,15 @@ def fill_employment(page, log):
 CV_LABEL = re.compile(r"\s*(cv(\s*/\s*resume)?|curriculum vitae)\s*\*?\s*$", re.I)
 
 
+RESUME_LABEL = re.compile(r"\s*(please )?((upload|attach|submit|add) )?(your |a )?(current |updated )?r[eé]sum[eé]\b", re.I)
+TEXT_BOX = "textarea, input[type=text], input[type=url], input[type=email], input[type=tel], input[type=number], input:not([type])"
+
+
+def is_resume_label(label):
+    """12-29: "Your Resume/CV" / "Upload your resume" on a file field is the resume upload itself, already attached."""
+    return bool(RESUME_LABEL.match(label or ""))
+
+
 def is_cv_label(label):
     """11-28: a file field labelled "CV" / "Curriculum Vitae" asks for the resume (a CV is the resume): the tailored PDF.
     "Resume..." labels are handled by the resume paths; cover letters and transcripts never match."""
@@ -2392,7 +2414,7 @@ def fill_gh(page, job, log):
                 job.setdefault("_answers", []).append([label[:200], os.path.basename(job["resume"])])
                 yield 2.5; continue
             except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
-        if fin and not re.search(r"^resume", label, re.I):
+        if fin and not is_resume_label(label):
             doc = upload_doc(label)
             if doc:
                 try:
@@ -2402,7 +2424,7 @@ def fill_gh(page, job, log):
                 except Exception as e: log(f"  ! {label[:60]} upload: {str(e)[:80]}")
             if req and not re.search(r"^cover letter", label, re.I):
                 missing.append(f"{label[:80]} (file upload)"); continue
-        if re.search(r"^resume", label, re.I) or (re.search(r"^cover letter", label, re.I) and not req and not job.get("note")): continue
+        if re.search(r"^resume", label, re.I) or (fin and is_resume_label(label)) or (re.search(r"^cover letter", label, re.I) and not req and not job.get("note")): continue
         if f.query_selector("input#phone") or re.fullmatch(r"(country|phone)", label, re.I) and f.query_selector("input#phone, #country"): continue
         ans = answer(label, job)
         if NOTE_Q.search(label) and ans and not ans.startswith("__"):
