@@ -218,3 +218,29 @@ def test_a_foreign_region_in_the_title_is_dropped():
     from engine.discovery.filters import keep, load_domain
     assert keep(load_domain(), "Software Engineer - North Africa", "Remote") == "non-US"
     assert keep(load_domain(), "Software Engineer", "Remote") is None
+
+
+def test_a_company_can_have_its_own_30_day_limit(tmp_path, monkeypatch):
+    import collections
+    from engine import gatecache, pipeline, targeting
+    monkeypatch.setattr(pipeline, "WORKSPACE", str(tmp_path))
+    assert pipeline.company_caps() == {}  # no file: everyone gets CO_WEEK
+    (tmp_path / "company_caps_30d.json").write_text(json.dumps({"Big Recruiter": 15}), encoding="utf-8")
+    slug = pipeline.company_slug
+    assert pipeline.company_caps() == {slug("Big Recruiter"): 15}
+    counts = collections.Counter()
+    monkeypatch.setattr(pipeline, "recent_by_company", lambda days=None: counts)
+    monkeypatch.setattr(pipeline, "latest_status", lambda: {})
+    monkeypatch.setattr(pipeline, "history", lambda: (set(), set()))
+    monkeypatch.setattr(pipeline, "capped", lambda: set())
+    monkeypatch.setattr(pipeline, "in_flight", lambda: set())
+    monkeypatch.setattr(pipeline, "read", lambda kind: [])
+    monkeypatch.setattr(targeting, "room_today", lambda events=None: 50)
+    monkeypatch.setattr(gatecache, "state", lambda j: "pass")
+    q = [{"company": c, "title": "Software Engineer", "ats": "greenhouse", "url": f"https://x/{i}", "location": "Remote"}
+         for i, c in enumerate(("Big Recruiter", "Initech"))]
+    pick = lambda: [j["company"] for j in pipeline.select(q, 5)]
+    counts.update({slug("Big Recruiter"): 14, slug("Initech"): 5})
+    assert pick() == ["Big Recruiter"]
+    counts[slug("Big Recruiter")] = 15
+    assert pick() == []

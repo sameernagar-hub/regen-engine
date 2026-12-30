@@ -11,6 +11,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 - `engine/apply/runner.py`: "bound by any agreements with another employer that might restrict ..." gets your non-compete answer. Why: "agree" inside "agreement" made it an acknowledgment, which ticks Yes.
 - `engine/apply/workday.py`: a date Workday shows but rejects as empty is typed again as key presses. The desk waits out its gap before it takes a request. Why: a restart during the gap lost the job.
 - `engine/discovery/filters.py`: more countries and regions (Africa, Middle East, Latin America ...) count as outside the US. Why: "... (Algeria) (Remote)" was queued as US remote.
+- `engine/pipeline.py`, `engine/requeue.py`: `workspace/company_caps_30d.json` can give one company its own 30-day limit. Why: a recruiter lists jobs at many employers, so 5 is too tight there.
 - `engine/apply/drafts.py`: a "Street" box is never drafted.
 - `engine/feedback/answers.py`: the desk's "[sign-in screen: ...]" note is not part of the question; a one-word question's answer stays with its job. Why: such saved answers never matched the form again.
 - Verify: `python -m pytest tests/test_form_bugs_1229.py`.

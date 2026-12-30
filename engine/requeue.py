@@ -139,6 +139,7 @@ def plan():
     gone = pipeline.dropped_urls()
     busy, queued_roles = _queued_jobs(), pipeline.in_flight()
     walled, blocked = pipeline.history()
+    caps = pipeline.company_caps()
     blocked, week, extras = blocked | pipeline.capped(), pipeline.recent_by_company(), job_extras()
     if ashby_cooling():
         walled.add("ashby")
@@ -179,7 +180,7 @@ def plan():
             why = f"{ats} walled / no filler"
         elif co in blocked:
             why = "company blocked or at its employer limit"
-        elif per[co] >= pipeline.CO_PASS or week[co] >= pipeline.CO_WEEK:
+        elif per[co] >= pipeline.CO_PASS or week[co] >= caps.get(co, pipeline.CO_WEEK):
             why = "spread cap (per company)"
         elif ats == "ashby" and per["__ashby__"] >= pipeline.ASHBY_PER_PASS:
             why = "spread cap (Ashby per pass)"

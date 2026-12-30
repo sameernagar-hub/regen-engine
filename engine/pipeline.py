@@ -247,6 +247,17 @@ CO_PASS = int(os.environ.get("REGEN_CO_PASS", "1"))
 CO_DAYS = int(os.environ.get("REGEN_CO_DAYS", "30"))  # 12-19: the CO_WEEK cap counts over 30 days (5 per company per 30 days)
 
 
+def company_caps():
+    """12-29 (user): a recruiter's board holds jobs at many employers, so CO_WEEK is too tight there. The user's own limit
+    per company over CO_DAYS days: workspace/company_caps_30d.json {"some recruiter": 15}. {} when missing or unreadable;
+    the per-day limit (safety.check_rate) still applies."""
+    try:
+        with open(os.path.join(WORKSPACE, "company_caps_30d.json"), encoding="utf-8") as fh:
+            return {company_slug(k): int(v) for k, v in json.load(fh).items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}
+
+
 def recent_by_company(days=None):
     """company slug -> submissions in the last `days` days (rolling window, default CO_DAYS). O(events)."""
     days = CO_DAYS if days is None else days
@@ -281,7 +292,7 @@ def select(queue, max_jobs, ashby_ok=True, per_company=None):
     # 30-34% for new grad and unlevelled), so the daily cap is spent where rejections are fewer
     heap = _heap(queue, cfg, t, rates)
     per, picked = collections.Counter(), []
-    week = recent_by_company()
+    week, caps = recent_by_company(), company_caps()
     seen = {role_key(e.get("job")) for e in read("application")
             if not e.get("dry") and (e.get("status") or "").startswith("SUBMITTED")}
     seen |= busy  # a job already in a worker's batch: two attempts share one email code (10-11: a code bounced)
@@ -305,7 +316,7 @@ def select(queue, max_jobs, ashby_ok=True, per_company=None):
             return  # this company is waiting on the user (arbitration, assessment, captcha)
         if per[co] >= (per_company or CO_PASS):
             return  # 12-10: one per company per pass, so a pass spreads over many employers
-        if week[co] >= CO_WEEK:
+        if week[co] >= caps.get(co, CO_WEEK):
             return  # 12-10/12-19: at most CO_WEEK submissions per company in any CO_DAYS days
         if j.get("ats") == "yc":  # each one waits on the user's hCaptcha tick in the desk: a few per pass, tabs stay few
             if per["__yc__"] >= YC_PER_PASS:
