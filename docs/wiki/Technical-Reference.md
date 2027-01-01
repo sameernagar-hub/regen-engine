@@ -35,7 +35,7 @@ resume to every posting and make up answers to fill the gaps.
 
 **The wedge.** REGEN works at the source and refuses to bluff:
 
-- **Source-first discovery.** It polls ~6,200 company boards across nine ATSs directly, resolves job-alert emails
+- **Source-first discovery.** It polls ~7,100 company boards across nine ATSs directly, resolves job-alert emails
   and new-grad lists back to the employer's own posting, and queues roles within minutes of going live.
 - **A fit gate before any effort.** Citizenship, clearance, no-sponsorship, graduation windows, years required and core
   stack are checked against the JD first. Roles you'd be screened out of never cost a resume or a form.
@@ -55,8 +55,8 @@ resume to every posting and make up answers to fill the gaps.
 
 | | |
 |---|---|
-| Applications submitted | **207** to date (2026-10-18) (latest status SUBMITTED in the ledger); **138** still have their confirmation screenshot on disk (older proofs were pruned by the retention policy) · best day **49** (2026-10-10) · `python -m engine report` |
-| Company boards polled directly | **6,214** on Greenhouse, Ashby, Lever, Workable, Rippling, JazzHR, Workday, SmartRecruiters, iCIMS (`workspace/boards.json`) |
+| Applications submitted | **542** to date (2026-11-13) (latest status SUBMITTED in the ledger); **509** have their proof on disk (older proofs were pruned by the retention policy) · best day **49** (2026-10-10) · `python -m engine report` |
+| Company boards polled directly | **~7,100** live (2026-11-13) on Greenhouse, Ashby, Lever, Workable, Rippling, JazzHR, Workday, SmartRecruiters, iCIMS (`workspace/boards.json`) |
 | Sources resolved back to the employer | LinkedIn alert mail over IMAP, job-alert emails (7 platforms), newgrad-jobs.com, 25 GitHub job lists, HN "Who is hiring", big-tech careers APIs |
 | Outcomes read from your mail (10-13 review) | **38** rejections, **1** assessment, 160 confirmations (decoded bodies from All Mail; each rejection reviewed against its JD) |
 | Fit gate vs past rejections (B7) | catches **18.2%** of rejections that had a stored JD, at a cost of **2.2%** of the rest (was 9.1% / 1.1% before the 10-13 review) |
@@ -66,7 +66,7 @@ resume to every posting and make up answers to fill the gaps.
 | Tests | **245** passing; system benchmarks B1–B10 in `engine/bench.py` (`python -m engine bench`, rerun by the supervisor every 6 h) (unit, API, trust gate, priority, headless form tests against local ATS look-alikes) |
 | Resume claims outside your Fact Bank | **Rejected** by the validator before any PDF is written |
 | Model API keys required | **0** |
-| Applier capacity | **N containers** (`--scale applier=N`), each a headed Chromium with its own profile; 5 workers + 1 pipeline container on an 8 GB Docker VM |
+| Applier capacity | **N containers**, each a headed Chromium with its own profile; the supervisor sizes the fleet inside the gear's range and its governor caps it by memory, CPU, page timeouts and the daily cap (usually 3-5 appliers on a 7.6 GB Docker VM) |
 
 All numbers come from this repo's own logs and benchmarks. Run `python -m engine report` to check the verified count.
 
@@ -161,7 +161,7 @@ REGEN_MAX_PER_DAY=150 REGEN_PARTS=5 docker compose -f deploy/bank.compose.yml up
 | | |
 |---|---|
 | **Control room** (`/control`) | Start and stop runs with your filters (days, max jobs, appliers, tabs, daily cap, rescan interval, sources, ATSs), watch each stage process live, edit title/company filters. |
-| **Applications** (`/applications`) | Every application with the exact resume PDF that was sent, each question with the answer given, the Fact Bank ids used, and the proof screenshot. |
+| **Applications** (`/applications`) | Every application with the exact resume PDF that was sent, each question with the answer given, the Fact Bank ids used, and the proof (URL + confirmation text). |
 | **Needs you** (`/needs`) | Blocking questions grouped across jobs: answer once, every job that asked it goes back in line. Legal items stay yours. |
 | **Reach** (`/reach`) | Workday / iCIMS / SmartRecruiters jobs: posting link, tailored resume (preview + download), copy-ready fill kit, mark submitted / skipped. |
 | **Fact Bank** (`/facts`) | A radial map of your roles and facts, sized by use and colored by lane, plus the **rules** that drive the engine: 6 groups read from the code that runs them (`engine/rules.py`, `GET /api/rules`), each with its firing count; answer rules name their source (`preset <key>`, `decline`, `you decide`), never the value. |
@@ -238,7 +238,7 @@ Code: `engine/tailoring/` · Tests: `tests/test_core.py`
 | Form inspector | `python -m engine inspect <url>` lists every question and the answer the engine would give, without filling anything. |
 | Human checks respected | hCaptcha, reCAPTCHA, Cloudflare Turnstile and Ashby's bot check are detected and handed to you with the form filled and the resume ready. They are never solved or bypassed. |
 | Airbags | Sensitive fields (SSN, bank, passwords), fee requests, unexpected sites, answers that drift from your presets, and per-company and daily rate caps stop the run and flag it. A `workspace/STOP` file halts everything. |
-| Proof | A full-page screenshot of the confirmation page for every submission; already-submitted jobs are skipped. |
+| Proof | The confirmation page's URL and text for every submission (screenshots until 11-12); already-submitted jobs are skipped. |
 | Round-robin over tabs (v0.8) | Several applications run at once, one per tab. Each gets a time slice, then the next one runs; while one waits on the site, the others keep filling. See [Algorithms and complexity](#algorithms-and-complexity). |
 | Drafted answers (v0.8) | Questions no rule covers are answered without stopping. Text questions get sentences built only from Fact Bank entries chosen for that job. "Have you done X?" is Yes only when a fact shows it, otherwise No. Every drafted answer and its fact ids go to `workspace/drafts_review.md`. Legal and EEO questions are never drafted. |
 | One-command pipeline (v0.8) | `python -m engine run` scans, picks jobs, writes resumes, applies with parallel browser processes, and reports. |
@@ -251,7 +251,7 @@ Code: `engine/apply/runner.py`, `engine/apply/scheduler.py`, `engine/apply/draft
 - **`learn`.** Response rates by lane and ATS. (`workspace/learnings.md`)
 - **Rejection feedback.** A `feedback` container reads the inbox every 30 minutes and compares rejected job descriptions with the rest. Phrases that keep showing up in rejections (and never where an OA or interview came back, and not already in your Fact Bank) become fit-gate blockers only when they are statistically significant after correcting for every phrase tested; the rest are watched. (`engine/feedback/rejections.py`, `workspace/feedback.md`)
 - **Gearbox.** `engine gear N|1|2|3|4` (or the `/gearbox` page) sets the applier range and scan interval in one shift; the clutch couples the learned phrases to the fit gate. (`engine/gearbox.py`)
-- **`report`.** Counts only applications whose latest status is submitted *and* whose proof screenshot exists on disk.
+- **`report`.** Counts only applications whose latest status is submitted *and* whose proof file exists on disk.
 - **Human queue.** Only what the engine can't answer from your presets or Fact Bank, with drafts that cite fact ids. (`workspace/human_queue.md`)
 
 ### 6. Memory: a knowledge graph of your search
@@ -296,14 +296,14 @@ flowchart LR
     P --> API[FastAPI + Pydantic<br/>reads · one guarded write · OpenAPI]
     API -->|SSE /api/stream| WEB[Next.js + TypeScript<br/>live view · memory graph]
     API --> MCP[MCP server<br/>agents]
-    W[(proof screenshots)] --> API
+    W[(proof files)] --> API
 ```
 
 | Part | What it is | Code |
 |---|---|---|
 | **API** | FastAPI with typed Pydantic models (Snapshot, Application, Outcome, HumanItem, Event, Narration). Endpoints: `/api/snapshot`, `/api/applications`, `/api/human`, `/api/outcomes`, `/api/events`, `/api/narration`, `/api/graph`, `/api/proof/{file}`, and `/api/stream` (Server-Sent Events). Docs at `/docs`. | `apps/api/` |
 | **Event store** | Postgres when `REGEN_DATABASE_URL` is set, otherwise the engine's own `events.jsonl`. The Postgres table keeps the log's rules: a trigger refuses updates and deletes, and lines are de-duplicated by hash, so migration is safe to re-run. | `apps/api/store.py`, `migrate.py` |
-| **Live view** | One line of five stations (listening, judging, writing, applying, hearing back) and a tree of proof-backed applications, one stem per resume lane. Click any bead to open its confirmation screenshot, the Fact Bank ids its resume used, and every question with the answer given. | `apps/web/app/page.tsx` |
+| **Live view** | One line of five stations (listening, judging, writing, applying, hearing back) and a tree of proof-backed applications, one stem per resume lane. Click any bead to open its confirmation proof, the Fact Bank ids its resume used, and every question with the answer given. | `apps/web/app/page.tsx` |
 | **Memory graph** | Layers you open one at a time: You, then your lanes, then each lane's applications, then each application's facts, company, ATS and outcomes. Nodes bloom outward, edges carry moving light, hovering lights up a node's neighborhood, and you can pan and zoom. | `apps/web/app/graph/page.tsx` |
 | **Typed client** | TypeScript types are generated from the API's OpenAPI schema (`npm run gen:api`), so the page and the API can't drift apart. | `apps/web/lib/` |
 | **Stack** | `docker compose -f deploy/platform.compose.yml up -d --build` starts Postgres, the migrator, the API and the web app, all bound to 127.0.0.1, with the workspace mounted read-only. | `deploy/` |
@@ -343,7 +343,7 @@ python -m engine alerts workspace/alerts/<date>.txt   # job-alert emails (gmail_
 python -m engine bigtech 3              # big-tech careers APIs: fit-gated roles + resumes in workspace/bigtech.md (you submit)
 python -m engine batch b1 <id>,<id>     # fit gate + one tailored resume per job
 python -m engine inspect <job url>      # optional: every question + the engine's answer, nothing filled
-python -m engine apply batches/b1.json --dry   # fill only, screenshots in workspace/proof/
+python -m engine apply batches/b1.json --dry   # fill only, text proofs in workspace/proof/
 python -m engine apply batches/b1.json         # fill + submit
 python -m engine run                    # or all of the above in one command (scan, pick, resumes, apply, report)
 python -m engine codes --watch          # hands-free Greenhouse email codes over read-only IMAP (Gmail app password in .env)
@@ -519,7 +519,7 @@ Claims and their proof: [Evidence](Evidence) · [Efficiency](Efficiency) · [Ben
 | Discovery on 9 ATSs (5,471 boards), new-grad and alert sources, configurable window (`REGEN_DAYS`), queue prune | ✅ |
 | Fit gate, trust gate (ATS allowlist and scam signals) | ✅ |
 | JD-first resume composer, coverage fill, ATS read-back (median 100% coverage of your JD terms) | ✅ |
-| Apply: Greenhouse ✅ · Ashby ✅ (per-pass cap, bot-check aware) · Rippling ✅ · Workday + SmartRecruiters in the desk (you sign in) · Lever (captcha: assist list) · Workable (skipped while bot-walling) | ✅ |
+| Apply: Greenhouse ✅ · Ashby ✅ (per-pass cap, bot-check aware) · Rippling ✅ · Workday in the desk (vault accounts, on by default since 12-12) + SmartRecruiters (you sign in) · Lever (captcha: assist list) · Workable (skipped while bot-walling) | ✅ |
 | Freshness bands and priority (onsite first, tiers, learned reply rates) | ✅ v0.12 |
 | **Docker execution room and data bank**: pipeline + N appliers + relay, named volumes | ✅ v0.12 |
 | Hands-free email codes (Atom-feed relay; or IMAP with an app password) | ✅ v0.12 |
@@ -541,7 +541,7 @@ Claims and their proof: [Evidence](Evidence) · [Efficiency](Efficiency) · [Ben
 | v0.13 ✅ | Reach | Workday/iCIMS, SmartRecruiters, supervisor view of containers in /control, benchmarks B5–B7 |
 | v0.14–0.16 ✅ | Guardrails and front door | Supervisor guardrails, evals, desk, Rippling, answer queue, engine front page, proxy dataset |
 | **v1.0** ✅ | Public release | Security review of every local service, consistent versions, docs current |
-| v1.x | Reach further | Glassdoor / Indeed / Monster / ZipRecruiter discovery, Workday filler verified on real tenants, one-command setup |
+| v1.x | Reach further | Glassdoor / Indeed / Monster / ZipRecruiter discovery, iCIMS filler, one-command setup |
 
 ## Repository layout
 ```
@@ -558,7 +558,7 @@ regen-engine/
 ```
 
 ## Contributing
-Good first contributions: Workday / iCIMS form fillers (discovery is in), more discovery sources, graph-view polish, pgvector retrieval. Read [CONTRIBUTING.md](https://github.com/sameernagar-hub/regen-engine/blob/main/CONTRIBUTING.md) and use the fictional fixtures (`tests/fixtures/`, `profile.example/`), never real data.
+Good first contributions: an iCIMS form filler (discovery is in), more discovery sources, graph-view polish, pgvector retrieval. Read [CONTRIBUTING.md](https://github.com/sameernagar-hub/regen-engine/blob/main/CONTRIBUTING.md) and use the fictional fixtures (`tests/fixtures/`, `profile.example/`), never real data.
 
 ## License
 [MIT](https://github.com/sameernagar-hub/regen-engine/blob/main/LICENSE)

@@ -20,6 +20,7 @@ Everything personal lives in `profile/` (git-ignored; start from `profile.exampl
 | `REGEN_TABS` | 3 | tabs per applier (round-robin) |
 | `REGEN_PW_PROFILE` | `pw-profile` | Chromium profile dir per applier |
 | `REGEN_MAX_PER_DAY` | 25 | airbag: daily submission cap |
+| `REGEN_HOST_RESERVE_MB` | 1500 | supervisor: host RAM kept free before another applier starts (deploy/bank.compose.yml) |
 | `REGEN_SKIP_ATS` | – | comma list of ATSs the pipeline won't select (e.g. `workable`) |
 | `REGEN_DRAFT` | 1 | draft open-ended answers from the Fact Bank |
 | `REGEN_AUTOFILL` | 1 | yes/no policy for non-status questions |

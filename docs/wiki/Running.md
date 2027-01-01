@@ -1,5 +1,29 @@
 # Running the engine
 
+## Try it first (no setup)
+```bash
+git clone https://github.com/sameernagar-hub/regen-engine && cd regen-engine
+python -m engine try resume.txt                  # a PDF needs: pip install pypdf
+```
+Reads the resume, scans 40 sample public Greenhouse boards, runs the default fit gate and prints the 10 best-fitting
+fresh roles with the reason each passed, plus how many were blocked and why. No database, no Docker, nothing applied,
+nothing saved. Options: `--boards N` (default 40), `--days D` (freshness, default 14).
+
+**No clone at all:** the live demo's [Test drive](https://regen-engine.onrender.com/test-drive) (the big button on the
+front page) runs the same check in the site's own server (`POST /api/public/try`, a Node port kept in sync by
+`scripts/try_rules.py`). It stores nothing and allows one run per 30 s per visitor. The local control room (:3000) has
+the same page.
+
+**How it ranks** (CLI and site alike): it reads the resume's role lane (software, AI/ML, data, DevOps, security,
+product, design, program, solutions), years and level, keeps postings in that lane at a level the resume supports
+(no Staff roles for 4 years, no internships unless you are a student, specialty titles like iOS or FPGA only if the
+resume shows them), then reads the job description of the best 36 and scores an **ATS match**: the share of the JD's
+keywords your resume has, minus a penalty when the JD asks for more years than you show, plus freshness. Each result
+lists the matched and missing keywords. It is an illustration, not advice: check every posting yourself.
+
+Measured 2026-11-09 on a clean `python:3.12-slim` container (standard library only, nothing installed): **2 s** from
+the copied source to the first result (~7,300 postings scanned). The clone itself depends on your connection.
+
 ## A day's run
 ```bash
 python -m engine scan 1                          # every registered board, postings from the last 24 h

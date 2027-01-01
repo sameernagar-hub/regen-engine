@@ -18,6 +18,8 @@ add a benchmark for it.** The list only grows.
 | S2 | `scripts/bench_tailor.py` | tailoring time per resume | v0.7 | ×3 faster (v0.8) |
 
 ## What the benchmarks found
+
+- **Resume classifier (11-18):** held-out set of 63 resumes, 26 classes: accuracy 100%, macro F1 1.000, label stable under 7 mutations; 96% of 7,250 live posting titles get a family. Synthetic resumes, so read it as "the method holds", not a real-world rate. See [Resume classifier](Resume-Classifier).
 - **B3** caught a real race: on Windows, `os.rename` let two workers claim the same batch. The claim is now an exclusive
   lock file (`O_CREAT|O_EXCL`), atomic on every filesystem.
 - **B2** lists the unanswered questions (`missing_sample`). Each is a missing rule or preset: for example, "currently

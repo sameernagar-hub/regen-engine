@@ -27,7 +27,7 @@ flowchart LR
 
 ## What the assistant can call
 
-**43 tools at every level of the engine**: discovery (add boards, job-list feeds, company probes, leads), fit gate,
+**51 tools at every level of the engine**: discovery (add boards, job-list feeds, company probes, leads), fit gate,
 pipeline, answers, gearbox, memory, fleet (scale, kill switch), ledger and repo. The full, generated catalog is
 [MCP tools](MCP-Tools). Read tools are always on; write tools need `REGEN_MCP_WRITE=1` on the server.
 

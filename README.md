@@ -10,7 +10,7 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 [![ci](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![API keys](https://img.shields.io/badge/API%20keys-none-success)](https://github.com/sameernagar-hub/regen-engine/wiki/Zero-Cost-and-MCP)
-[![MCP](https://img.shields.io/badge/MCP-43%20tools-8a63d2)](https://github.com/sameernagar-hub/regen-engine/wiki/MCP-Tools)
+[![MCP](https://img.shields.io/badge/MCP-51%20tools-8a63d2)](https://github.com/sameernagar-hub/regen-engine/wiki/MCP-Tools)
 
 **[Live demo](https://regen-engine.onrender.com)** · **[Wiki](https://github.com/sameernagar-hub/regen-engine/wiki)** · [How it works](https://github.com/sameernagar-hub/regen-engine/wiki/How-it-works) · [Quick start](#quick-start)
 
@@ -37,14 +37,14 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 > details in the [wiki](https://github.com/sameernagar-hub/regen-engine/wiki/Resume-Classifier).
 
 > [!NOTE]
-> **Status 12-13.** One control room (`web`, http://127.0.0.1:3000); ignition (`/regen-start`), the Claude cord and the
+> **Status 2027-01-01.** One control room (`web`, http://127.0.0.1:3000); ignition (`/regen-start`), the Claude cord and the
 > crew (Captain, Scout, Spreader, Shadow's aide, Clerk, Mechanic, Lookout, Tailor, Treasurer, OA Hunter, Scribe) are the
 > operating model. Workday is on by default: the desk makes and uses Workday accounts (vault), fills fields by input id,
 > and an unverified account opens its old activation mail once and retries. Jobs that only a human can finish
 > (CAPTCHA, bot check) are dropped to `workspace/dropped_urls.txt` and never retried. `engine requeue` sends parked jobs
 > whose questions now have saved answers back to the queue, pinned to their parked URL; parks that can never move
 > (role already submitted under another posting, title filtered, refused by the builder) are dropped. Applications
-> spread across employers (1 per company per pass, at most 3 per company in 7 days). `reposync` is **opt-in**
+> spread across employers (1 per company per pass, at most 5 per company in any 30 days). `reposync` is **opt-in**
 > (`--profile sync`).
 
 ## What it does
@@ -69,13 +69,13 @@ applies, and keeps a receipt for every submit. Your AI drives it. Zero model spe
 
 | 1,107 | 0.5 per 100 | 9,111 | 51 | 0 |
 |:-:|:-:|:-:|:-:|:-:|
-| applications sent with proof | reached an online assessment or interview: 0.5 per 100 (3 OAs, 2 interviews, 0 offers) | employer boards watched | MCP tools | model API keys |
+| applications sent with proof | reached an online assessment: 0.3 per 100 (3 OAs, 0 confirmed interviews, 0 offers) | employer boards watched | MCP tools | model API keys |
 
 From the engine's own ledger as of 2026-12-22 (1,107 verified applications; 373 rejections and 719 with no reply yet).
-The second number is the one that matters, and it is low: 95% interval 0.2 to 1.1 per 100. `python -m engine report rate`
+The second number is the one that matters, and it is low: 95% interval 0.1 to 0.8 per 100. `python -m engine report rate`
 reproduces it. It counts only mail matched to a verified application, so it is lower than the "2 per 100" printed here
-before, which divided every OA mail on record (20 today) by the applications. The 2 interviews are the engine's own label
-and are not checked by hand: its mail classifier has filed AI-led screens and acknowledgements as interviews before.
+before, which divided every OA mail on record (20 that day) by the applications. No interview has been
+confirmed: the mail classifier has filed AI-led screens and acknowledgements as interviews before.
 [Metrics →](https://github.com/sameernagar-hub/regen-engine/wiki/Metrics)
 
 ## Quick start
@@ -101,7 +101,7 @@ Control room: http://127.0.0.1:3000 (`/cord` for ignition and the Claude cord) �
 
 ## Guardrails
 
-Never invents a fact, always declines EEO questions, never touches a CAPTCHA, never answers "did you use AI?" or a
+Never invents a fact, declines EEO questions unless you saved your own answer, never touches a CAPTCHA, never answers "did you use AI?" or a
 "do not use AI" question for you (only text you typed for that one job goes in), and keeps your data on your machine.
 [Truthfulness and safety →](https://github.com/sameernagar-hub/regen-engine/wiki/Truthfulness-and-Safety)
 

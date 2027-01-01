@@ -6,7 +6,7 @@
 ```
 
 ## 1. Listen: discovery (`engine/discovery/`)
-- **ATS boards.** Greenhouse, Ashby, Lever and Workable publish job boards as JSON. A registry of about 2,300 boards
+- **ATS boards.** Greenhouse, Ashby, Lever and Workable publish job boards as JSON. A registry of about 3,700 boards on these four (~7,100 across all nine ATSs, 11-13)
   is polled; postings from the last N days that pass the domain filter (title, level, US location, employers to skip)
   go to `workspace/queue.json`. Dead boards are remembered and skipped.
 - **Leads from elsewhere.** New-grad job lists and job-alert emails name roles but hide the employer's own posting.
@@ -29,7 +29,7 @@ accomplishment never appear twice. The result is validated against the Fact Bank
   pauses at every field and every wait. See [Algorithms](Algorithms.md).
 - **Answers.** Per-job extras → approved answers → presets via ordered rules → experience questions from the skills
   list → drafted answers for open-ended questions. Anything else goes to the candidate.
-- **Airbags** before every submit, then the submit, the confirmation check and a proof screenshot.
+- **Airbags** before every submit, then the submit, the confirmation check and a text proof of the confirmation page.
 - **Email codes.** Greenhouse sometimes emails a code. Each waiting job writes its own `.wait` file; a code from the
   inbox is only given to the job whose company the email names.
 

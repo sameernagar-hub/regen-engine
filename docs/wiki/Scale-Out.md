@@ -39,8 +39,11 @@ REGEN_DOCKER_PARTS=4 python -m engine run --days 1 --max 120 --appliers 6 --tabs
 - Resource limits per worker: 1.5 CPU, 2 GB RAM, 1 GB `/dev/shm` (Chromium needs more than Docker's 64 MB default).
 
 ## Sizing
-One worker with 3 to 4 tabs uses about 1.2 to 1.6 GB. Docker Desktop's VM memory is the ceiling: with 8 GB, run 5 appliers plus
-the pipeline and relay (the 2026-10-10 configuration).
+One worker with 3 to 4 tabs uses about 0.6 to 1.6 GB once its browser is warm (a fresh one is ~20 MB). Docker Desktop's VM
+memory is the ceiling. In the bank you no longer size the fleet by hand: the supervisor creates and removes appliers
+inside the gear's range, one per 3 jobs waiting, and its **governor** (11-13) holds the count to what memory, CPU and the
+recent page-timeout rate allow, adding one applier at a time and draining one at a time. On the 7.6 GB laptop VM that is
+usually 3 to 5 appliers. See [Gearbox → The governor](Gearbox#the-governor-11-13).
 
 ## Email codes at scale
 Workers write `workspace/codes/<board>_<id>.wait` to the shared volume. The [code relay](Email-Codes) on the host

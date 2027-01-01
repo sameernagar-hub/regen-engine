@@ -4,7 +4,7 @@
 
 REGEN is an open-source, local-first engine that runs a job search end to end:
 
-- **Finds** roles at the source: it polls ~5,900 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
+- **Finds** roles at the source: it polls ~7,100 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
   careers APIs back to the employer's own posting. Your AI client can add new sources over MCP.
 - **Rejects** roles you'd be screened out of before spending any effort on them.
 - **Writes** one resume per job from a Fact Bank of claims you can prove.
@@ -14,18 +14,18 @@ REGEN is an open-source, local-first engine that runs a job search end to end:
 - **Shifts** speed with one control: the gearbox sets appliers and scan rate; your AI can drive every level.
 
 It is built like infrastructure: an append-only event log, a preemptive round-robin scheduler, typed APIs, an MCP
-server with 43 tools, a privacy gate in CI and 245 tests.
+server with 51 tools, a privacy gate in CI and over 1,000 tests.
 
 | Applications submitted | Boards polled | Biggest day | MCP tools | Tests |
 |---|---|---|---|---|
-| **282** (ledger, 10-22) | **~5,900** | **49** (2026-10-10) | **43** | **245** |
+| **1,107** (ledger, 12-22; 0.3 per 100 matched to an online assessment) | **~9,100** | **49** (2026-10-10) | **51** | **1,092** (2027-01-01) |
 
 ## The system in one picture
 
 ```mermaid
 flowchart LR
     subgraph Discover
-      ATS[9 ATSs<br/>~5,900 boards] --> Q
+      ATS[9 ATSs<br/>~7,100 boards] --> Q
       AL[Alert emails · lists<br/>big-tech APIs] -->|resolve to source| Q[(queue)]
     end
     Q --> FG{Fit gate<br/>JD rules}
@@ -34,7 +34,9 @@ flowchart LR
     TL --> AP[Apply engine<br/>adapters · answer resolver · RR scheduler · airbags]
     AP -->|code| EC[Email codes]
     EC --> AP
-    AP -->|CAPTCHA · legal · unknown| HQ[Human queue]
+    AP -->|CAPTCHA| HQ[Human queue · Desk]
+    AP -->|unknown question| SH[Shadow<br/>two calls, then answers as you]
+    SH -->|retry| AP
     AP --> EV[(events.jsonl<br/>+ proof PNGs)]
     EV --> OUT[Inbox outcomes · learn · report]
     OUT --> FB[Rejection feedback]
@@ -69,7 +71,7 @@ flowchart LR
 | [Platform](Platform.md) | FastAPI API, Next.js live view and engine room, MCP server, public site |
 | [Rejection feedback](Rejection-Feedback.md) | The container that reads every rejection and teaches the fit gate (with a significance test) |
 | [Gearbox](Gearbox.md) | One shift sets appliers and scan rate; the clutch couples the learned phrases |
-| [MCP tools](MCP-Tools.md) | All 43 tools by engine level: discovery, fit gate, pipeline, answers, gearbox, fleet, ledger, repo |
+| [MCP tools](MCP-Tools.md) | All 51 tools by engine level: discovery, fit gate, pipeline, answers, gearbox, fleet, ledger, repo |
 | [Technical reference](Technical-Reference.md) | The long-form README: every feature, number, command and algorithm |
 
 **Operating it**
@@ -79,6 +81,7 @@ flowchart LR
 | [Running the engine](Running.md) | A day's run, step by step |
 | [Configuration](Configuration.md) | Profile files, presets, every `REGEN_*` environment variable |
 | [Truthfulness and safety](Truthfulness-and-Safety.md) | Validator, presets-only legal answers, airbags, privacy gate |
+| [Resume classifier](Resume-Classifier.md) | How the Test drive reads any resume: tokenize, normalize, structure, classify; benchmark with F1 and a confusion matrix |
 | [Algorithms and complexity](Algorithms.md) | Scheduler, adaptive quantum, tailoring, matching: costs and measurements |
 | [Testing and evidence](Testing.md) | What is tested and how |
 | [Decisions](Decisions.md) | Dated design decisions and the reasons for them |
@@ -97,7 +100,7 @@ flowchart LR
 | v0.12–0.13 | Scale-out, reach | Docker bank, atomic-claim appliers, supervisor, Postgres ledger, Workday / iCIMS / SmartRecruiters discovery |
 | v0.14–0.16 | Guardrails, front door | Evals, desk, Rippling, answer queue, the radial-engine front page, proxy dataset for the public site |
 | v1.0 | Public release | Security review of every local service, one version everywhere |
-| **v1.1** | Feedback, gearbox, MCP everywhere | Rejection feedback container, gearbox, 43 MCP tools incl. discovery sources, `/gearbox` and `/mcp` pages |
+| **v1.1** | Feedback, gearbox, MCP everywhere | Rejection feedback container, gearbox, 51 MCP tools incl. discovery sources, `/gearbox` and `/mcp` pages |
 | **v1.2** | Rules, speed | Rules view in the Fact Bank (`/api/rules`), incremental API reads + ETag 304s, one shared stream per tab |
 
 Every page here lives in `docs/wiki/` and is reviewed in pull requests like code.

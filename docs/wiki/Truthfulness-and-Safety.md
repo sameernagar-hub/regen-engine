@@ -21,6 +21,11 @@ rule would have answered Yes, which isn't true. v0.8 adds a long-term variant wh
 presets (needs sponsorship in the future → No), and the legal airbag checks the same variant, so a "Yes" there now
 stops the submission.
 
+The mirror case (11-12): "Do you **currently** require sponsorship?" is about today, and on OPT the true answer is No,
+while "now **or in the future**" is Yes. Questions about now had fallen through to the catch-all Yes. A derived
+"sponsorship now" preset answers them, and a regression test keeps the now and now-or-future wordings from ever
+sharing an answer.
+
 ## Airbags (checked before every submit)
 | Airbag | Trigger |
 |---|---|
@@ -28,14 +33,21 @@ stops the submission.
 | Payment | application or processing fee, card or billing details |
 | Unexpected site | the form moved to a host that isn't an ATS or the job's own site |
 | Answer drift | a legal answer differs from the presets |
-| Rate caps | daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 3 per company in any 7 days |
+| Rate caps | daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days |
 | Kill switch | `workspace/STOP` exists |
 
-A fired airbag records a flag, sends an SOS email if configured, screenshots the form, and moves on without submitting.
+A fired airbag records a flag, sends an SOS email if configured, saves a text proof of the form, and moves on without submitting.
 
 ## Human checks
 hCaptcha, reCAPTCHA, Cloudflare Turnstile and Ashby's automation flag are detected and handed to the candidate with
-the form filled and the resume ready. After an Ashby flag, Ashby submissions pause for 24 hours.
+the form filled and the resume ready. After an Ashby flag, Ashby submissions pause for 24 hours. Shadow never
+touches them either.
+
+## Shadow (11-06)
+[Shadow](Shadow) is your AI delegate: after two unanswered calls it answers a parked question as you, and the gates
+treat its answers like yours (legal ones stay on that job; EEO and other self-ID questions are declined unless you saved your own answer). It is held to the same rules as
+everything else here: presets and Fact Bank only, the honest answer where nothing is on file, never an invented fact.
+Every answer records its source (`you`, `shadow`, `engine`), and your answers always replace Shadow's.
 
 ## Privacy
 `profile/` and `workspace/` are git-ignored. CI runs a privacy gate on every pull request and push (PII patterns,

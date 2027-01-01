@@ -13,7 +13,7 @@ resolved back to the employer's own posting before anything is applied to.
 | Lever | `api.lever.co/v0/postings/{company}?mode=json` | 1 / board | `ats.py` |
 | Workable | public widget API | 1 / board | `ats.py` |
 | Job-alert emails | `gmail_alerts.js` runs inside your signed-in Gmail tab, reads LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Monster and Ladders alerts through Gmail's print view; extracts title, company, location only | 0 external | `gmail_alerts.js`, `alerts.py` |
-| newgrad-jobs.com | listing pages → leads | few GETs | `newgrad.py` |
+| newgrad-jobs.com | the public Airtable views behind the site (SWE, AI/ML, data) → leads | few GETs | `newgrad.py`, `airtable.py` (11-13: reads `urlWithParams =` as well as `:` after an Airtable page change; 1,411 SWE rows) |
 | SimplifyJobs | `listings.json` (community new-grad list) | 1 GET | `simplify.py` (`engine feed`) |
 | Reach ATSs (v0.13) | SmartRecruiters Posting API (100/page), Workday `cxs` search (20/POST, stops at week-old postings), iCIMS search HTML (first-seen dates) | 1-8 per board | `ats.py`, `reach.py` |
 | Big-tech careers APIs | six portals: JSON search APIs (full JD inline), Workday `cxs`, an embedded-JSON results page, Eightfold `pcsx` / apply v2 (search + 1 GET per kept job) | ~8 + kept | `bigtech.py` |
@@ -45,7 +45,7 @@ employer's own board and queued), `harvest_now`, `discovery_sources`. Max 50 per
 
 ## Board registry
 
-`workspace/boards.json` holds ~5,950 live boards across nine ATSs (6,362 listed, 406 marked dead). `engine boards harvest` grows it from public GitHub
+`workspace/boards.json` holds ~7,100 live boards across nine ATSs (7,575 listed, 438 marked dead; 2026-11-13). The `scout` container (every 3 h) adds boards from new GitHub job lists, public job APIs and newly probed employer names; on 11-13 one round added 373. `engine boards harvest` grows it from public GitHub
 job lists; boards that 404 are marked dead and skipped (`engine boards recheck` retries them). A full scan runs the
 boards in parallel threads, so wall time is roughly the slowest board rather than the sum. A full scan returns ~3,400
 fresh postings before filtering.
@@ -67,7 +67,11 @@ gave 90 listings → 45 relevant → 6 resolved to an ATS job; a newgrad pull ga
 `engine/discovery/filters.py` + `profile/domains.json`:
 
 - **include_titles / exclude_titles**: target roles in, seniority and off-domain titles out (senior, staff, principal,
-  manager, clearance, PhD, CNC, ...). Broad words only count with a software context.
+  manager, clearance, PhD, CNC, ...). Broad words only count with a software context. 11-13: more software variations
+  (associate / junior / graduate engineer; UI/UX, graphics, growth, search, API, distributed systems, storage,
+  observability, web3, evals, ML/AI/data platform, payments, identity, streaming, data infrastructure engineers), and
+  quality / test titles are software-only (SDET, software test / QA / QA automation / software quality engineer;
+  plain "Quality Engineer", "Test Engineer", supplier and shift QA, hardware systems test and support QA are out).
 - **exclude_companies**: employers you can't or won't apply to (defense primes, federal contractors that require
   clearance or citizenship).
 - **US-only location logic**, including "Remote" roles whose title names a non-US city.

@@ -26,7 +26,7 @@ a live web view for people and an MCP server for agents.
 | `GET /api/graph` | knowledge-graph neighborhood |
 | `GET /api/stations` | per-stage (listen, judge, write, apply, hear back) live state for the engine room |
 | `GET /api/job?u=` | one job's full timeline: facts, coverage, ATS score, Q&A, proof |
-| `GET /api/proof/{name}` | a proof screenshot |
+| `GET /api/proof/{name}` | a proof: the text file (URL + page text), or an older screenshot (a `.png` name falls back to its `.txt` sibling) |
 | `GET /api/narration` | plain-language narration of recent activity |
 | `POST /api/answers` | answer a human-queue question from the page (opt-in `REGEN_API_WRITE=1`, localhost only) |
 

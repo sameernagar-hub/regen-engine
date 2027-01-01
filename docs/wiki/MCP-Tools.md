@@ -1,6 +1,6 @@
 # MCP tools
 
-Every tool the engine exposes over MCP (43 tools), grouped by the engine level it drives. This page is generated from
+Every tool the engine exposes over MCP (51 tools), grouped by the engine level it drives. This page is generated from
 `engine/connectors/mcp_server.py` (`/api/control/mcp` returns the same catalog live), so it matches the code.
 
 - **read** tools are always on.
@@ -9,7 +9,7 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 - Two servers expose the same tools: `regen-bank` (HTTP, `http://127.0.0.1:8790/mcp`, the live bank in Docker) and
   `regen-engine` (stdio, `python -m engine mcp`, started by your AI client). See [Zero cost: your AI runs it](Zero-Cost-and-MCP).
 
-## Discovery (8)
+## Discovery (9)
 
 | Tool | Kind | What it does |
 |---|---|---|
@@ -21,6 +21,7 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 | `companies_probe` | write | Company names (max 50) -> probe the ATSs whose board tokens can be guessed; boards with open jobs are watched from the next pass. Use it on companies you found hiring elsewhere. Needs REGEN_MCP_WRITE=1. |
 | `leads_add` | write | Job leads seen anywhere (job sites, posts, newsletters): [{company, title, url?}] (max 50). Each is matched on the employer's own ATS and queued; the fit gate still decides. Needs REGEN_MCP_WRITE=1. |
 | `harvest_now` | write | Harvest every job-list feed (built-in + added) for new ATS boards now. Needs REGEN_MCP_WRITE=1. |
+| `boards_remove` | write | Stop scanning boards that are dead or never fit. |
 
 ## Fit gate (6)
 
@@ -49,8 +50,8 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 | Tool | Kind | What it does |
 |---|---|---|
 | `human_queue` | read | What only the human can do right now (each job's latest state): personal questions, bot checks, missing answers. |
-| `needs_by_question` | read | What's waiting on the user, grouped by blocking question (answer one question to unblock many jobs). Full question text, the form's options when it showed a choice, count, up to 5 jobs. `skip_human_only` (default true, the Shadow/clerk view) drops CAPTCHA / bot-check / human-click entries and user-only (legal, sponsorship, EEO) questions. |
-| `answer_save` | write | Save the user's answer to a blocking question (reused on every form that asks it; legal / EEO / sponsorship questions are refused: those come from presets only). Needs REGEN_MCP_WRITE=1. |
+| `needs_by_question` | read | What's waiting on the user, grouped by blocking question (answer one question to unblock many jobs). |
+| `answer_save` | write | Save an answer to a blocking question as Shadow, the user's AI delegate (`by="shadow"`, default) or as the user (`by="user"`). The gate treats both alike: reused on every form, legal / sponsorship answers kept on that one job, EEO decline-only. Answers must be true (Fact Bank or presets). Needs REGEN_MCP_WRITE=1. |
 | `inbox_record` | write | Record recruiting emails the assistant read from the user's inbox: messages = [{date, from, subject, snippet}]. Classifies confirmation / rejection / OA / interview / offer / scam and links them to applications. Needs REGEN_MCP_WRITE=1. |
 | `answer_queue_add` | write | Queue an answer to a blocking question (the answers container saves it and retries the job). Legal / sponsorship / EEO / sensitive questions are refused. Needs REGEN_MCP_WRITE=1. |
 | `answer_queue_status` | read | Answer queue state: waiting, claimed, done and refused counts, plus the latest refusals. |
@@ -73,7 +74,7 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 | `factbank` | read | The Fact Bank: every fact with how many resumes used it and in which lanes, plus roles, projects, skills, education and where each fact came from. The only source the engine writes from. |
 | `outreach_drafts` | write | Outreach drafts for recent submissions at tier companies and startups: subject, body (template lines + Fact Bank entries that application's resume used), and a Gmail compose link. Nothing is sent; the user adds the recipient. rebuild=True regenerates them (needs REGEN_MCP_WRITE=1). |
 
-## Fleet (6)
+## Fleet (13)
 
 | Tool | Kind | What it does |
 |---|---|---|
@@ -83,6 +84,13 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 | `audit_log` | read | The supervisor's audit trail (start/create/remove/requeue/KILL/clear/limits), newest last. |
 | `quarantine_list` | read | Files the leak guard moved to quarantine (name, size, time; never contents). |
 | `scale` | write | Set how many appliers the supervisor may run (min..max, hard cap 12; 0..0 parks the fleet without a kill). Kept across restarts. Needs REGEN_MCP_WRITE=1. |
+| `orchestrator_status` | read | The agent orchestrator: every agent (periodic, daily, Shadow's plan actions) with its schedule, ladder level, budget and pause state, the open tasks (queued / leased / held with why) and the last finished ones. See [Fuel rail](Fuel-rail). |
+| `ignite` | write | Ignition: one call starts the engine the user's way: gear (default 3, never 4), Role Keywords, daily cap level, Shadow autopilot, orchestrator agents resumed; returns a status report. The Docker stack must already be up (scripts/ignite.sh brings it up first). Needs REGEN_MCP_WRITE=1. See [Ignition](Ignition). |
+| `cord_asks` | read | Claude cord: open asks the engine's agents sent to you (Shadow's abstained questions with their job, supervisor fleet problems, orchestrator dead letters), plus the last replies. Read-only. See [Claude cord](Claude-cord). |
+| `cord_reply` | write | Claude cord: answer an agent's ask by id. A question with a job is saved as Shadow's answer (same truth policy as answer_save: Fact Bank / presets only, EEO decline-only) and the job retries; for problems / dead letters, say what you did. Needs REGEN_MCP_WRITE=1. |
+| `spend_record` | write | Record one Claude usage reading (5-hour and weekly percent) for the spend log. |
+| `spend_window` | write | Record the usage window a run or crew task spent. |
+| `vault_status` | read | State of the ATS account vault (no passwords). |
 
 ## Ledger (2)
 
@@ -95,6 +103,6 @@ Every tool the engine exposes over MCP (43 tools), grouped by the engine level i
 
 | Tool | Kind | What it does |
 |---|---|---|
-| `reposync_status` | read | Repo-sync container: its last heartbeat (feed / code state, open PR) and its last audited actions. The container is opt-in since 11-25 (`--profile sync`), so with it stopped this shows the last heartbeat it left. |
+| `reposync_status` | read | Repo-sync container: its last heartbeat (feed / code state, open PR) and its last audited actions. |
 
 Related: [Zero cost: your AI runs it](Zero-Cost-and-MCP) · [Discovery](Discovery) · [Gearbox](Gearbox) · [Platform](Platform)

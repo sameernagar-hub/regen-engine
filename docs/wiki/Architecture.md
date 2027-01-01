@@ -11,7 +11,7 @@ replayable from disk.
 flowchart TB
     CLI[python -m engine run] --> SCAN[scan subprocess<br/>parallel HTTP to ATS APIs]
     SCAN --> QJ[(workspace/queue.json)]
-    CLI --> SEL[select<br/>priority-ordered, history-aware, 1 per company per pass, ≤3 per company per 7 days]
+    CLI --> SEL[select<br/>priority-ordered, history-aware, 1 per company per pass, ≤5 per company per 30 days]
     QJ --> SEL
     SEL --> BUILD[build<br/>parallel JD fetch → fit gate → tailor → PDF]
     BUILD --> B0[(batches/run_x_0.json)]
@@ -57,7 +57,7 @@ flowchart TB
 | `specs/<co>_<id>.json` | resume spec: lane, role fact ids, projects, skills, headline, summary | tailor → resume.fit |
 | `jd/<ats>_<co>_<id>.json` | raw posting payload | build → fit gate, audits |
 | `events.jsonl` | one JSON object per line: `ts`, `kind`, payload | everything → report, API, learn, graph |
-| `proof/*.png` | full-page screenshot at the end of every attempt | apply → report (verified-only) |
+| `proof/*.txt` | text proof at the end of every attempt: page URL + page text (older `*.png` screenshots still verify) | apply → report (verified-only) |
 | `codes/<slug>.wait` / `.txt` / `.tried` | company + form URL / the code / codes already sent | apply ↔ codes |
 
 Event kinds: `discovered`, `resume`, `application`, `schedule`, `outcome`, `pipeline`, `alerts`, `flag`, `answer`,
@@ -81,7 +81,7 @@ ids, the resume path and the proof path, which is everything needed to audit one
 | One resume can't fit one page | Drop the least relevant project and retry; if still too long, skip that job only |
 | One form throws | That job records `ERROR` with the message; the tab is reused for the next job |
 | A site bot-checks us | That ATS cools down (Ashby 24 h) or is skipped (`REGEN_SKIP_ATS`); others continue |
-| Airbag trips | Job is `FLAGGED` before submit with a screenshot; the batch continues |
+| Airbag trips | Job is `FLAGGED` before submit with a text proof of the form; the batch continues |
 
 Related: [Discovery](Discovery.md) · [Tailoring](Tailoring.md) · [Apply engine](Apply-Engine.md) ·
 [Outcomes and learning](Outcomes-and-Learning.md) · [Platform](Platform.md) · [Algorithms](Algorithms.md)

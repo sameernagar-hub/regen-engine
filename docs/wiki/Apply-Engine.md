@@ -21,6 +21,16 @@ cover-letter boxes and "why this role" questions; before v1.2 those boxes were l
 Each adapter is a **generator**: it `yield`s at every field (a checkpoint) and at every wait (`yield <seconds>`), which
 is what lets the scheduler interleave many forms.
 
+## Workday, drops and requeue (12-11 to 12-22)
+- **Workday desk** is on by default (`targeting.json` `accounts: ["workday"]`). The ATS account vault (Postgres `ats_accounts`, Fernet key) makes or signs in accounts; the filler finds fields by input id (label fallback on social-first tenants); the How-did-you-hear order is job board, company website, LinkedIn, other, never social media. An unverified vault account opens its old activation mail once and retries.
+- **Verification mail** (`engine/apply/verify_mail.py`): every poll checks the newest mail, each message is fetched once, and a new account waits up to 180 s for it.
+- **Two desks** (12-13): `desk` (noVNC :6080, the one you can sign in to) and `desk2` (background Workday filler) run at 1 GB each and share `workspace/desk/inbox`; a request is claimed by an atomic rename, so no job is filled twice. The pipeline sends up to 8 Workday jobs a pass (`REGEN_DESK_PER_PASS`), one per company a day.
+- **Auto-drop** (`engine/autodrop.py`): a job whose latest state is a human-only blocker goes to `workspace/dropped_urls.txt` and is read as SKIPPED; the API and the desk hide it.
+- **`engine requeue [--dry-run]`**: parked jobs whose questions all have saved answers go back to the queue, pinned to their parked URL. Dead parks (role already submitted under another posting, title filtered, refused by the builder) are dropped.
+- **Workday forms** (12-22, tested on sample pages, not yet on a live form): a saved draft is continued instead of failing at step 1, work dates and date questions are filled from the matching role, the label-less Email box is found by id, and a question is read from its own label.
+- **Dropped stays dropped** (12-22): `engine requeue` skips every posting on `workspace/dropped_urls.txt`.
+- **Free-text answers** (12-13): "built" matches whole words, incident / root-cause / debug questions are the persist kind, an unrecognised question gets plain facts, and "what type of sponsorship, by when" is answered from presets (status + future H-1B need).
+
 ## The answer resolver
 
 For every field label the resolver tries, in order:
@@ -62,12 +72,12 @@ rate limits and bot checks see spread-out traffic.
 - Sensitive fields (SSN, bank, date of birth, driver's license, ...) → `FLAGGED`.
 - Unexpected site or redirect → `FLAGGED`.
 - Legal answers that drift from presets → `FLAGGED`.
-- Rate caps: daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days (`REGEN_CO_PASS`, `REGEN_CO_WEEK`, `REGEN_CO_DAYS`).
+- Rate caps: daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days (`REGEN_CO_PASS`, `REGEN_CO_WEEK`).
 - Kill switch file stops everything.
 
 ## Proof
 
-Every attempt ends with a full-page screenshot in `workspace/proof/`. A submission counts as **verified** only if the
+Every attempt ends with a text proof in `workspace/proof/` (the page URL and the first 1,500 characters of what the page says; screenshots until 11-12, when they had grown to 450 MB). A submission counts as **verified** only if the
 latest status is `SUBMITTED` *and* the proof file exists (`engine report`).
 
 Related: [Email codes](Email-Codes.md) · [Tailoring](Tailoring.md) · [Truthfulness and safety](Truthfulness-and-Safety.md) ·

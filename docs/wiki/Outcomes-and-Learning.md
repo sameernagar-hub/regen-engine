@@ -21,7 +21,7 @@ is an `outcome` event and a row in `workspace/outcomes.md`.
 
 ## Verified-only reporting
 
-`engine report [date]` lists only applications whose latest status is `SUBMITTED` **and** whose proof screenshot
+`engine report [date]` lists only applications whose latest status is `SUBMITTED` **and** whose proof file
 exists. Counts in the README and wiki come from this command. Nothing else is counted.
 
 ## `engine learn`

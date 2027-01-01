@@ -7,7 +7,7 @@ Every application leaves something behind. Left alone, these slow the engine and
 
 | Leftover | Limit | Cleared by |
 |---|---|---|
-| Expired files: tailored resumes (3 d), job-description cache, logs, old batches, proofs past 90 d | 400 MB | **Clear expired files**: deleted; proof screenshots are shrunk in place, never lost |
+| Expired files: tailored resumes (3 d), job-description cache, logs, old batches, proofs past 90 d | 400 MB | **Clear expired files**: deleted; old proof screenshots are shrunk in place (new proofs are small text files) |
 | Verification-code mail (2 d+) and job-alert mail (7 d+) | 300 mails | **Tidy the inbox**: moved to Gmail's Bin (undoable for 30 days); starred mail is never touched |
 | Idle Docker build cache, dangling images, an applier whose browser grew | 6 GB / 1.4 GB | **Free machine space**: cache pruned least-recently-used first down to 2 GB; that applier restarts between applications |
 | Postings older than 45 days, or already applied to / ruled out | 300 | **Refresh the job queue**: they leave `queue.json` |
@@ -23,7 +23,7 @@ Every application leaves something behind. Left alone, these slow the engine and
 From the click until the run ends, the page polls every second. Every step the server reports, including one that finished between two polls, plays in order for at least 2.8 s: files drain from the tank, the inbox filter swaps, the cache runs to the Docker drum, live jobs pour back in, and the gauge reads the new health.
 
 ## Trust
-REGEN's promise is that every action has evidence. Maintenance keeps it: each clean-up is written to the event log and the page's history with every stage's count and MB freed, proof screenshots are shrunk but never deleted, mail goes to Bin (undoable), and anything outside REGEN's own stack is reported, never removed.
+REGEN's promise is that every action has evidence. Maintenance keeps it: each clean-up is written to the event log and the page's history with every stage's count and MB freed, old proof screenshots are shrunk (new proofs are a few KB of text), mail goes to Bin (undoable), and anything outside REGEN's own stack is reported, never removed.
 
 ## Never touched
 `profile/` (Fact Bank, presets, answers), `events.jsonl` (the application log and its proof), named volumes, other projects' containers, images in use, starred or recent mail. Gmail's All Mail is never expunged.

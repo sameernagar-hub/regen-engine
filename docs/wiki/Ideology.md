@@ -20,8 +20,8 @@ where a legal answer drifts from the presets. Demographic questions are always d
 
 ## 3. Transparent by default
 Every resume records the fact ids it used. Every skipped job records why. Every submission records every question,
-every answer and a screenshot of the confirmation page. Every drafted answer records the facts it came from and is
-listed for review. "Verified" means a submission whose proof screenshot exists on disk, nothing less.
+every answer and a saved copy (URL and text) of the confirmation page. Every drafted answer records the facts it came from and is
+listed for review. "Verified" means a submission whose proof file exists on disk, nothing less; the employer's "application received" email is the second check.
 
 ## 4. Local-first
 The profile and the runtime state stay on the candidate's machine and out of git. Network traffic is limited to
