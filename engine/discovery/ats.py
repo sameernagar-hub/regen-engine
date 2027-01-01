@@ -31,19 +31,27 @@ APPLY_SUPPORTED = ("greenhouse", "ashby", "rippling")  # the runner fills these;
 UA = {"User-Agent": "regen-engine/0.4 (+https://github.com/sameernagar-hub/regen-engine)"}
 
 
+class Resting(Exception):
+    """A site that refused is left alone for a while: this request was not sent."""
+
+
 class Pace:
     """One site's request rate, shared by every thread: at most one request per `gap` seconds. A 429 pauses all of them
-    and widens the gap (up to `most`); answered requests narrow it back to the start value."""
+    and widens the gap (up to `most`); answered requests narrow it back to the start value.
+    rest: for a site whose block outlasts a scan, seconds to send nothing at all after a 429 (requests raise Resting)."""
 
-    def __init__(self, gap, most=1.0, hold=15):
+    def __init__(self, gap, most=1.0, hold=15, rest=0):
         self.base = self.gap = gap
-        self.most, self.hold = most, hold
+        self.most, self.hold, self.rest = most, hold, rest
+        self._off = 0.0
         self._next = 0.0
         self._lock = threading.Lock()
 
     def wait(self):
         while True:
             with self._lock:
+                if self._off > time.time():
+                    raise Resting(f"refused, resting {self._off - time.time():.0f} s more")
                 left = self._next - time.time()
                 if left <= 0:
                     self._next = time.time() + self.gap
@@ -52,6 +60,9 @@ class Pace:
 
     def refused(self, after=None):
         with self._lock:
+            if self.rest:
+                self._off = time.time() + self.rest
+                return
             self.gap = min(self.most, self.gap * 1.5)
             self._next = max(self._next, time.time() + min(60, after or self.hold))
 
@@ -61,7 +72,10 @@ class Pace:
 
 
 # 12-31: a full scan asked Greenhouse for ~2,600 boards from 24 threads, got 429 and counted those boards as empty
-PACES = {"boards-api.greenhouse.io": Pace(0.125)}
+# Rippling lost 40 boards the same way; it answers four a second. Workable answers about 65 and then blocks for minutes
+# (its Retry-After says 0), so it is left alone after the first refusal and the boards take turns: see `turns`.
+PACES = {"boards-api.greenhouse.io": Pace(0.125), "api.rippling.com": Pace(0.25), "apply.workable.com": Pace(1.0, rest=240)}
+LANES = {"greenhouse": 4, "rippling": 2, "workable": 2}  # threads of each paced site, so none holds up another
 REFUSALS = 5  # how often one request waits out a 429 on a paced site before it gives up
 
 
@@ -82,9 +96,13 @@ def _get(url, timeout=20, retries=2):
                 refused += 1
                 after = (e.headers or {}).get("Retry-After") or ""
                 pace.refused(int(after) if after.isdigit() else None)
-                continue
+                if not pace.rest:
+                    continue
+                raise
             if i >= retries:
                 raise
+        except Resting:
+            raise
         except Exception:
             if i >= retries:
                 raise
@@ -478,6 +496,16 @@ def save_boards(b, merge_dead=True):
     os.replace(tmp, boards_path())
 
 
+TURNS = os.path.join(WORKSPACE, "board_turns.json")  # "ats:token" -> when a board of a resting site was last read
+
+
+def turns():
+    try:
+        return json.load(open(TURNS, encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
 def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None, failed=None):
     """Fetch every board in parallel and stream each one through `keep` as it arrives.
 
@@ -494,6 +522,9 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
              if f"{a}:{t}" not in dead_known and (only is None or f"{a}:{t}" in only)]
     week = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat()
     kept, dead, total = [], [], 0
+    # a site that rests after a refusal answers only part of its boards per scan: longest unread first
+    turn, read = turns() if any(a == "workable" for a, _ in tasks) else {}, {}
+    tasks.sort(key=lambda at: turn.get(f"{at[0]}:{at[1]}", 0) if at[0] == "workable" else 0)
 
     def one(at):
         try:
@@ -502,6 +533,8 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
             if failed is not None:
                 failed.append(at)
             return at, [], [], 0                      # transient: keep the board
+        if at[0] == "workable":
+            read[f"{at[0]}:{at[1]}"] = round(time.time())
         if r is None:
             return at, None, [], 0
         ids = [f"{j['ats']}:{j['id']}" for j in r] if keys is not None else []
@@ -510,8 +543,9 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
         return at, ([j for j in r if keep(j)] if keep else r), ids, len(r)
 
     # a paced site gets its own few threads, so its queue never holds up the other sites
-    with cf.ThreadPoolExecutor(workers) as ex, cf.ThreadPoolExecutor(min(4, workers)) as slow:
-        for fut in cf.as_completed([(slow if at[0] == "greenhouse" else ex).submit(one, at) for at in tasks]):
+    lanes = {a: cf.ThreadPoolExecutor(min(n, workers)) for a, n in LANES.items()}
+    with cf.ThreadPoolExecutor(workers) as ex:
+        for fut in cf.as_completed([lanes.get(at[0], ex).submit(one, at) for at in tasks]):
             at, r, ids, n = fut.result()
             if r is None:
                 dead.append(at)
@@ -519,6 +553,13 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
             kept += r; total += n
             if keys is not None:
                 keys.update(ids)
+    for lane in lanes.values():
+        lane.shutdown()
+    if read:
+        tmp = f"{TURNS}.{os.getpid()}.tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({**turns(), **read}, f)
+        os.replace(tmp, TURNS)
     return kept, dead, total
 
 
