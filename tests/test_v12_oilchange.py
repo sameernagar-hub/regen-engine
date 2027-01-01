@@ -70,7 +70,7 @@ def test_dry_change_touches_nothing():
     old = os.path.join(WORKSPACE, "logs", "old.log")
     open(old, "w").write("x" * 1000)
     os.utime(old, (time.time() - 40 * 86400,) * 2)
-    q = [{"url": "https://b/1", "posted": "01-02"}, {"url": "https://b/2", "posted": datetime.date.today().strftime("%m-%d")}]
+    q = [{"url": "https://b/1", "posted": (datetime.date.today() - datetime.timedelta(days=O.QUEUE_DAYS + 30)).strftime("%m-%d")}, {"url": "https://b/2", "posted": datetime.date.today().strftime("%m-%d")}]
     json.dump(q, open(os.path.join(WORKSPACE, "queue.json"), "w"))
     run = O.change(dry=True, by="test")
     names = [s["name"] for s in run["stages"]]
@@ -78,7 +78,7 @@ def test_dry_change_touches_nothing():
     assert os.path.exists(old) and len(json.load(open(os.path.join(WORKSPACE, "queue.json")))) == 2
     drain = run["stages"][0]
     assert drain["removed"] >= 1
-    assert run["stages"][3]["removed"] == 1  # the January posting would leave the queue
+    assert run["stages"][3]["removed"] == 1  # the old posting would leave the queue
     st = O.load()
     assert not st.get("running") and not st.get("history")  # a dry run is not a service
 
