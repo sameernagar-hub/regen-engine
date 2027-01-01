@@ -2,7 +2,7 @@
 
 # REGEN
 
-**Your job applications, sent while you do something else.**
+**Careful job applications, sent while you do something else.**
 
 [![ci](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
@@ -17,18 +17,23 @@ Applying for jobs is a second job. You come home from work or class, open a form
 yesterday. Then you do it again. The evening is gone, and the list of openings is longer than when you started.
 
 REGEN takes over that part. You write down your facts and answers once. It finds openings on company job boards, skips
-the ones that rule you out, builds a one-page resume for each of the rest, fills in the form, sends it and saves the
+the ones that do not fit, builds a one-page resume for each of the rest, fills in the form, sends it and saves the
 confirmation page. You study, work or build in the meantime, and look in when it has a question for you.
 
-<img src="docs/assets/pace.svg" alt="1,439 applications sent with proof from October 7 to December 31, 2026, shown by week, with 15.1 sent per active hour in December and 90 on the best day" width="100%">
+**It is not a mass applier.** REGEN reads the whole job description before it decides, and most of the time the answer
+is no. It turned down 6,000 of the 8,188 postings it read: sponsorship or clearance rules, more years than you have, or
+too few of your skills. Each application it does send gets its own resume, and most employers hear from you once.
+
+<img src="docs/assets/selective.svg" alt="Of 8,188 job postings read to December 31, 2026, REGEN turned down 6,000 and sent 1,439 applications with proof. More than half of the employers received one application." width="100%">
 
 | Measured from one user's runs, to 2026-12-31 | |
 |---|---|
-| Applications sent with proof | **1,439** on 71 days, to 734 employers |
-| Pace | **11.5 per active hour** overall: 9.8 in November, **15.1 in December** |
-| Best day | **90** (December 28) |
-| Sent without the user typing an answer for that form | **952 of 1,001** where the log says who answered |
-| Model API keys needed | **0** |
+| Postings read and turned down | **6,000 of 8,188** (73%) |
+| Applications per employer | **1** for 451 of 740 employers, which is also the median |
+| Applications sent with proof | 1,439 on 71 days, each with its own resume |
+| Sent without the user typing an answer for that form | 952 of 1,001 where the log says who answered |
+| Pace while it runs | 11.5 per active hour overall, 15.1 in December |
+| Model API keys needed | 0 |
 
 An active hour is time when the engine was logging work; gaps of more than 15 minutes are left out. Your hands-on time
 was not measured. As an estimate only: at 10 minutes per form, an assumption you can swap for your own, 1,439 forms
@@ -77,6 +82,7 @@ flowchart LR
 - Guess your legal answers. Work authorization and similar answers come only from what you saved.
 - Answer demographic questions, unless you saved your own answer.
 - Answer "did you use AI?" for you. Only text you typed for that one job goes in.
+- Apply to everything. A job that does not fit is skipped and the reason is logged.
 - Flood an employer. The default limits are one application per company in each pass and five in any 30 days.
 - Upload your profile to a REGEN server. There isn't one: your data stays on your machine, apart from what each application sends to the employer.
 

@@ -1,4 +1,4 @@
-# REGEN: job applications, sent while you do something else
+# REGEN: careful job applications, sent while you do something else
 
 > **REGEN does the forms, truthfully and with proof. You keep the evening.**
 
@@ -7,21 +7,23 @@ your own machine that does that part while you study, work or build:
 
 - **Finds** roles at the source: it polls ~10,200 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
   careers APIs back to the employer's own posting. Your AI client can add new sources over MCP.
-- **Rejects** roles you'd be screened out of before spending any effort on them.
+- **Turns down** roles that do not fit before spending any effort on them: 6,000 of the 8,188 postings it read to 2026-12-31.
 - **Writes** one resume per job from a Fact Bank of claims you can prove.
 - **Applies** on the company's own form, in parallel.
 - **Proves** every submission with the confirmation page.
 - **Keeps records**: replies are sorted and linked to their application, and rejected job descriptions are compared with the rest.
 - **Shifts** speed with one control: the gearbox sets appliers and scan rate; your AI can drive every level.
 
+It is not a mass applier: it reads first, skips most jobs, and most employers hear from you once.
+
 REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
 It is built like infrastructure: an append-only event log, a preemptive round-robin scheduler, typed APIs, an MCP
 server with 51 tools, a privacy gate in CI and over 1,000 tests.
 
-| Applications sent with proof | Pace | Biggest day | Boards polled | MCP tools | Tests |
+| Postings turned down | Applications sent with proof | Pace | Boards polled | MCP tools | Tests |
 |---|---|---|---|---|---|
-| **1,439** (to 2026-12-31) | **15.1 per active hour** in December, 11.5 overall | **90** (2026-12-28) | **~10,200** | **51** | **1,092** (2027-01-01) |
+| **6,000 of 8,188** read (to 2026-12-31) | **1,439**, one resume each | **15.1 per active hour** in December, 11.5 overall | **~10,200** | **51** | **1,092** (2027-01-01) |
 
 Definitions and sources: [Metrics](Metrics.md).
 

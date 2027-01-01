@@ -50,3 +50,5 @@ e874483454c2c2783ae86b2733dfb095219f7c6e
 f500e9c871f12701bc5d56fffe911dd3145146df
 # 2027-01-01: merge of PR 38, made by GitHub with the account's public email; accepted by the owner
 8765274f806dd30084593006d819f09a1256da26
+# 2027-01-01: merge of PR 39, same reason; accepted by the owner
+ccfd7f64c8b5d21fc120cabbaf1eb1912a3d5841
