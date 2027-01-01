@@ -6,6 +6,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follo
 
 ## [Unreleased] - 2026-12-31 - Accuracy questions are never guessed
 
+- `engine/discovery/ats.py`: Greenhouse gets at most 8 requests a second from its own few threads; a 429 pauses and slows them, and the board is asked again. Why: a full scan was refused part-way and the refused boards looked empty. Verify: `python -m pytest tests/test_greenhouse_pace_1231.py`.
+- `engine/discovery/scan.py`: the scan line says how many boards could not be read.
 - `engine/apply/runner.py`: a yes/no question about the truth or accuracy of the application parks unless you have a saved answer. Why: the "Have you ..." rule answers No when nothing backs a claim, so one form said the information was not accurate. Verify: `python -m pytest tests/test_truth_questions_1231.py`.
 
 ## [Unreleased] - 2026-12-29 - Yes/no questions after a statement, late fields, the sign-in note

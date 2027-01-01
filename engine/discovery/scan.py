@@ -9,6 +9,7 @@ Board ranking: every scan records each board's postings from the last 7 days in 
 posted in the last week plus any not fetched for COLD_HOURS, so quiet boards are still checked daily.
 """
 import json, os, sys, time
+from collections import Counter
 from datetime import datetime, timezone, timedelta
 
 from engine.config import WORKSPACE
@@ -114,16 +115,22 @@ def hot_boards(boards, activity, now=None):
     return out
 
 
+def unread(failed):
+    """"; could not read 12 greenhouse, 3 lever" for the scan line, so a refused board never looks like an empty one."""
+    n = Counter(a for a, _ in failed)
+    return "; could not read " + ", ".join(f"{v} {k}" for k, v in n.most_common()) if n else ""
+
+
 def scan(days=3, only=None, hot=False):
     t0 = time.time()
     boards = A.load_boards()
     if only:
         boards = {a: (boards[a] if a in only else []) for a in A.ATS}
     cut = (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
-    activity, counts = load_activity(), {}
+    activity, counts, failed = load_activity(), {}, []
     subset = hot_boards(boards, activity) if hot else None
     jobs, dead, total = A.fetch_all(boards, keep=lambda j: (j.get("posted") or "") >= cut,  # stream: hold only fresh postings
-                                    activity=counts, only=subset)
+                                    activity=counts, only=subset, failed=failed)
     stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
     activity.update({k: {"week": n, "seen": stamp} for k, n in counts.items()})
     tmp = ACTIVITY + ".tmp"
@@ -137,7 +144,7 @@ def scan(days=3, only=None, hot=False):
         b["dead"] = sorted(set(b.get("dead", [])) | {f"{a}:{t}" for a, t in dead})
         A.save_boards(b)
     n = len(subset) if subset is not None else sum(len(v) for k, v in boards.items() if k in A.ATS)
-    print(f"scanned {n} boards{' (hot)' if hot else ''}, {total} postings ({len(jobs)} fresh) in {time.time() - t0:.0f}s; dropped {dropped}; {len(dead)} dead boards")
+    print(f"scanned {n} boards{' (hot)' if hot else ''}, {total} postings ({len(jobs)} fresh) in {time.time() - t0:.0f}s; dropped {dropped}; {len(dead)} dead boards" + unread(failed))
     return out
 
 

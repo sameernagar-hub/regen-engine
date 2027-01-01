@@ -16,7 +16,7 @@ iCIMS put the form behind a candidate account; SmartRecruiters has no filler yet
   icims            "<subdomain>"                 (<subdomain>.icims.com/jobs)
 (seeded from the legacy workspace/boards.txt and grown by `python -m engine boards harvest`).
 """
-import json, os, re, time, urllib.request, urllib.error, concurrent.futures as cf
+import json, os, re, threading, time, urllib.parse, urllib.request, urllib.error, concurrent.futures as cf
 from datetime import datetime, timedelta, timezone
 
 from engine.config import PACKAGE, WORKSPACE
@@ -31,19 +31,65 @@ APPLY_SUPPORTED = ("greenhouse", "ashby", "rippling")  # the runner fills these;
 UA = {"User-Agent": "regen-engine/0.4 (+https://github.com/sameernagar-hub/regen-engine)"}
 
 
+class Pace:
+    """One site's request rate, shared by every thread: at most one request per `gap` seconds. A 429 pauses all of them
+    and widens the gap (up to `most`); answered requests narrow it back to the start value."""
+
+    def __init__(self, gap, most=1.0, hold=15):
+        self.base = self.gap = gap
+        self.most, self.hold = most, hold
+        self._next = 0.0
+        self._lock = threading.Lock()
+
+    def wait(self):
+        while True:
+            with self._lock:
+                left = self._next - time.time()
+                if left <= 0:
+                    self._next = time.time() + self.gap
+                    return
+            time.sleep(min(left, 1.0))
+
+    def refused(self, after=None):
+        with self._lock:
+            self.gap = min(self.most, self.gap * 1.5)
+            self._next = max(self._next, time.time() + min(60, after or self.hold))
+
+    def answered(self):
+        with self._lock:
+            self.gap = max(self.base, self.gap * 0.99)
+
+
+# 12-31: a full scan asked Greenhouse for ~2,600 boards from 24 threads, got 429 and counted those boards as empty
+PACES = {"boards-api.greenhouse.io": Pace(0.125)}
+REFUSALS = 5  # how often one request waits out a 429 on a paced site before it gives up
+
+
 def _get(url, timeout=20, retries=2):
-    for i in range(retries + 1):
+    pace, i, refused = PACES.get(urllib.parse.urlsplit(url).netloc), 0, 0
+    while True:
+        if pace:
+            pace.wait()
         try:
-            return json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+            d = json.load(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout))
+            if pace:
+                pace.answered()
+            return d
         except urllib.error.HTTPError as e:
             if e.code in (404, 410):
                 return None          # board gone or renamed: not worth retrying
-            if i == retries:
+            if pace and e.code == 429 and refused < REFUSALS:
+                refused += 1
+                after = (e.headers or {}).get("Retry-After") or ""
+                pace.refused(int(after) if after.isdigit() else None)
+                continue
+            if i >= retries:
                 raise
         except Exception:
-            if i == retries:
+            if i >= retries:
                 raise
-        time.sleep(1.5 * (i + 1))
+        i += 1
+        time.sleep(1.5 * i)
 
 
 def _iso(ts):
@@ -432,13 +478,14 @@ def save_boards(b, merge_dead=True):
     os.replace(tmp, boards_path())
 
 
-def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None):
+def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None, failed=None):
     """Fetch every board in parallel and stream each one through `keep` as it arrives.
 
     keep(job) -> bool   only kept jobs are held in memory (default: keep all)
     keys: set | None    if given, every "ats:id" seen is added to it (cheap strings, for watch's seen-set)
     activity: dict|None if given, "ats:token" -> postings first published in the last 7 days (board ranking)
     only: set | None    "ats:token" boards to fetch (scan --hot); None = every live board
+    failed: list | None if given, (ats, token) of every board that could not be read is added to it
     Returns (kept jobs, dead boards, total postings). Boards that 404 are reported as dead; boards that fail
     with a network error are kept and retried on the next pass. Streaming keeps a full pass of ~110k postings
     at a fraction of the memory of holding them all."""
@@ -452,6 +499,8 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
         try:
             r = FETCH[at[0]](at[1])
         except Exception:
+            if failed is not None:
+                failed.append(at)
             return at, [], [], 0                      # transient: keep the board
         if r is None:
             return at, None, [], 0
@@ -460,8 +509,9 @@ def fetch_all(boards, workers=24, keep=None, keys=None, activity=None, only=None
             activity[f"{at[0]}:{at[1]}"] = sum(1 for j in r if (j.get("posted") or "") >= week)
         return at, ([j for j in r if keep(j)] if keep else r), ids, len(r)
 
-    with cf.ThreadPoolExecutor(workers) as ex:
-        for fut in cf.as_completed([ex.submit(one, at) for at in tasks]):
+    # a paced site gets its own few threads, so its queue never holds up the other sites
+    with cf.ThreadPoolExecutor(workers) as ex, cf.ThreadPoolExecutor(min(4, workers)) as slow:
+        for fut in cf.as_completed([(slow if at[0] == "greenhouse" else ex).submit(one, at) for at in tasks]):
             at, r, ids, n = fut.result()
             if r is None:
                 dead.append(at)
