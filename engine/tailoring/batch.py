@@ -10,7 +10,7 @@ import json
 import os, re, sys, time
 
 from engine.config import WORKSPACE, in_workspace, profile_file
-from engine.discovery.ats import job_description
+from engine.discovery.ats import Resting, job_description
 from engine.feedback.events import record
 from engine.tailoring import compose, keywords, resume
 from engine.tailoring.tailor import tailor, fit
@@ -42,14 +42,31 @@ def load_queue():
 
 
 FETCH_ERROR = "fetch error"
+DEFERRED = "not read"  # the site is resting after a 429: nothing was sent, so it is not a failed try
 
 
 def _safe_fetch(j):
     try:
         return job_description(j)
+    except Resting:
+        return DEFERRED, "", []
     except Exception as e:  # one dead posting must not sink the batch
         print(f"  ! {j.get('company')} | {j.get('title')}: {e}")
-        return FETCH_ERROR, "", []  # a network error: worth another pass (a 404 / missing job means removed)
+        # a network error: worth another pass (a 404 / missing job means removed). The third slot carries the reason
+        return FETCH_ERROR, "", [str(e)[:120]]
+
+
+def _fetch_all(q, ids):
+    """{id: (raw, jd, questions)}. Most ATSs in parallel threads; Workday one at a time (ats.WORKDAY_READS spaces
+    them and stops at the first 429)."""
+    from concurrent.futures import ThreadPoolExecutor
+    fast = [i for i in ids if q[i].get("ats") != "workday"]
+    with ThreadPoolExecutor(max_workers=min(8, len(fast) or 1)) as pool:
+        out = dict(zip(fast, pool.map(lambda i: _safe_fetch(q[i]), fast)))
+    for i in ids:
+        if i not in out:
+            out[i] = _safe_fetch(q[i])
+    return out
 
 
 def _terms_in(text):
@@ -145,15 +162,14 @@ def pregate(ids=None, limit=None):
         todo = [i for i in (ids if ids is not None else q) if i in q and not q[i].get("gate")][:limit]
         if not todo:
             return 0, 0
-        from concurrent.futures import ThreadPoolExecutor
-        with ThreadPoolExecutor(max_workers=min(8, len(todo))) as pool:
-            fetched = list(pool.map(lambda i: _safe_fetch(q[i]), todo))
+        got = _fetch_all(q, todo)
+        fetched = [got[i] for i in todo]
         verdicts = {}
         for i, (raw, jd, questions) in zip(todo, fetched):
             j = q[i]
             label = f"{j['company']} - {j['title']}"
             if not jd:
-                if raw != FETCH_ERROR:  # gone from the board: same record build writes; a fetch error stays ungated
+                if raw not in (FETCH_ERROR, DEFERRED):  # gone from the board: same record build writes; a fetch error stays ungated
                     record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: posting is gone", dry=False)
                     verdicts[i] = ("skip", ["posting is gone"])
                 continue
@@ -186,7 +202,10 @@ def _store(verdicts, path="queue.json"):
     os.replace(tmp, path)
 
 
-def build(name, ids, force=False):
+def build(name, ids, force=False, outcomes=None):
+    """`outcomes` (optional) is filled with {url: (kind, why)} for every job that did not make the batch: "skipped" (a
+    SKIPPED event was recorded), "deferred" (never read) or "failed" (worth another try)."""
+    outcomes = {} if outcomes is None else outcomes
     cfg = load_lanes()
     halt = _hourly_checks()
     if halt:
@@ -197,12 +216,8 @@ def build(name, ids, force=False):
         for d in ("specs", "batches", "jd"):
             os.makedirs(d, exist_ok=True)
         batch, skipped = [], []
-        # JD fetches are pure network wait: fetch them all in parallel threads (one HTTP call each), then tailor in
-        # order. Wall time ~ the slowest fetch instead of the sum; tailoring itself stays sequential and CPU-cheap.
-        from concurrent.futures import ThreadPoolExecutor
-        known = [i for i in ids if i in q]
-        with ThreadPoolExecutor(max_workers=min(8, len(known) or 1)) as pool:
-            fetched = dict(zip(known, pool.map(lambda i: _safe_fetch(q[i]), known)))
+        # JD fetches are pure network wait (_fetch_all); tailoring itself stays sequential and CPU-cheap.
+        fetched = _fetch_all(q, [i for i in ids if i in q])
         for i in ids:
             if i not in q:
                 print(f"  ! {i} not in queue.json (run scan / newgrad first)"); continue
@@ -211,7 +226,12 @@ def build(name, ids, force=False):
             if not jd:
                 # the ATS answered without the posting (404, not on the board): closed, so it leaves the queue
                 # (10-17: three such jobs took a selection slot and a fetch every pass). A fetch error stays.
-                if raw != FETCH_ERROR:
+                if raw == DEFERRED:
+                    outcomes[j["url"]] = ("deferred", "the site is resting after a 429")
+                elif raw == FETCH_ERROR:
+                    outcomes[j["url"]] = ("failed", "description not read: " + "".join(map(str, questions)))
+                else:
+                    outcomes[j["url"]] = ("skipped", "posting is gone")
                     print(f"  ! {j['company']} | {j['title']}: posting is gone")
                     record("application", job=f"{j['company']} - {j['title']}", url=j["url"], status="SKIPPED",
                            detail="JD: posting is gone", dry=False)
@@ -226,11 +246,13 @@ def build(name, ids, force=False):
                 if not force or not trusted:  # --force never overrides the trust gate
                     skipped.append(label)
                     record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: " + ", ".join(blockers), dry=False)
+                    outcomes[j["url"]] = ("skipped", ", ".join(blockers))
                     continue
             ln, spec, cov, why_unsure = tailor_unsure(cfg, j, jd)
             if why_unsure and not force:
                 print(f"  x {label}: {why_unsure}"); skipped.append(label)
                 record("application", job=label, url=j["url"], status="SKIPPED", detail="JD: " + why_unsure, dry=False)
+                outcomes[j["url"]] = ("skipped", why_unsure)
                 continue
             note = compose.cover_note(j["title"], j["company"], jd, spec, cov["jd_terms_you_have"], resume.FACTS,
                                       resume.ROLES, resume.SKILLS, lambda t: set(cov["jd_terms_you_have"]) & _terms_in(t))
@@ -239,13 +261,15 @@ def build(name, ids, force=False):
             try:
                 pdf = resume.fit(spec)
             except SystemExit as e:  # one resume that won't fit never stops the whole batch
-                print(f"  x {label}: resume: {e}"); skipped.append(label); continue
+                print(f"  x {label}: resume: {e}"); skipped.append(label)
+                outcomes[j["url"]] = ("failed", f"resume: {e}"[:160]); continue
             from engine.tailoring.compose import ats_check
             from engine.tailoring import selftest
             cov["ats"] = ats_check(pdf, set(cov["jd_terms_you_have"]))  # what a parser reads back out of the PDF
             qa = spec.get("_qa") or {}
             if qa and (qa["pages"] != 1 or qa["duplicates"]):  # 11-05 QA gate: never send a broken resume
-                print(f"  x {label}: resume QA: {selftest.why(qa, cov['ats']['score'])}"); skipped.append(label); continue
+                print(f"  x {label}: resume QA: {selftest.why(qa, cov['ats']['score'])}"); skipped.append(label)
+                outcomes[j["url"]] = ("failed", "resume QA"); continue
             flagged = [qq["label"][:100] for qq in questions if qq.get("required") and FLAG.search(qq["label"])]
             print(f"{label} | {j['ats']} | lane={ln} | resume covers {len(cov['on_resume'])}/{len(cov['jd_terms_you_have'])} JD terms, ATS text {cov['ats']['score']}%"
                   + (f" | flagged: {flagged}" if flagged else ""))

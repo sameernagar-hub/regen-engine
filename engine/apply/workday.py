@@ -66,7 +66,7 @@ def _dropped(url):
     return url in dropped_urls()
 
 
-def request(url, name=None, resume=None, kind="fill", note=None):
+def request(url, name=None, resume=None, kind="fill", note=None, posted=None, retry=False):
     """Queue one desk request (atomic write): kind "fill" (walk the form) or "open" (open a Workday employer's site
     and press Sign In, for the user to sign in). Returns the request path, or None when a "fill" URL was dropped
     (12-18: dropped ASML/KLA jobs came back through a caller that did not check workspace/dropped_urls.txt)."""
@@ -76,7 +76,8 @@ def request(url, name=None, resume=None, kind="fill", note=None):
     key = re.sub(r"[^A-Za-z0-9]+", "_", url)[-80:]
     path = os.path.join(INBOX, key + ".json")
     tmp = os.path.join(INBOX, "." + key + ".json")
-    json.dump({"url": url, "name": name or url, "resume": resume, "kind": kind, "note": note, "ts": time.time()},
+    json.dump({"url": url, "name": name or url, "resume": resume, "kind": kind, "note": note, "posted": posted,
+               "retry": retry, "ts": time.time()},
               open(tmp, "w", encoding="utf-8"))
     os.replace(tmp, path)
     return path
@@ -93,7 +94,7 @@ def to_desk(entries):
     rest, sent = [], []
     for e in entries:
         if is_workday(e.get("url")):
-            if request(e["url"], e.get("name"), e.get("resume"), note=e.get("note")):
+            if request(e["url"], e.get("name"), e.get("resume"), note=e.get("note"), retry=True):
                 sent.append(e["url"])
         else:
             rest.append(e)
@@ -114,6 +115,23 @@ def page_errors(page):
     not an error (12-16: a finished upload parked Travelers as NEEDS YOU)."""
     errs = [e.inner_text().strip()[:80] for e in page.query_selector_all(ERRORS) if e.is_visible()]
     return [e for e in errs if e and not not_a_question(e)]
+
+
+def needs_refill(errs):
+    """True when an error names a required field. 01-01 (bcbsri): page_errors cuts at 80 characters, so a long question
+    lost its "is required" and the second pass over the page never ran."""
+    return any(re.search(r"required|^error\W+the field\b", e, re.I) for e in errs)
+
+
+SOCIAL_BOX = re.compile(r"\b(facebook|twitter|instagram|linked ?in)\b.{0,20}\b(profile|account|page|url|link)\b", re.I)
+
+
+def social_value(label, ans, P):
+    """A social-profile text box takes a URL only (01-01, abbott: "Yes" gave Invalid URL three times): the LinkedIn preset
+    for LinkedIn, else None (left empty). Any other box keeps its answer."""
+    if not SOCIAL_BOX.search(label or "") or re.match(r"https?://", str(ans or "")):
+        return ans
+    return P.get("linkedin") if re.search(r"linked ?in", label, re.I) else None
 
 
 # 12-22: "Select One Required" is what a dropdown shows, not its question (extraspace, ringcentral)
@@ -870,6 +888,8 @@ def fill_page(page, job, log):
             ans = preset_for_label(label, P) or answer(label, job, {"type": el.get_attribute("type"), "maxlength": el.get_attribute("maxlength"), "pattern": el.get_attribute("pattern")})
             if ans and el.evaluate("e => e.tagName") != "TEXTAREA" and drafts.is_prose(ans):
                 ans = None  # 12-22: now that every box has its label, a one-line box ("Suffix") never takes a drafted paragraph
+            if el.evaluate("e => e.tagName") != "TEXTAREA":
+                ans = social_value(label, ans, P)
         job.setdefault("_answers", []).append([label[:200], ans])
         if ans and not str(ans).startswith("__"):
             el.fill(str(ans)); log(f"   . {label[:60]} -> {str(ans)[:30]}")
@@ -1520,7 +1540,7 @@ def walk(page, job, log, submit=SUBMIT):
             return "FAILED: no Next or Submit button on step " + str(step + 1)
         nxt.click(); page.wait_for_timeout(2500)
         errs = page_errors(page)
-        if errs and any("required" in e.lower() for e in errs) and not job.get("_refilled_" + str(step)):
+        if needs_refill(errs) and not job.get("_refilled_" + str(step)):
             job["_refilled_" + str(step)] = True  # a field rendered late or a widget missed: one more pass over this page
             settle(page, 4000)
             if any(re.search(r"\bdate\b", e, re.I) for e in errs):
@@ -1690,6 +1710,35 @@ def handle(ctx, req, log=print):
     return status
 
 
+def _verified(url):
+    """True when the vault holds a verified sign-in for this employer."""
+    from engine import vault
+    try:
+        from engine.discovery.reach import tenant
+        return (vault.lookup(tenant(url)[0]) or {}).get("status") == "verified"
+    except Exception:  # no vault here: the order just ignores it
+        return False
+
+
+def desk_order(names, inbox=None, posted=None, verified=_verified):
+    """Waiting request files in the order to fill them (01-01: it was the file name): a retry the user answered first,
+    then the freshest posting (by day), then employers with a verified sign-in. O(n log n)."""
+    inbox = inbox or INBOX
+    if posted is None:
+        from engine.discovery.reach import load
+        posted = {r["url"]: r.get("posted") for r in load()}  # requests queued before 01-01 carry no date
+
+    def key(f):
+        req = _peek(os.path.join(inbox, f)) or {}
+        url = req.get("url") or ""
+        try:
+            day = datetime.date.fromisoformat((req.get("posted") or posted.get(url) or "")[:10]).toordinal()
+        except ValueError:
+            day = 0
+        return (not req.get("retry"), -day, not verified(url), f)
+    return sorted(names, key=key)
+
+
 def loop(poll=3):
     """The desk container: one persistent browser, fill requests from workspace/desk/inbox, heartbeat every poll."""
     from playwright.sync_api import sync_playwright
@@ -1709,7 +1758,7 @@ def loop(poll=3):
         next_wd = 0.0  # 12-20: earliest time the next Workday fill may start (workday_gap)
         closed_run = 0  # Workday fills in a row that found the posting closed
         while True:
-            reqs = sorted(f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith("."))
+            reqs = desk_order([f for f in os.listdir(INBOX) if f.endswith(".json") and not f.startswith(".")])
             if cooling():  # 12-13: requests wait in the inbox until Workday's bot wall has cooled down
                 beat(DESK_ROLE, state="cooling (Workday security check)", queued=len(reqs), last=last[:80], tabs=len(ctx.pages))
                 time.sleep(60)

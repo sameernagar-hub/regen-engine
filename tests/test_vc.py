@@ -70,7 +70,7 @@ def test_yc_urls_route_to_the_yc_filler():
 def test_yc_jobs_go_to_the_desk_and_are_never_retried(monkeypatch, tmp_path):
     from engine.apply import runner, workday
     sent = []
-    monkeypatch.setattr(workday, "request", lambda url, name=None, resume=None, kind="fill", note=None: sent.append((url, resume, note)))
+    monkeypatch.setattr(workday, "request", lambda url, name=None, resume=None, kind="fill", note=None, **k: sent.append((url, resume, note)))
     monkeypatch.setattr(runner, "record", lambda *a, **k: None)
     monkeypatch.chdir(tmp_path)
     job = {"name": "Acme - Software Engineer", "url": "https://www.ycombinator.com/companies/acme/jobs/AbC-swe",

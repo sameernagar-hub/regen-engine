@@ -35,8 +35,8 @@ flowchart LR
 |---|---|---|
 | `greenhouse.py` | `boards-api.greenhouse.io/v1/boards/{token}/jobs` for a list of company boards (`workspace/boards.txt`) | Postings appear here minutes after a recruiter publishes them, before syndication. Parallel scan of about 350 boards takes seconds. |
 | `simplify.py` | SimplifyJobs new-grad `listings.json` | Community-curated, machine-readable, updated through the day. Each listing is tagged with its ATS. |
-| *planned* `ashby.py`, `lever.py` | Public posting APIs | Same source-first idea for other ATSs. |
-| *planned* `boards.py` | LinkedIn/Indeed search pages | **Discovery only.** Follow the listing to the company's own ATS and apply there. |
+| `ats.py` | Public posting APIs of the other ATSs (Ashby, Lever and more) | Same source-first idea. |
+| `alerts.py` | Job-alert emails | **Discovery only.** Follow the listing to the company's own posting and apply there. |
 
 The output is a normalized queue (`workspace/queue.json`): `source, ats, token, id, company, title, location, posted, url`.
 

@@ -9,7 +9,7 @@ Ashby / Lever / Workable board and matches the title there.
 Input is what engine/discovery/gmail_alerts.js writes into the Gmail page: rows split by '§', fields by '¦'
 (source ¦ title ¦ company ¦ location ¦ email date). Plain tab-separated lines work too.
 
-`python -m engine alerts --imap [days=2]` (v0.13) reads alert mail (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright; sender = From domain) straight over IMAP with the same Gmail
+`python -m engine alerts --imap [days=2]` (v0.13) reads alert mail (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright, Monster; sender = From domain) straight over IMAP with the same Gmail
 app password the code watcher uses: no browser tab. Only the text/plain part is read; each card is the three lines
 (title, company, location) above its "View job:" link. Message ids already read are kept in
 workspace/alerts_imap_seen.json, so a pass fetches only new mail (1 search + 1 fetch per new message).
@@ -102,7 +102,8 @@ def linkedin_cards(text, date=""):
 
 
 SENDER_DOMAINS = {"linkedin.com": "linkedin", "indeed.com": "indeed", "glassdoor.com": "glassdoor",
-                  "ziprecruiter.com": "ziprecruiter", "joinhandshake.com": "handshake", "jobright.ai": "jobright"}
+                  "ziprecruiter.com": "ziprecruiter", "joinhandshake.com": "handshake", "jobright.ai": "jobright",
+                  "alerts-monster.com": "monster", "monster.com": "monster"}
 LOC = re.compile(r"(, [A-Z]{2}( \d{5})?$|^Remote$|United States|Bay Area|\(Remote\)|\(Hybrid\)|\(On-?site\)|, England)")
 JUNK = re.compile(r"^((Actively recruiting|Easy Apply|Apply now|Message|New|Recently posted|1-Click Apply|View Details)$|\$|"
                   r"\d+ (school alum|connection)|\u2022)", re.I)
@@ -215,6 +216,13 @@ def jobright_cards(lines, links=None, subject=""):
     return rows
 
 
+def monster_cards(lines, links=None):
+    """Monster alert (alerts-monster.com): a linked title line, then the company line, then the location line."""
+    return [dict(source="monster", title=lines[i], company=lines[i + 1].strip(" ,"), location=lines[i + 2])
+            for i in sorted(links or {})
+            if i + 2 < len(lines) and i + 1 not in links and i + 2 not in links and LOC.search(lines[i + 2])]
+
+
 PARSERS = {"handshake": _handshake, "glassdoor": _glassdoor, "ziprecruiter": _ziprecruiter, "indeed": _indeed}
 
 
@@ -222,6 +230,8 @@ def cards_for(source, lines, links=None, subject="", date=""):
     """Rows for one message of a known sender, from its text lines (the same layouts gmail_alerts.js reads)."""
     if source == "jobright":
         rows = jobright_cards(lines, links, subject)
+    elif source == "monster":
+        rows = monster_cards(lines, links)
     elif source == "linkedin":
         rows = linkedin_cards("\n".join(lines), date)
     else:
@@ -261,7 +271,7 @@ def message_rows(m, source, date=""):
 
 
 def imap_rows(days=2):
-    """Alert cards (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright) from mail of the last `days` days
+    """Alert cards (LinkedIn, Indeed, Glassdoor, ZipRecruiter, Handshake, Jobright, Monster) from mail of the last `days` days
     that was not read before. Read-only mailbox (readonly select, BODY.PEEK): no flags, moves or deletes."""
     import email, imaplib
     from datetime import timedelta

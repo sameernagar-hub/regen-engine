@@ -391,6 +391,22 @@ def yc_job(url):
         return None
 
 
+# 01-01: 561 Workday rows were lost to 429s: up to 8 descriptions were read at once. One at a time with a gap, and
+# after a 429 nothing more is sent for a while (Resting), so the rest of the pass is put off, not lost.
+WORKDAY_READS = Pace(float(os.environ.get("REGEN_WORKDAY_READ_GAP_S", "3")),
+                     rest=float(os.environ.get("REGEN_WORKDAY_READ_REST_S", "900")))
+
+
+def _workday_read(url):
+    WORKDAY_READS.wait()
+    try:
+        return _get(url, retries=0)
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            WORKDAY_READS.refused()
+        raise
+
+
 def job_description(job):
     """(raw json, plain-text JD, greenhouse questions or []) for one normalized job."""
     import html as H
@@ -422,7 +438,7 @@ def job_description(job):
                                  ("companyDescription", "jobDescription", "qualifications", "additionalInformation"))), []
     if job["ats"] == "workday":
         base, tenant, site = _wd_split(job["token"])
-        d = _get(f"{base}/wday/cxs/{tenant}/{site}{job.get('path') or ''}")
+        d = _workday_read(f"{base}/wday/cxs/{tenant}/{site}{job.get('path') or ''}")
         return d, clean(((d or {}).get("jobPostingInfo") or {}).get("jobDescription")), []
     if job["ats"] == "icims":
         page = _html(job["url"] + "?in_iframe=1")
