@@ -1,3 +1,17 @@
+# Handoff: 2026-12-31 CLEAN STOP 22:46 (user asked, at 56% of the 5-hour usage window)
+
+- Run: about 20:33 to 22:44, gear 2 (user), cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped. No batch was waiting and no job was claimed at the stop.
+- Submitted today: 33 (Ashby 18, Greenhouse 13, Workday 2); answered by engine 15, shadow 13, user 3, not logged 2. Verified total 1,405 -> 1,438 (previous total plus today's 33). `engine status` and the trend report count differently (1,470 and 1,481).
+- Final statuses today: SKIPPED 110, SUBMITTED 33, NEEDS YOU 14, FAILED 13. Outcome events: 24 confirmations, 26 rejections, 2 assessments, 2 scam flags. Only one assessment is real; the other is an application receipt that mentions a test platform. Both scam flags are for one rejection mail, which may be genuine. No interview or offer.
+- Shipped and pushed, CI green on 9163aa2: 5d7c940 (accuracy questions park instead of being guessed), b60a71a (Greenhouse scan pacing), 9ad2332 (date-proof oil-change test), 9163aa2 (Rippling pacing, Workable turns). 1,082 tests pass. Pipeline and scout run 9163aa2; recreate the other containers at the next start.
+- Scan: Greenhouse unread boards 0 after b60a71a; Rippling 55 -> 4. Workable is NOT proven: it refused after one board (408 unread), probably still blocking after the tests. Check `could not read` and workspace/board_turns.json at the next start. Workday: 1,277 boards unread.
+- Workday: security wall at 21:49, six-hour pause until about 03:49 on 01-01. About 798 queued jobs wait on it.
+- Supply: 8 selectable of 857 at the end. A Scout run checked 39 live boards and added none.
+- Crew tokens: captain 222k (M), lookout 119k (S), shadow 97k (S), oa-hunter 85k (S), scout 80k (S), scout 75k (S), spreader 59k (S), captain's own scout 56k, treasurer 40k (S), two report reviews 101k and 124k. About 1,058k, about 32k per submission, counting a resumed agent once at its last figure. The main session is not included.
+- Open, needs a code fix (ask first): Workday social-link boxes (Invalid URL); "Have you..." skill questions default to No; permanent extra investor boards; an assessment label for receipts that only name a test platform.
+- Next: recreate all containers with the full env, see whether Workable reads about 65 boards a scan, let the desk work its line, then new supply.
+
+---
 # Handoff: 2026-12-29 CLEAN STOP 16:48 (user asked, at 65% of the 5-hour usage window)
 
 - Run: about 13:19 to 16:48, gear 2 (user), cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped. No form was open and no job was claimed at the stop.
