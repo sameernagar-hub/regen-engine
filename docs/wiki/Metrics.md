@@ -48,7 +48,7 @@ For each regression, the best of the few models tried on the same test days was 
 
 | Metric | Value | Reproduce |
 |---|---|---|
-| Boards polled | ~7,100 live (7,575 listed, 438 of them dead; 2026-11-13); 'hot' passes rescan ~3,460 every 5 min in gear 2 | `workspace/boards.json`; a full scan prints the count |
+| Boards polled | 10,210 read by a full scan (2027-01-01), on nine ATSs; 'hot' passes read up to 5,000 | `workspace/boards.json`; a full scan prints the count |
 | Fresh postings per hot scan | ~14,300 of ~157,000 postings (fresh window), ~1,000 after the title gate | `python -m engine scan 1` output |
 | ATS read-back | 77–100% of matched JD terms | `resume` events → `coverage.ats.score` |
 | Scheduler throughput | ×2.05 (3 tabs), ×2.5 (4 tabs) vs sequential | `python scripts/bench_scheduler.py 20 3` (seeded) |

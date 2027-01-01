@@ -62,7 +62,7 @@ flowchart LR
 
 | Step | What happens |
 |---|---|
-| **Find** | Reads about 9,100 employer boards directly, plus job-alert emails and public lists. [Discovery](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
+| **Find** | Reads about 10,200 employer boards directly, plus job-alert emails and public lists. [Discovery](https://github.com/sameernagar-hub/regen-engine/wiki/Discovery) |
 | **Check** | Reads the whole job description first: sponsorship, years of experience, clearance, skills. A job that rules you out is skipped, with the reason logged. [Fit gate](https://github.com/sameernagar-hub/regen-engine/wiki/Fit-Gate) |
 | **Write** | Every resume line comes from your Fact Bank; a validator rejects anything else. (One optional line of the posting's own keywords is off unless you switch it on for a run.) An ATS check reads each PDF back before it is sent. [Tailoring](https://github.com/sameernagar-hub/regen-engine/wiki/Tailoring) |
 | **Apply** | Several browsers fill in forms in parallel. A governor adds or removes them as memory, CPU and page timeouts change. [Apply engine](https://github.com/sameernagar-hub/regen-engine/wiki/Apply-Engine) · [Gearbox](https://github.com/sameernagar-hub/regen-engine/wiki/Gearbox) |
@@ -77,7 +77,7 @@ flowchart LR
 - Guess your legal answers. Work authorization and similar answers come only from what you saved.
 - Answer demographic questions, unless you saved your own answer.
 - Answer "did you use AI?" for you. Only text you typed for that one job goes in.
-- Flood an employer. The limits are one application per company in each pass and five in any 30 days.
+- Flood an employer. The default limits are one application per company in each pass and five in any 30 days.
 - Upload your profile to a REGEN server. There isn't one: your data stays on your machine, apart from what each application sends to the employer.
 
 ## Quick start
@@ -116,7 +116,8 @@ was scored on later data it had not been trained on.
 Both regressions were the best of the few models tried on the same test days, which flatters them a little.
 
 The platform matters most. Of the forms REGEN opened, it sent 90% on Greenhouse (1,118 opened), 67% on Ashby (668), 7% on
-Workday (270) and none on Lever (61).
+Workday (270) and none on Lever (61). These rates count every form marked sent, including 42 left out of the 1,439
+because their proof is missing or their status changed later.
 
 ## Architecture
 

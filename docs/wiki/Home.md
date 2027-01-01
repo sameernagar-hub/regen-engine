@@ -5,7 +5,7 @@
 Filling in applications takes hours, and most of it is typing the same facts again. REGEN is an open-source engine on
 your own machine that does that part while you study, work or build:
 
-- **Finds** roles at the source: it polls ~9,100 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
+- **Finds** roles at the source: it polls ~10,200 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
   careers APIs back to the employer's own posting. Your AI client can add new sources over MCP.
 - **Rejects** roles you'd be screened out of before spending any effort on them.
 - **Writes** one resume per job from a Fact Bank of claims you can prove.
@@ -21,7 +21,7 @@ server with 51 tools, a privacy gate in CI and over 1,000 tests.
 
 | Applications sent with proof | Pace | Biggest day | Boards polled | MCP tools | Tests |
 |---|---|---|---|---|---|
-| **1,439** (to 2026-12-31) | **15.1 per active hour** in December, 11.5 overall | **90** (2026-12-28) | **~9,100** | **51** | **1,092** (2027-01-01) |
+| **1,439** (to 2026-12-31) | **15.1 per active hour** in December, 11.5 overall | **90** (2026-12-28) | **~10,200** | **51** | **1,092** (2027-01-01) |
 
 Definitions and sources: [Metrics](Metrics.md).
 
@@ -30,7 +30,7 @@ Definitions and sources: [Metrics](Metrics.md).
 ```mermaid
 flowchart LR
     subgraph Discover
-      ATS[9 ATSs<br/>~9,100 boards] --> Q
+      ATS[9 ATSs<br/>~10,200 boards] --> Q
       AL[Alert emails · lists<br/>big-tech APIs] -->|resolve to source| Q[(queue)]
     end
     Q --> FG{Fit gate<br/>JD rules}

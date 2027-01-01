@@ -35,7 +35,7 @@ to fill the gaps.
 
 **What REGEN does.** It takes over the forms while you do something else, and it refuses to bluff. REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
-- **Source-first discovery.** It polls ~9,100 company boards across nine ATSs directly, resolves job-alert emails
+- **Source-first discovery.** It polls ~10,200 company boards across nine ATSs directly, resolves job-alert emails
   and new-grad lists back to the employer's own posting, and queues roles within minutes of going live.
 - **A fit gate before any effort.** Citizenship, clearance, no-sponsorship, graduation windows, years required and core
   stack are checked against the JD first. Roles you'd be screened out of never cost a resume or a form.
@@ -56,7 +56,7 @@ to fill the gaps.
 | | |
 |---|---|
 | Applications sent with proof | **1,439** to 2026-12-31 · **15.1 per active hour** in December, 11.5 overall · best day **90** (2026-12-28) · `python -m engine report rate` · definitions in [Metrics](Metrics) |
-| Company boards polled directly | **~7,100** live (2026-11-13) on Greenhouse, Ashby, Lever, Workable, Rippling, JazzHR, Workday, SmartRecruiters, iCIMS (`workspace/boards.json`) |
+| Company boards polled directly | **~10,200** read by a full scan (2027-01-01) on Greenhouse, Ashby, Lever, Workable, Rippling, JazzHR, Workday, SmartRecruiters, iCIMS (`workspace/boards.json`) |
 | Sources resolved back to the employer | LinkedIn alert mail over IMAP, job-alert emails (7 platforms), newgrad-jobs.com, 25 GitHub job lists, HN "Who is hiring", big-tech careers APIs |
 | Fit gate vs past rejections (B7) | catches **18.2%** of rejections that had a stored JD, at a cost of **2.2%** of the rest (was 9.1% / 1.1% before the 10-13 review) |
 | Resume ATS read-back | **77–100%** of matched JD terms extractable from the PDF; coverage fill puts most at **100%** of the JD terms you have (build log: `resume covers 24/24 JD terms, ATS text 100%`) |

@@ -164,7 +164,6 @@ export default function Stats() {
 
         <section className="st-cards st-sec" style={{ ["--i" as string]: 2 }}>
           <div className="card"><h2><Count to={s?.per.tokens_per_submission} fmt={(n) => k(Math.round(n))} run={run} /></h2><p>tokens per submission</p></div>
-          <div className="card"><h2><Count to={s?.per.tokens_per_oa} fmt={(n) => k(Math.round(n))} run={run} /></h2><p>tokens per OA</p></div>
           <div className="card zero"><h2>{s?.per.engine_tokens ?? 0}</h2><p>engine tokens per application: the engine makes no LLM calls</p></div>
           <div className={`card ${over.length ? "fault" : ""}`}><h2><Count to={over.length} run={run} /></h2><p>overrun faults in the log</p></div>
         </section>
@@ -204,7 +203,7 @@ export default function Stats() {
           <dt>Why this page exists</dt><dd>The engine applies to jobs without calling an LLM, so <b>engine tokens per application is 0</b>. Claude tokens are spent by the crew (main chat, Captain, subagents) that watches and steers it, and they draw down your Claude limits.</dd>
           <dt>Limits</dt><dd>The 5-hour and weekly bars are the plan windows. Amber tick = {g.warn}%: only small tasks. Red tick = {g.stop}%: clean stop. Green is fine, amber is past the first tick, red is past the second. Burn rate is percentage points per hour over the latest readings; &quot;dry at&quot; is when the 5-hour window would hit 100% at that rate.</dd>
           <dt>Context breakdown</dt><dd>One row per part of the context window, as Claude&apos;s own context panel shows it: messages, system tools, MCP tools, system prompt, skills, MCP server instructions, deferred tools, memory files, then free space and the autocompact buffer (where compaction starts). % of whole is of the full window. The segmented bar is the same rows side by side; hover or tap either to see the other light up. Grey segments are not used.</dd>
-          <dt>Per submission, per OA</dt><dd>Crew tokens spent today divided by applications submitted today (or OAs received). A dot means nothing to divide by yet.</dd>
+          <dt>Per submission</dt><dd>Crew tokens spent today divided by applications submitted today. A dot means nothing to divide by yet.</dd>
           <dt>Crew runs and budget classes</dt><dd>Every run gets a class: XS 10k/20k, S 50k/100k, M 150k/250k, L 400k/600k tokens (soft/hard). The bar fills to the tokens used; the amber mark is the soft limit, the red mark the hard limit. Past soft the run is flagged as a <b>soft overrun fault</b> (finish the step and report), past hard as a <b>hard overrun fault</b> (it should have been stopped). Overruns tighten the next brief.</dd>
           <dt>Animation</dt><dd>On load the page runs a diagnostic: a scan line sweeps the sheet, rows fill in, bars assemble, numbers count up. While a crew run is active (a reading or run in the last 15 minutes) the trace is live. &quot;Re-run diagnostic&quot; replays it. With reduced motion set in your system, everything appears at once.</dd>
           <dt>Privacy</dt><dd>Counts only: agent names, models, classes, token counts, category names. Never prompt text. The public site shows invented sample readings.</dd>

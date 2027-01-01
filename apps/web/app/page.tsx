@@ -52,7 +52,7 @@ function EngineHome() {
   const [oilLife, setOilLife] = useState(100);
   // public site: the real engine's ledger as of the last release (the demo data behind the pages is synthetic);
   // your machine: live from the ledger
-  const [strip, setStrip] = useState({ boards: "~9,100", sent: "1,439", sentLabel: "applications sent with proof (to 2026-12-31)" });
+  const [strip, setStrip] = useState({ boards: "~10,200", sent: "1,439", sentLabel: "applications sent with proof (to 2026-12-31)" });
 
   useEffect(() => {  // one live number per part, from the API on your machine or the proxy dataset on the public site
     const s: Record<string, string> = {};

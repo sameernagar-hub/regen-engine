@@ -6,7 +6,7 @@
 ```
 
 ## 1. Listen: discovery (`engine/discovery/`)
-- **ATS boards.** Greenhouse, Ashby, Lever and Workable publish job boards as JSON. A registry of about 3,700 boards on these four (~7,100 across all nine ATSs, 11-13)
+- **ATS boards.** Greenhouse, Ashby, Lever and Workable publish job boards as JSON. A registry of boards on these four and five more ATSs (~10,200 read by a full scan, 2027-01-01)
   is polled; postings from the last N days that pass the domain filter (title, level, US location, employers to skip)
   go to `workspace/queue.json`. Dead boards are remembered and skipped.
 - **Leads from elsewhere.** New-grad job lists and job-alert emails name roles but hide the employer's own posting.
