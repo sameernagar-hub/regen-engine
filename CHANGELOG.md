@@ -4,6 +4,12 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2027-01-01 - Anti-scam notices are not scams
+
+- `engine/discovery/trust.py`: a fee phrase is excused when its own clause says the employer does not charge it, or when it is a vehicle registration fee. A "but", "only", "you" or a dollar amount in between, or any other fee request in the posting, still flags it. Why: "will never charge a candidate a registration fee" was read as pay to apply; the rule had blocked 50 postings, 24 of them for no other reason.
+- Verify: `python -m pytest tests/test_pay_to_apply_0101.py -q`.
+- Checked: of the 12 blocked postings with saved text, the old rule flags 11 and the new one none. The text of the other 38 was not saved, so they were not checked.
+
 ## [Unreleased] - 2027-01-01 - Workday 429s are retried; Monster alerts are read
 
 - `engine/discovery/ats.py`: Workday descriptions are read one at a time with a gap (`REGEN_WORKDAY_READ_GAP_S`, 3 s), and after a 429 nothing more is sent for a while (`REGEN_WORKDAY_READ_REST_S`, 900 s). Why: up to 8 were read at once, Workday refused them, and the refused jobs were marked skipped for good.

@@ -53,10 +53,30 @@ def host_ok(url):
     return False, f"not an ATS host ({host}): open it yourself"
 
 
+# 01-01: "HPE will never charge a candidate a registration fee" is an anti-scam notice, yet it blocked 50 postings. A fee
+# phrase is excused only when its own clause says the employer does not charge it, or it is a vehicle's registration fee.
+_NO_FEE = re.compile(r"\b(never|not|cannot|\w+n['\u2019]t)\s+(\w+\s+){0,2}?(charge|ask|require|request|collect|solicit)\w*\b"
+                     r"(?![^.;:!?]*(\b(but|however|except|only|instead|unless|until|after|you)\b|\$\s?\d))[^.;:!?]{0,120}$|"
+                     r"\b(no|without an?|without any)\s+(\w+(,| or| and)*\s+){0,3}$", re.I)
+_NO_PAY = re.compile(r"\b(never|not|\w+n['\u2019]t)\s+((have|need|be asked|be required|required|ask \w+|require \w+)\s+to\s+)?$", re.I)
+_CAR_FEE = re.compile(r"\b(car|vehicle|lease)\b[^.;:!?]{0,120}$", re.I)
+
+
+def _asks_for_money(text, rx):
+    """True when at least one fee phrase in the text is a real request to pay, not a notice that nobody has to."""
+    for m in rx.finditer(text):
+        before, hit = text[max(0, m.start() - 200):m.start()], m.group(0).lower()
+        excused = _NO_PAY.search(before) if hit.startswith("pay") else (
+            _NO_FEE.search(before) or (hit.startswith("registration") and _CAR_FEE.search(before)))
+        if not excused:
+            return True
+    return False
+
+
 def jd_flags(jd):
     """Red-flag names found in a job description (empty list = none)."""
     low = " ".join(re.sub(r"<[^>]+>", " ", html.unescape(html.unescape(jd or ""))).split())
-    out = [n for n, rx in _RED if rx.search(low)]
+    out = [n for n, rx in _RED if (_asks_for_money(low, rx) if n == "pay to apply" else rx.search(low))]
     if APPLY_BY_FREE_MAIL.search(low):
         out.append("apply via free-mail address")
     return out
