@@ -848,12 +848,20 @@ def yesno_tail(label):
     return None if drafts.ASKS_STORY.search(last) or re.search(r"\b(any|some)thing\b", last, re.I) else last
 
 
+# 12-31: "Have you provided true and accurate information in this application ...?" was sent as No. A question about the
+# honesty of the application itself is never guessed. "accurate" needs the application near it ("accurate ML models" is a skill).
+_APPL = r"(application|information|answers?|responses?|resume|cv|statements?|details|form)"
+_TRUE = r"(accurate(ly)?|truthful(ly)?|honest(ly)?|true|complete and correct)"
+TRUTH_Q = re.compile(rf"\b{_TRUE}\b.{{0,80}}\b{_APPL}\b|\b{_APPL}\b.{{0,80}}\b{_TRUE}\b|"
+                     rf"\b(falsified|misrepresented|withheld|omitted|misstated)\b.{{0,80}}\b({_APPL}|facts?)\b", re.I)
+
+
 def autofill_yesno(label):
     """Yes/no questions no rule answered. Willingness (relocate, onsite, travel...) -> Yes, matching the presets'
     open-to-onsite stance. "Have you / do you have / did you" -> Yes only when a Fact Bank entry backs the claim
     (experience_answer), otherwise No: a No can understate you, it never claims something unproven."""
     l = " ".join(label.split())
-    if STATUS_Q.search(l) or OPEN_Q.search(l):
+    if STATUS_Q.search(l) or OPEN_Q.search(l) or TRUTH_Q.search(l):
         return None
     if WILLING_Q.search(l):
         return P.get("open_to_onsite_or_relocation") or "Yes"

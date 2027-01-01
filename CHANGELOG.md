@@ -4,6 +4,10 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2026-12-31 - Accuracy questions are never guessed
+
+- `engine/apply/runner.py`: a yes/no question about the truth or accuracy of the application parks unless you have a saved answer. Why: the "Have you ..." rule answers No when nothing backs a claim, so one form said the information was not accurate. Verify: `python -m pytest tests/test_truth_questions_1231.py`.
+
 ## [Unreleased] - 2026-12-29 - Yes/no questions after a statement, late fields, the sign-in note
 
 - `engine/apply/runner.py`: "located in <place>? If not, willing to relocate?" follows the relocation preset; a yes/no question after a statement is never drafted from the resume (no answer: it parks); "type in the 9th word" is a human check; Greenhouse fields drawn after an earlier answer are filled; an Ashby question redrawn while being answered is found again; a graduation date picker takes the preset `graduation_date` only. Why: a wrong No, resume text in two forms, a race box left empty, a sponsorship question that always parked.
