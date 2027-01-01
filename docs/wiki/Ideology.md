@@ -1,8 +1,8 @@
 # Ideology
 
 Job hunting tools tend to fail in one of two ways. Mass auto-appliers send the same resume everywhere and invent
-answers to get past forms. Careful manual applying is honest but too slow: by the time a posting reaches the big job
-boards, hundreds of people have applied. REGEN tries to be **fast and honest at the same time**.
+answers to get past forms. Careful manual applying is honest, but it takes your evenings. REGEN tries to be **fast and
+honest at the same time**, so the time goes back to you. REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
 ## 1. Never invent. Only rearrange what is true.
 Everything about the candidate comes from the **Fact Bank** (`profile/fact_bank.json`): accomplishments, roles,

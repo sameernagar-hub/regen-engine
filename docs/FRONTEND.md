@@ -17,7 +17,7 @@ One screen, no navigation. Five stations on a quiet line, named as verbs:
 - **One sentence at a time.** At the bottom, the engine narrates in plain English: *"Spotted Acme: New Grad Software Engineer, 3 min after it went live."* Older lines fade. No jargon, no ids.
 - **Embers.** Each verified application (confirmation screenshot on disk) leaves a permanent gold ember above *applying*. The only big number on screen is that count, and it's always evidence-backed.
 - **The human.** A single amber line, "3 things are waiting on you", opens a short list of what needs you now, computed from each job's latest status (never stale history).
-- **Alarms are rare and red:** an airbag stop, a scam email. Wins are gold: an interview, an OA, an offer.
+- **Alarms are rare and red:** an airbag stop, a scam email. Gold marks an application sent with proof and a reply that needs you.
 
 ### Rules that keep it from turning into a dashboard
 1. No tables, cards, tabs, sidebars or charts. If something needs a table, it belongs in a file (`report`, `outcomes.md`).

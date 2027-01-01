@@ -58,7 +58,7 @@ const ROUTES: [string, string][] = [
   ["GET|POST /api/control/cap, /keywords, /targeting", "daily cap level, Role Keywords, targeting"],
   ["GET /api/control/fleet", "every container's heartbeat and the problems list"],
   ["GET|POST /api/shadow, /api/shadow/brain", "Shadow's mode and what it has learned"],
-  ["GET /api/report/rate, /funnel, /ab", "interviews per 100, the funnel, the Role Keywords A/B"],
+  ["GET /api/report/rate, /funnel, /ab", "verified applications and recorded replies, the funnel, the Role Keywords A/B"],
   ["GET /api/outreach, POST /api/outreach/sent", "drafted notes and marking one you sent"],
 ];
 

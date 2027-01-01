@@ -45,7 +45,7 @@ employer's own board and queued), `harvest_now`, `discovery_sources`. Max 50 per
 
 ## Board registry
 
-`workspace/boards.json` holds ~7,100 live boards across nine ATSs (7,575 listed, 438 marked dead; 2026-11-13). The `scout` container (every 3 h) adds boards from new GitHub job lists, public job APIs and newly probed employer names; on 11-13 one round added 373. `engine boards harvest` grows it from public GitHub
+`workspace/boards.json` holds the boards on nine ATSs; a full scan reads ~10,200 of them (2027-01-01) and skips the ones marked dead. The `scout` container (every 3 h) adds boards from new GitHub job lists, public job APIs and newly probed employer names; on 11-13 one round added 373. `engine boards harvest` grows it from public GitHub
 job lists; boards that 404 are marked dead and skipped (`engine boards recheck` retries them). A full scan runs the
 boards in parallel threads, so wall time is roughly the slowest board rather than the sum. A full scan returns ~3,400
 fresh postings before filtering.

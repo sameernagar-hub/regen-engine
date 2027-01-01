@@ -13,7 +13,7 @@ Ordered by expected impact on verified applications per hour, then by reach.
 | iCIMS form filler | Workday is filled (vault accounts, desk, on by default since 12-12); iCIMS is discovery + reach list only | the engine fills Workday; iCIMS is yours |
 | Big-tech coverage: Apple, Netflix, Google, Meta | the user wants top-tier employers | public search endpoints to be found; submit stays yours |
 | Retrieval memory (pgvector) | pick facts by meaning, not only by term overlap | facts and JDs as vectors; MCP tools |
-| Bandit over strategy | learn which lane, source and timing earn replies | reward = reply or passing the screen |
+| Bandit over strategy | learn which lane, source and timing get forms sent in less time | reward = verified applications per active hour |
 | Engine room GPU view | readable at a glance, still uncluttered | instanced board field, glowing pipeline, 3D lane tree |
 | Learned rules that block | the feedback loop needs more rejections before a phrase is significant | keep the significance test; never lower it to get rules |
 | One-command setup | anyone can run it | docs site, stable APIs |

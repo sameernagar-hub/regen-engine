@@ -3,6 +3,8 @@
 > A machine that runs on job postings. It finds openings before the big job boards do, decides
 > which ones are worth it, writes a truthful resume for each one, applies, contacts the recruiter,
 > tracks every reply, and learns from what works. It keeps running until you press STOP.
+>
+> 2027-01-01: the goal is now applications sent per active hour and the user's time. Replies are recorded, never promised.
 
 Status: original design doc, 2026-10-03. Current state: [HANDOFF.md](HANDOFF.md) · architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 

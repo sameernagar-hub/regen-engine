@@ -42,7 +42,7 @@ const REAL: Stage[] = [
   { key: "apply", name: "Apply", group: "real", tone: "#ff7eb6",
     does: "In a real run: fills each application in a real browser from your Fact Bank and keeps a receipt. Questions it can’t answer truthfully wait for you." },
   { key: "inbox", name: "Inbox", group: "real", tone: "#a78bfa",
-    does: "In a real run: reads the replies, sorts interviews from rejections, and uses every rejection to tighten the fit gate." },
+    does: "In a real run: sorts the replies, files each one with its application, and uses rejections to tighten the fit gate." },
 ];
 
 export type Search = { busy: boolean; out: TryOut | null; err: string };
