@@ -1,3 +1,12 @@
+# Handoff: 2027-01-01 CLEAN STOP 15:21 (Claude usage 79%)
+
+- Run: 13:26-15:20, gear 2, cap 150, keywords on, Shadow autopilot. All reset at the stop (gear N, cap level 0, keywords off).
+- Submitted 14 (Workday 5, Ashby 5, Greenhouse 4). Last status per job: 41 skipped, 15 need an answer, 3 failed, 5 waiting for a retry. Pace 7.4 per active hour against a usual 13.6.
+- Why slow: Workday answered 429 to most description reads, so about 680 queued Workday rows waited, and few other jobs could be selected.
+- Shipped and in the image: Workday 429 retries and desk order (PR 38), the pay-to-apply fix (PR 39). Docs only: PR 39, PR 40 (REGEN is selective, not a mass applier).
+- Open: main's privacy gate rejects the merge commit of PR 40; this branch accepts it. Workday pick-all checkboxes count every unticked box as unanswered. A "previous names" box took a drafted paragraph. A Workday account sign-up failed once.
+- Next: first see whether the retryable Workday rows get read; then the two form fixes above.
+
 # Handoff: 2026-12-31 CLEAN STOP 22:46 (user asked, at 56% of the 5-hour usage window)
 
 - Run: about 20:33 to 22:44, gear 2 (user), cap 150. Reset at the stop: gear N, cap 0, keywords off, stack stopped. No batch was waiting and no job was claimed at the stop.
