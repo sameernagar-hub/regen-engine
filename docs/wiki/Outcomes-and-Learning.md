@@ -1,8 +1,8 @@
 # Outcomes and learning
 
-**Thesis:** an application engine without feedback is a spam cannon. REGEN closes the loop: every reply is linked
-back to the application, the resume lane and the facts that produced it. Every rejection is analyzed until a rule
-explains it.
+REGEN keeps a record of what came back: every reply is linked to the application, the resume lane and the facts that
+produced it, and every rejection is compared with the fit gate's rules. This is record keeping. What an employer does next
+is outside REGEN's control, and no reply is promised.
 
 ## The event log (`engine/feedback/events.py`)
 

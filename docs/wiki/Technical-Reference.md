@@ -4,9 +4,9 @@
 
 > The long-form reference: every feature, number, command and algorithm. The short version is the [README](https://github.com/sameernagar-hub/regen-engine/blob/main/README.md); the newest parts are [Rejection feedback](Rejection-Feedback), [Gearbox](Gearbox) and [MCP tools](MCP-Tools).
 
-### The autonomous job engine. Source-first discovery, proof-backed tailoring, receipts for every submit.
+### Job applications, sent while you do something else, with a receipt for every submit.
 
-**Hit the role in its first hour, not its first week, with a resume that can't lie.**
+**REGEN does the forms, truthfully and with proof. You keep the evening.**
 
 [![ci](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml/badge.svg)](https://github.com/sameernagar-hub/regen-engine/actions/workflows/ci.yml)
 [![license](https://img.shields.io/badge/license-MIT-blue)](https://github.com/sameernagar-hub/regen-engine/blob/main/LICENSE)
@@ -17,7 +17,7 @@
 [![cost](https://img.shields.io/badge/API%20keys-none-success)](Zero-Cost-and-MCP)
 [![privacy](https://img.shields.io/badge/privacy-gated%20in%20CI-success)](https://github.com/sameernagar-hub/regen-engine/blob/main/SECURITY.md)
 
-<a href="https://regen-engine.onrender.com"><img src="https://raw.githubusercontent.com/sameernagar-hub/regen-engine/main/docs/assets/engine-home.png" alt="REGEN front page: the pitch on the left and an animated radial engine on the right; each cylinder, the crankcase, the fuel tank and the ignition harness opens a part of the app, and the hovered Needs you cylinder glows with 43 jobs waiting" width="100%"></a>
+<a href="https://regen-engine.onrender.com"><img src="https://raw.githubusercontent.com/sameernagar-hub/regen-engine/main/docs/assets/engine-home.png" alt="REGEN front page: the pitch on the left and a radial engine on the right, where each part opens a page of the app" width="100%"></a>
 
 <sub>The front door of the <a href="https://regen-engine.onrender.com">live demo</a>: every part of the engine is a page. Hover a cylinder to wake it, click to step inside.</sub>
 
@@ -29,13 +29,13 @@
 
 ## Why REGEN
 
-**The problem.** A role goes up on a company's own careers page. It reaches LinkedIn a day or two later, and by then
-hundreds of near-identical resumes are already in the queue. Auto-apply tools make this worse: they send the same
-resume to every posting and make up answers to fill the gaps.
+**The problem.** Applying takes hours of typing the same facts into one form after another, usually in the evening,
+after work or class. Auto-apply tools save the time by sending the same resume to every posting and making up answers
+to fill the gaps.
 
-**The wedge.** REGEN works at the source and refuses to bluff:
+**What REGEN does.** It takes over the forms while you do something else, and it refuses to bluff. REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
-- **Source-first discovery.** It polls ~7,100 company boards across nine ATSs directly, resolves job-alert emails
+- **Source-first discovery.** It polls ~9,100 company boards across nine ATSs directly, resolves job-alert emails
   and new-grad lists back to the employer's own posting, and queues roles within minutes of going live.
 - **A fit gate before any effort.** Citizenship, clearance, no-sponsorship, graduation windows, years required and core
   stack are checked against the JD first. Roles you'd be screened out of never cost a resume or a form.
@@ -55,10 +55,9 @@ resume to every posting and make up answers to fill the gaps.
 
 | | |
 |---|---|
-| Applications submitted | **542** to date (2026-11-13) (latest status SUBMITTED in the ledger); **509** have their proof on disk (older proofs were pruned by the retention policy) · best day **49** (2026-10-10) · `python -m engine report` |
+| Applications sent with proof | **1,439** to 2026-12-31 · **15.1 per active hour** in December, 11.5 overall · best day **90** (2026-12-28) · `python -m engine report rate` · definitions in [Metrics](Metrics) |
 | Company boards polled directly | **~7,100** live (2026-11-13) on Greenhouse, Ashby, Lever, Workable, Rippling, JazzHR, Workday, SmartRecruiters, iCIMS (`workspace/boards.json`) |
 | Sources resolved back to the employer | LinkedIn alert mail over IMAP, job-alert emails (7 platforms), newgrad-jobs.com, 25 GitHub job lists, HN "Who is hiring", big-tech careers APIs |
-| Outcomes read from your mail (10-13 review) | **38** rejections, **1** assessment, 160 confirmations (decoded bodies from All Mail; each rejection reviewed against its JD) |
 | Fit gate vs past rejections (B7) | catches **18.2%** of rejections that had a stored JD, at a cost of **2.2%** of the rest (was 9.1% / 1.1% before the 10-13 review) |
 | Resume ATS read-back | **77–100%** of matched JD terms extractable from the PDF; coverage fill puts most at **100%** of the JD terms you have (build log: `resume covers 24/24 JD terms, ATS text 100%`) |
 | Email security codes | **hands-free** via the code relay: a Gmail tab posts codes from the Atom feed every 20 s (`engine relay`, `workspace/logs/relay_*.log` shows each delivery) |

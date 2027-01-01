@@ -1,31 +1,36 @@
-# REGEN: the autonomous job engine
+# REGEN: job applications, sent while you do something else
 
-> **Hit the role in its first hour, not its first week, with a resume that can't lie.**
+> **REGEN does the forms, truthfully and with proof. You keep the evening.**
 
-REGEN is an open-source, local-first engine that runs a job search end to end:
+Filling in applications takes hours, and most of it is typing the same facts again. REGEN is an open-source engine on
+your own machine that does that part while you study, work or build:
 
-- **Finds** roles at the source: it polls ~7,100 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
+- **Finds** roles at the source: it polls ~9,100 company boards on nine ATSs and six big-tech careers portals and resolves alerts, lists and
   careers APIs back to the employer's own posting. Your AI client can add new sources over MCP.
 - **Rejects** roles you'd be screened out of before spending any effort on them.
 - **Writes** one resume per job from a Fact Bank of claims you can prove.
 - **Applies** on the company's own form, in parallel.
 - **Proves** every submission with the confirmation page.
-- **Learns** from every rejection: a feedback loop compares rejected job descriptions with the rest.
+- **Keeps records**: replies are sorted and linked to their application, and rejected job descriptions are compared with the rest.
 - **Shifts** speed with one control: the gearbox sets appliers and scan rate; your AI can drive every level.
+
+REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
 It is built like infrastructure: an append-only event log, a preemptive round-robin scheduler, typed APIs, an MCP
 server with 51 tools, a privacy gate in CI and over 1,000 tests.
 
-| Applications submitted | Boards polled | Biggest day | MCP tools | Tests |
-|---|---|---|---|---|
-| **1,107** (ledger, 12-22; 0.3 per 100 matched to an online assessment) | **~9,100** | **49** (2026-10-10) | **51** | **1,092** (2027-01-01) |
+| Applications sent with proof | Pace | Biggest day | Boards polled | MCP tools | Tests |
+|---|---|---|---|---|---|
+| **1,439** (to 2026-12-31) | **15.1 per active hour** in December, 11.5 overall | **90** (2026-12-28) | **~9,100** | **51** | **1,092** (2027-01-01) |
+
+Definitions and sources: [Metrics](Metrics.md).
 
 ## The system in one picture
 
 ```mermaid
 flowchart LR
     subgraph Discover
-      ATS[9 ATSs<br/>~7,100 boards] --> Q
+      ATS[9 ATSs<br/>~9,100 boards] --> Q
       AL[Alert emails · lists<br/>big-tech APIs] -->|resolve to source| Q[(queue)]
     end
     Q --> FG{Fit gate<br/>JD rules}

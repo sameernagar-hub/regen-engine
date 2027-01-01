@@ -1,5 +1,15 @@
 # FAQ
 
+**Will it get me a job?**
+It does the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
+
+**How fast is it?**
+In December 2026 it sent 15.1 applications per active hour for one user on one machine; the average since October is
+11.5. See [Metrics](Metrics.md) for what counts as an active hour.
+
+**Do I have to watch it?**
+Not the whole time. You start it, and it runs in the background. Some questions, sign-ins and CAPTCHAs still need you.
+
 **Does it use an LLM to write answers?**
 No. Resumes and drafted answers are assembled from the Fact Bank. That's what makes "nothing invented" checkable.
 
@@ -20,7 +30,7 @@ They publish public job APIs and have consistent forms. Workday needs an account
 account created by you.
 
 **How many applications a day?**
-The design target is 10+ verified submissions a day with daily cap levels 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days. The scheduler roughly
+On the 71 days it sent anything, the median was 17 and the most was 90. Daily cap levels are 15/25/50/100/150 (`engine cap 0-4`); 1 per company per pass and at most 5 per company in any 30 days. The scheduler roughly
 doubles throughput; bot flags and email codes are the usual limits.
 
 **Where is my data?**

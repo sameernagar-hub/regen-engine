@@ -218,7 +218,7 @@ export default function Gearbox() {
         <p className="dim small">
           {fbStats.rejected ?? 0} rejected of {fbStats.with_jd ?? 0} submitted job descriptions (baseline rate {fbStats.baseline_rejection_rate ?? "·"}),
           {" "}{fbStats.phrases_tested ?? 0} phrases tested. A phrase blocks only when it is significant after correcting for every phrase tested
-          and never appeared where an OA or interview came back; the rest are watched. {active} active, {proposed} proposed. Updated {box?.feedback.updated || "·"}.
+          and never appeared where a positive reply came back; the rest are watched. {active} active, {proposed} proposed. Updated {box?.feedback.updated || "·"}.
         </p>
         <table>
           <thead><tr><th>phrase</th><th>rejected</th><th>seen</th><th>rate</th><th>lift</th><th>p (adj.)</th><th>status</th></tr></thead>

@@ -4,6 +4,14 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2027-01-01 - New positioning: the applying is done, your time is back
+
+- README rewritten; wiki, NEXT_STEPS, PLAN, FRONTEND and the web front page now lead with applications sent, pace per active hour and the user's time. Why: REGEN controls the applying, not what an employer does next, so it no longer leads with interviews, assessments or being first in the queue.
+- Wiki Metrics: new totals to 2026-12-31 (1,439 sent with proof, 15.1 per active hour in December, best day 90), what each term means, and the model results with their errors. Recorded replies stay there as a record.
+- `docs/assets/pace.svg`: applications sent by week, from totals only.
+- `tests/test_funnel.py`: the README guard now checks the new promise. It used to require the interview rate beside "applications sent"; now it requires the reproduce command, the date and the sentence that no reply is promised.
+- Verify: `python -m pytest tests/test_funnel.py tests/test_truth_claims.py -q`.
+
 ## [Unreleased] - 2027-01-01 - Anti-scam notices are not scams
 
 - `engine/discovery/trust.py`: a fee phrase is excused when its own clause says the employer does not charge it, or when it is a vehicle registration fee. A "but", "only", "you" or a dollar amount in between, or any other fee request in the posting, still flags it. Why: "will never charge a candidate a registration fee" was read as pay to apply; the rule had blocked 50 postings, 24 of them for no other reason.

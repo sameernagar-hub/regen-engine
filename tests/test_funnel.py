@@ -39,12 +39,13 @@ def test_rate_with_nothing_sent():
     assert r["verified"] == 0 and r["per_100"] == 0.0 and r["interval_per_100"] == (0.0, 0.0)
 
 
-def test_readme_shows_the_rate_beside_applications_sent():
-    """NEXT_STEPS §1.2: 'applications sent' never appears without the interview rate and its reproduce command."""
+def test_readme_dates_its_count_and_promises_no_reply():
+    """User direction 2027-01-01 (replaces NEXT_STEPS §1.2): the README leads with applications sent, says how to
+    reproduce the count and when it was taken, and says plainly that replies are not promised."""
     readme = open(os.path.join(ROOT, "README.md"), encoding="utf-8").read()
-    assert "applications sent with proof" in readme
-    row = next(l for l in readme.splitlines() if "applications sent with proof" in l)
-    assert re.search(r"per 100", row), "the stats row must carry the interview / OA rate"
+    assert "applications sent with proof" in readme.lower()
+    assert re.search(r"to 20\d\d-\d\d-\d\d", readme), "the count must carry its date"
+    assert "does not promise replies or interviews" in readme
     assert "python -m engine report rate" in readme
 
 

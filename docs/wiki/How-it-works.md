@@ -1,7 +1,7 @@
 # How it works
 
 ```
- listen ──► judge ──► write ──► apply ──► hear back
+ listen ──► judge ──► write ──► apply ──► keep records
  (ATS APIs)  (fit gate) (resume)  (forms)   (inbox)
 ```
 
@@ -33,9 +33,9 @@ accomplishment never appear twice. The result is validated against the Fact Bank
 - **Email codes.** Greenhouse sometimes emails a code. Each waiting job writes its own `.wait` file; a code from the
   inbox is only given to the job whose company the email names.
 
-## 5. Hear back: feedback (`engine/feedback/`)
+## 5. Keep records: feedback (`engine/feedback/`)
 Recruiting email is classified (confirmation, rejection, online assessment, interview, offer, scam) and linked to the
-applications it is about. `learn` reports response rates by lane and ATS; rejections are read against their job
+applications it is about. This is record keeping: REGEN does not promise a reply. `learn` reports response rates by lane and ATS; rejections are read against their job
 descriptions and turned into new fit-gate rules.
 
 ## The evidence

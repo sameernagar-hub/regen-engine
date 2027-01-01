@@ -5,8 +5,8 @@ read your own ledger.
 
 | Claim | Evidence | Check it |
 |---|---|---|
-| 1,107 verified applications to date (2026-12-22) | an `application` event with status `SUBMITTED` and a proof file of the confirmation page (URL + page text since 11-12; screenshots before) | `python -m engine report rate` (in the bank: `docker compose -f deploy/bank.compose.yml exec pipeline python -m engine report rate`) |
-| 46 verified on 2026-10-10 | same, filtered by day | `... -m engine report 2026-10-10` |
+| 1,439 verified applications to 2026-12-31 | an `application` event with status `SUBMITTED` and a proof file of the confirmation page (URL + page text since 11-12; screenshots before) | `python -m engine report rate` (in the bank: `docker compose -f deploy/bank.compose.yml exec pipeline python -m engine report rate`) |
+| 90 verified on 2026-12-28 | same, filtered by day | `... -m engine report 2026-12-28` |
 | Resumes contain only your facts | the validator rejects lines outside the Fact Bank before rendering | `tests/test_compose.py`, `resume.validate` |
 | Resumes cover the JD terms you have | `resume` events carry `coverage` and `ats.score` | B4 in [Benchmarks](Benchmarks) |
 | Legal questions are never inferred | `LEGAL_OR_SENSITIVE` / `STATUS_Q` route them to you | `test_possess_years_questions`, B2 `legal_user_only` |

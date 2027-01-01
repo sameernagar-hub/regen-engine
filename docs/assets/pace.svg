@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 470" role="img" aria-labelledby="t d" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+<title id="t">1,439 applications sent with proof, October 7 to December 31, 2026</title>
+<desc id="d">Weekly bars: week of Oct 5 114, week of Oct 12 63, week of Oct 19 93, week of Oct 26 93, week of Nov 2 63, week of Nov 9 104, week of Nov 16 90, week of Nov 23 68, week of Nov 30 136, week of Dec 7 125, week of Dec 14 104, week of Dec 21 204, week of Dec 28 182. Pace in December: 15.1 per active hour. Best day: 90.</desc>
+<rect x="1" y="1" width="1198" height="468" rx="18" fill="#0d1219" stroke="#2b3442" stroke-width="2"/>
+<text x="48" y="66" fill="#f5f7fa" font-size="32" font-weight="700">REGEN fills in the forms. You keep the evening.</text>
+<text x="48" y="158" fill="#f2c14e" font-size="56" font-weight="700">1,439</text>
+<text x="48" y="188" fill="#c3ccd8" font-size="19">applications sent, each with saved proof</text>
+<text x="48" y="262" fill="#f2c14e" font-size="56" font-weight="700">15.1</text>
+<text x="48" y="292" fill="#c3ccd8" font-size="19">sent per active hour in December</text>
+<text x="48" y="366" fill="#f2c14e" font-size="56" font-weight="700">90</text>
+<text x="48" y="396" fill="#c3ccd8" font-size="19">sent on the best day, December 28</text>
+<text x="470" y="114" fill="#c3ccd8" font-size="19">Applications sent each week</text>
+<rect x="470" y="254.1" width="37" height="131.9" rx="4" fill="#f2c14e"/>
+<text x="488.5" y="245.1" text-anchor="middle" fill="#f5f7fa" font-size="17">114</text>
+<text x="488.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Oct 5</text>
+<rect x="523" y="313.1" width="37" height="72.9" rx="4" fill="#f2c14e"/>
+<text x="541.5" y="304.1" text-anchor="middle" fill="#f5f7fa" font-size="17">63</text>
+<rect x="576" y="278.4" width="37" height="107.6" rx="4" fill="#f2c14e"/>
+<text x="594.5" y="269.4" text-anchor="middle" fill="#f5f7fa" font-size="17">93</text>
+<text x="594.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Oct 19</text>
+<rect x="629" y="278.4" width="37" height="107.6" rx="4" fill="#f2c14e"/>
+<text x="647.5" y="269.4" text-anchor="middle" fill="#f5f7fa" font-size="17">93</text>
+<rect x="682" y="313.1" width="37" height="72.9" rx="4" fill="#f2c14e"/>
+<text x="700.5" y="304.1" text-anchor="middle" fill="#f5f7fa" font-size="17">63</text>
+<text x="700.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Nov 2</text>
+<rect x="735" y="265.7" width="37" height="120.3" rx="4" fill="#f2c14e"/>
+<text x="753.5" y="256.7" text-anchor="middle" fill="#f5f7fa" font-size="17">104</text>
+<rect x="788" y="281.9" width="37" height="104.1" rx="4" fill="#f2c14e"/>
+<text x="806.5" y="272.9" text-anchor="middle" fill="#f5f7fa" font-size="17">90</text>
+<text x="806.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Nov 16</text>
+<rect x="841" y="307.3" width="37" height="78.7" rx="4" fill="#f2c14e"/>
+<text x="859.5" y="298.3" text-anchor="middle" fill="#f5f7fa" font-size="17">68</text>
+<rect x="894" y="228.7" width="37" height="157.3" rx="4" fill="#f2c14e"/>
+<text x="912.5" y="219.7" text-anchor="middle" fill="#f5f7fa" font-size="17">136</text>
+<text x="912.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Nov 30</text>
+<rect x="947" y="241.4" width="37" height="144.6" rx="4" fill="#f2c14e"/>
+<text x="965.5" y="232.4" text-anchor="middle" fill="#f5f7fa" font-size="17">125</text>
+<rect x="1000" y="265.7" width="37" height="120.3" rx="4" fill="#f2c14e"/>
+<text x="1018.5" y="256.7" text-anchor="middle" fill="#f5f7fa" font-size="17">104</text>
+<text x="1018.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Dec 14</text>
+<rect x="1053" y="150.0" width="37" height="236.0" rx="4" fill="#f2c14e"/>
+<text x="1071.5" y="141.0" text-anchor="middle" fill="#f5f7fa" font-size="17">204</text>
+<rect x="1106" y="175.5" width="37" height="210.5" rx="4" fill="#f2c14e"/>
+<text x="1124.5" y="166.5" text-anchor="middle" fill="#f5f7fa" font-size="17">182</text>
+<text x="1124.5" y="412" text-anchor="middle" fill="#c3ccd8" font-size="16">Dec 28</text>
+<line x1="464" y1="386" x2="1149" y2="386" stroke="#4a5568" stroke-width="1.5"/>
+<text x="48" y="442" fill="#98a4b3" font-size="16">One user, one machine, October 7 to December 31, 2026. The last week is four days. An active hour leaves out gaps of more than 15 minutes.</text></svg>

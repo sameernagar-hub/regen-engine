@@ -2,6 +2,10 @@
 
 Status: ACTIVE since 2026-11-07 (added by the user). Followed strictly. (The v2.0 ALIVE revamp was retired 11-25; references to it below are history.)
 
+**Goal (user, 2027-01-01; replaces every older goal below):** applications sent with proof, applications per active hour, data quality
+and the user's time. REGEN handles the applying and never promises replies, interviews or a job. Public text leads with the
+measured pace, never with outcomes; replies stay a record (wiki Metrics, "Recorded replies"). Older sections are history.
+
 Read this at the start of every session, before docs/HANDOFF.md. It overrides the HANDOFF "NEXT SESSION" order
 until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 
@@ -96,7 +100,7 @@ until every exit criterion in §9 is met. The v2.0 ALIVE plan was retired 11-25.
 10. **Crew token budget**: fixed brief template, MCP-only reads, tool-call cap, haiku where possible.
 
 
-## Why the order changed
+## Why the order changed (history, 11-07; the goal at the top replaces it)
 
 The engine works: 424 verified submissions. What it was built to do has not happened yet: the mail record shows a
 handful of assessments and no interviews (Metrics 10-22: 282 sent → 80 rejections, 4 OAs; HANDOFF 11-01 onward:
@@ -185,8 +189,8 @@ alongside every other metric.
    Recommend (a) until §3 shows the line helps. Whichever is chosen, add a test that fails if the docs and the
    behavior disagree (e.g. assert `validate()` covers every text block that reaches the PDF, or that the README
    wording matches the flag's default).
-2. Add the interview rate to the README stats row and to wiki Metrics, with its reproduce command. Show it next
-   to "applications sent", never without it.
+2. *(Replaced 2027-01-01: the README shows applications sent and pace; recorded replies are in wiki Metrics.)* Was: add the
+   interview rate to the README stats row and to wiki Metrics, with its reproduce command.
 
 ## 2. Build the outcome funnel (the measurement everything else depends on)
 
@@ -281,12 +285,13 @@ All of these, checked and written in the session's handoff:
 - [x] The 5-minute quick start works on a clean machine (§6).
 
 Then start ALIVE Phase 0 as written in docs/ALIVE_PLAN.md, and add "interviews per 100 applications" as a metric
-the new interface shows prominently, not just applications sent.
+the new interface shows prominently. *(Retired with ALIVE; replaced by the goal at the top.)*
 
 ## Session routine (every session)
 
 1. Start or verify the stack (HANDOFF START command, `docker port deploy-api-1`, gear, `fleet_status`).
-2. Read the funnel numbers since the last session. Tell the user if anything moved: a new OA, interview or reply.
+2. Read the numbers since the last session: applications sent, rate per active hour, parked jobs. Tell the user about any
+   reply with a deadline.
 3. Show the outreach drafts and anything parked on Needs you.
 4. Do **one** item from the lowest unfinished section above. Test, commit, update the wiki.
 5. Write the handoff: what changed, numbers, what's next, what is waiting on the user. Stop cleanly.

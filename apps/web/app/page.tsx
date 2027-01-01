@@ -52,7 +52,7 @@ function EngineHome() {
   const [oilLife, setOilLife] = useState(100);
   // public site: the real engine's ledger as of the last release (the demo data behind the pages is synthetic);
   // your machine: live from the ledger
-  const [strip, setStrip] = useState({ boards: "~5,500", sent: "220", sentLabel: "applications submitted (as of 10-19)" });
+  const [strip, setStrip] = useState({ boards: "~9,100", sent: "1,439", sentLabel: "applications sent with proof (to 2026-12-31)" });
 
   useEffect(() => {  // one live number per part, from the API on your machine or the proxy dataset on the public site
     const s: Record<string, string> = {};
@@ -111,11 +111,11 @@ function EngineHome() {
     <main className={`engine-home${launch ? " launching" : ""}`} id="main">
       <header className="engine-title">
         <p className="eyebrow"><span className="brand">REGEN</span> open-source job engine</p>
-        <h1>Be the first application they read, <em>not the 400th.</em></h1>
-        <p>REGEN catches roles the hour they go live, writes a resume that only claims what you can prove, applies, and
-          keeps a receipt for every submit. Zero model spend. Your machine, your data.</p>
+        <h1>Your job applications, sent <em>while you do something else.</em></h1>
+        <p>REGEN finds the openings, writes a resume that only claims what you can prove, fills in the form, and keeps a
+          receipt for every submit. You get the evening back. Your machine, your data.</p>
         <ul className="proof-strip" aria-label="Measured in production">
-          <li><b>{strip.boards}</b> company boards watched</li><li><b>{strip.sent}</b> {strip.sentLabel}</li><li><b>$0</b> in model costs</li>
+          <li><b>{strip.boards}</b> company boards watched</li><li><b>{strip.sent}</b> {strip.sentLabel}</li><li><b>0</b> model API keys</li>
         </ul>
         <TestDriveButton onGo={() => go(TEST)} onWarm={() => router.prefetch(TEST.href)} />
         {PUBLIC && <p className="demo-pill" title="Built by scripts/proxy_dataset.py: the real API over a synthetic engine">Interactive demo on synthetic data. Every part of the engine is a door: hover to wake it, click to step inside.</p>}
