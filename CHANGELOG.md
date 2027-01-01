@@ -4,6 +4,17 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2027-01-01 - Workday 429s are retried; Monster alerts are read
+
+- `engine/discovery/ats.py`: Workday descriptions are read one at a time with a gap (`REGEN_WORKDAY_READ_GAP_S`, 3 s), and after a 429 nothing more is sent for a while (`REGEN_WORKDAY_READ_REST_S`, 900 s). Why: up to 8 were read at once, Workday refused them, and the refused jobs were marked skipped for good.
+- `engine/discovery/reach.py`, `engine/tailoring/batch.py`: a job that could not be read is retried after 1 h, 6 h and 24 h; the reason shows from the third try and the next one is final. A read put off by the rest is not counted as a try. `reach.recover()` makes rows skipped the old way retryable (safe to repeat); it did so for 570 rows.
+- `engine/apply/workday.py`: the desk takes a retry you answered first, then the freshest posting, then an employer with a verified sign-in (it went by file name). The desk line is capped at 40 (`REGEN_DESK_CAP`).
+- `engine/apply/workday.py`: a long required question now gets the second fill pass (the error text is cut at 80 characters), and a social profile box takes only a real URL, never "Yes".
+- `engine/discovery/alerts.py`: Monster alert emails are read (title, company and location).
+- Verify: `python -m pytest tests/test_reach_429_0101.py tests/test_workday_refill_0101.py tests/test_vc.py tests/test_alerts_senders_1211.py -q`.
+- Tested: the full suite ran 1,092 tests, 1,091 passed and 1 failed and was fixed; that file and the new tests were re-run (25 passed). The full suite was not re-run after the fix.
+- Unproven: no recovered row had been read when this was written, so nothing is claimed about jobs or applications gained.
+
 ## [Unreleased] - 2026-12-31 - Accuracy questions are never guessed
 
 - `engine/discovery/ats.py`: Greenhouse gets at most 8 requests a second from its own few threads; a 429 pauses and slows them, and the board is asked again. Why: a full scan was refused part-way and the refused boards looked empty. Verify: `python -m pytest tests/test_greenhouse_pace_1231.py`.

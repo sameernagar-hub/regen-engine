@@ -1,5 +1,7 @@
 # The live engine: frontend concept and research
 
+> Concept and research notes from the early versions: board counts and hosting choices below are from then (the public demo now runs on Render).
+
 > Not a dashboard. A window into a workforce that's working for you right now.
 
 ## The idea
