@@ -3,6 +3,11 @@
 **Will it get me a job?**
 It does the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
+**Is it a mass applier?**
+No. It reads the whole job description first and turned down 6,000 of the 8,188 postings it read to 2026-12-31. Every
+application gets its own resume from your facts. More than half of the employers (451 of 740) received one application, and the
+default limit is five per company in any 30 days.
+
 **How fast is it?**
 In December 2026 it sent 15.1 applications per active hour for one user on one machine; the average since October is
 11.5. See [Metrics](Metrics.md) for what counts as an active hour.

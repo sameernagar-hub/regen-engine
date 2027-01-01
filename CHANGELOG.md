@@ -4,6 +4,13 @@ Every change to the engine, newest first. Each entry says **what** changed, **wh
 so a reviewer can check the work without reading the whole diff.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow the README roadmap.
 
+## [Unreleased] - 2027-01-01 - REGEN is selective, not a mass applier
+
+- README, wiki Home, FAQ, Metrics and the web front page lead with what REGEN turns down: 6,000 of the 8,188 postings it read to 2026-12-31, with a median of one application per employer. Why: a headline of volume and pace read as mass applying. Totals and pace stay, lower down.
+- `docs/assets/selective.svg` replaces `pace.svg`.
+- `.privacy/accepted_history.txt`: accepts merge commit ccfd7f6 (PR 39), made by GitHub with the account's public email. The owner approved it.
+- Verify: `python -m pytest tests/test_funnel.py tests/test_truth_claims.py -q`.
+
 ## [Unreleased] - 2027-01-01 - New positioning: the applying is done, your time is back
 
 - README rewritten; wiki, NEXT_STEPS, PLAN, FRONTEND and the web front page now lead with applications sent, pace per active hour and the user's time. Why: REGEN controls the applying, not what an employer does next, so it no longer leads with interviews, assessments or being first in the queue.

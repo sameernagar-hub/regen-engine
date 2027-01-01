@@ -33,7 +33,7 @@
 after work or class. Auto-apply tools save the time by sending the same resume to every posting and making up answers
 to fill the gaps.
 
-**What REGEN does.** It takes over the forms while you do something else, and it refuses to bluff. REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
+**What REGEN does.** It reads each posting, turns down the ones that do not fit, and takes over the forms for the rest while you do something else. It refuses to bluff, and it is not a mass applier. REGEN handles the applying. What an employer does next is outside its control, so it does not promise replies or interviews.
 
 - **Source-first discovery.** It polls ~10,200 company boards across nine ATSs directly, resolves job-alert emails
   and new-grad lists back to the employer's own posting, and queues roles within minutes of going live.

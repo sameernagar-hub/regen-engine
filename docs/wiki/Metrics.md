@@ -5,6 +5,8 @@ published.
 
 | Metric | Value | Source |
 |---|---|---|
+| **Postings turned down** | **6,000 of 8,188** read to 2026-12-31 (73%): 2,581 for sponsorship, citizenship, clearance or defense; 2,548 for years or seniority; 1,282 for a weak skill match; 150 had closed (one posting can have several reasons) | last `application` status per URL is `SKIPPED`, any submit wins; reasons from `detail` |
+| **Applications per employer** | median **1**; 451 of 740 employers received one; the most to one employer is 27, over three months and partly before the 30-day limit | every application marked sent (1,478), grouped by employer name |
 | **Applications sent with proof** | **1,439** to 2026-12-31, on 71 days, to 734 employer names | `python -m engine report rate` prints the total for all time; filter `application` events by date for a past one |
 | **Applications per active hour** | **11.5** overall (1,439 in 124.7 h); 9.8 in November (337 in 34.3 h); **15.1 in December** (746 in 49.4 h) | trend report, hours per day |
 | Pace by session | last 30 sessions (11-27 to 12-31): 14.0 per hour together, median 12.5, from 0 to 35.5 | trend report, pace section |
